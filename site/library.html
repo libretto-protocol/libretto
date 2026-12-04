@@ -385,9 +385,9 @@ server.<span class="fn">changed</span>();</pre>
     </div>
   </div></div>
 </section>
-<section class="row" id="reference">
+<section class="row" id="entries">
   <div class="prose">
-    <div class="kicker">Reference</div>
+    <div class="kicker">The guide</div>
     <h2>Every entry</h2>
     <p>Each part is an entry of its own and imports only what it uses: a page that only follows a scene takes <code>libretto/apply</code> and nothing more.</p>
     <table class="compare">
@@ -421,6 +421,23 @@ node examples/shop/http.ts
 
 <span class="c"># a terminal on either</span>
 node node/terminal.ts http://127.0.0.1:8789</pre>
+    </div>
+  </div></div>
+</section>
+<section class="row" id="reference">
+  <div class="prose">
+    <div class="kicker">Part two</div>
+    <h2>Code reference</h2>
+    <p class="lead">Every function, type and option of every entry, one by one, with its signature.</p>
+    <p class="note">Not written yet, on purpose: the library changes often, and a reference written now would be rewritten with each change. The guide above is the part to read.</p>
+  </div>
+  <div class="side"><div class="stick">
+    <div class="block">
+      <div class="label"><span>To come</span><span>TypeScript</span></div>
+<pre><span class="c">// libretto/server</span>
+<span class="kw">export function</span> <span class="fn">serve</span>(app, options?): SimpleServer
+
+<span class="c">// … and so on, entry by entry</span></pre>
     </div>
   </div></div>
 </section>

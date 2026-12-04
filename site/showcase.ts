@@ -1,5 +1,5 @@
 /**
- * The showcase: one app, the example shop, running in this page, and every door to it side by side. A person uses it
+ * The showcase: one app, the example shop, running in this page, and every door to it, one tab at a time. A person uses it
  * through the browser face and through the shop's own presenter; a terminal is drawn in the page; a program calls its
  * plain web API, made from its map; a model calls it over the Model Context Protocol; an agent in the browser calls
  * it through WebMCP. Every door reads the same app, so what is done through one shows in all the others.
@@ -10,6 +10,7 @@ import { mcp, plain, serve, type ActAnswer, type After, type Json, type JsonGrou
 import { SHOP_MAP, openShop, type Seat } from '../examples/shop/app.ts';
 import '../examples/shop/presenters.ts';
 import { h, mount } from '../web/face.ts';
+import { show } from './highlight.ts';
 import { presenters } from '../web/present.ts';
 import { mountTerminal } from '../web/terminal.ts';
 
@@ -187,7 +188,37 @@ function exchange(sent: string, received: string, good: boolean): HTMLElement {
   }
 }
 
-// The app's own source, as a person reads it.
+// The app's own source, as a person reads it: the very files the page runs, highlighted.
 for (const element of document.querySelectorAll<HTMLElement>('[data-source]')) {
-  void fetch(`${element.dataset.source as string}?raw`, { cache: 'no-store' }).then(response => response.text()).then(text => { element.textContent = text; });
+  void fetch(`${element.dataset.source as string}?raw`, { cache: 'no-store' }).then(response => response.text()).then(text => { show(element, text); });
+}
+// The code beside each door.
+for (const element of document.querySelectorAll<HTMLElement>('pre.code:not([data-source])')) show(element, element.textContent ?? '');
+
+// Tabs: the chosen one's panel is shown and the others are hidden, still running. The doors' choice is kept in the address.
+for (const list of document.querySelectorAll<HTMLElement>('[role="tablist"]')) {
+  const tabs = [...list.querySelectorAll<HTMLElement>('[role="tab"]')];
+  const choose = (tab: HTMLElement): void => {
+    for (const other of tabs) {
+      const on = other === tab;
+      other.setAttribute('aria-selected', String(on));
+      other.tabIndex = on ? 0 : -1;
+      (document.getElementById(other.getAttribute('aria-controls') as string) as HTMLElement).hidden = !on;
+    }
+  };
+  list.addEventListener('click', event => {
+    const tab = (event.target as HTMLElement).closest<HTMLElement>('[role="tab"]');
+    if (tab === null) return;
+    choose(tab);
+    if (list.getAttribute('aria-label') === 'Doors') history.replaceState(null, '', `#${tab.dataset.door as string}`);
+  });
+  list.addEventListener('keydown', event => {
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (step === 0) return;
+    const next = tabs[(tabs.indexOf(document.activeElement as HTMLElement) + step + tabs.length) % tabs.length] as HTMLElement;
+    next.focus();
+    next.click();
+  });
+  const first = list.getAttribute('aria-label') === 'Doors' ? tabs.find(tab => tab.dataset.door === location.hash.slice(1)) : undefined;
+  choose(first ?? tabs[0] as HTMLElement);
 }

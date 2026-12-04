@@ -1,9 +1,8 @@
 /* The site's own look, over the face's tokens (web/face.css). */
 body.showcase { background: var(--bg); }
-.intro { max-width: 1280px; margin: 0 auto; padding: 18px 16px 4px; font-size: 16px; }
-.doors { max-width: 1280px; margin: 0 auto; padding: 8px 16px 48px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 20px; }
+.intro { max-width: 920px; margin: 0 auto; padding: 18px 16px 4px; font-size: 16px; }
+.doors { max-width: 920px; margin: 0 auto; padding: 8px 16px 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .door { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; min-width: 0; }
-.door.wide { grid-column: 1 / -1; }
 .door h2 { font-size: 16px; }
 .door p { margin: 0; font-size: 16px; }
 .frame { border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding: 0 12px 12px; max-height: 560px; overflow: auto; min-width: 0; }
@@ -37,5 +36,13 @@ ol.log li.refused .outcome { color: var(--danger); }
 ol.log:empty::before { content: "Nothing yet. Do something through any door above."; color: var(--muted); }
 @media (max-width: 600px) { ol.log li { grid-template-columns: 1fr; gap: 2px; } }
 
-.door-code { margin: 0; }
-.door-code pre { margin-top: 6px; max-height: 220px; }
+
+.door[hidden], pre[hidden] { display: none; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); }
+.tabs [role="tab"] { font: 16px system-ui, sans-serif; padding: 8px 14px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--muted); cursor: pointer; margin-bottom: -1px; }
+.tabs [role="tab"]:hover { color: var(--fg); }
+.tabs [role="tab"][aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent, #2f5fd0); font-weight: 600; }
+.code-label { margin-top: 10px; font-size: 16px; color: var(--muted); }
+/* Code is dark in both themes and coloured as the explainer's is. */
+pre.code { margin: 0; padding: 14px; background: #15171c; color: #dfe3ea; border: 1px solid #262a33; border-radius: 8px; font: 13px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow: auto; max-height: 480px; }
+pre.code .kw { color: #c792ea; } pre.code .s { color: #b9e39b; } pre.code .n { color: #f78c6c; } pre.code .c { color: #8b93a3; font-style: italic; } pre.code .fn { color: #82aaff; }

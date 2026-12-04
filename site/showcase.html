@@ -20,45 +20,55 @@
   </nav>
   <span class="status">Working draft · version 0</span>
 </header>
-<p class="intro muted">One app, the example shop, running in this page. Every door below reads the same app: do something through one, and watch the others. Each door shows the few lines that open it.</p>
+<p class="intro muted">One app, the example shop, running in this page. Every door reads the same app: do something through one, and watch the log and the other doors. Choose a door; its code is under it.</p>
 
 <main class="doors">
-  <section class="door">
+  <div class="tabs" role="tablist" aria-label="Doors">
+    <button role="tab" id="tab-face" aria-controls="door-face" aria-selected="true" data-door="face">Face</button>
+    <button role="tab" id="tab-presenter" aria-controls="door-presenter" aria-selected="false" data-door="presenter">Presenter</button>
+    <button role="tab" id="tab-terminal" aria-controls="door-terminal" aria-selected="false" data-door="terminal">Terminal</button>
+    <button role="tab" id="tab-api" aria-controls="door-api" aria-selected="false" data-door="api">Plain API</button>
+    <button role="tab" id="tab-model" aria-controls="door-model" aria-selected="false" data-door="model">Model</button>
+    <button role="tab" id="tab-webmcp" aria-controls="door-webmcp" aria-selected="false" data-door="webmcp">WebMCP</button>
+  </div>
+  <section class="door" role="tabpanel" id="door-face" aria-labelledby="tab-face">
     <h2>A person, through the browser face</h2>
     <p class="muted">Drawn from the tree alone. Nothing here knows it is a shop.</p>
-        <details class="door-code"><summary>The code for this door</summary><pre class="source">mount(element, {
+    <div id="face" class="frame"></div>
+    <div class="code-label">The code for this door</div>
+    <pre class="code">mount(element, {
   seated: server.seat('customer'),
   address: '/orders/42',
   agent: true,   // and offer it through WebMCP
-});</pre></details>
-    <div id="face" class="frame"></div>
+});</pre>
   </section>
-
-  <section class="door">
+  <section class="door" role="tabpanel" id="door-presenter" aria-labelledby="tab-presenter" hidden>
     <h2>A person, through the app's own presenter</h2>
     <p class="muted">The shop draws an order its own way. It can do only what the tree offers; the desk is handed back to the face.</p>
-        <details class="door-code"><summary>The code for this door</summary><pre class="source">present('/orders/{number}', ({ node, act, draw }) =&gt;
+    <div id="presenter" class="frame"></div>
+    <div class="code-label">The code for this door</div>
+    <pre class="code">present('/orders/{number}', ({ node, act, draw }) =&gt;
   receipt(node, {
     onRemove: item =&gt; act(['items', item.id, 'remove']),
     desk: draw('desk', node.desk, ['desk']),
-  }));</pre></details>
-    <div id="presenter" class="frame"></div>
+  }));</pre>
   </section>
-
-  <section class="door">
+  <section class="door" role="tabpanel" id="door-terminal" aria-labelledby="tab-terminal" hidden>
     <h2>A person, at a terminal</h2>
     <p class="muted">The same session as the real terminal's. Try <code>/add Strainer</code>, <code>/items.remove 1</code>, <code>/desk</code>, <code>:help</code>.</p>
-        <details class="door-code"><summary>The code for this door</summary><pre class="source">mountTerminal(element, server.seat('customer'), '/orders/42');
+    <div id="terminal" class="frame"></div>
+    <div class="code-label">The code for this door</div>
+    <pre class="code">mountTerminal(element, server.seat('customer'), '/orders/42');
 
 // or, in a real terminal
-// node node/terminal.ts http://127.0.0.1:8787 /orders/42 --token customer</pre></details>
-    <div id="terminal" class="frame"></div>
+// node node/terminal.ts http://127.0.0.1:8787 /orders/42 --token customer</pre>
   </section>
-
-  <section class="door">
+  <section class="door" role="tabpanel" id="door-api" aria-labelledby="tab-api" hidden>
     <h2>A program, through the plain web API</h2>
     <p class="muted">Made from the shop's map. A program needs to know nothing of Libretto: <code>GET /orders/42</code>, <code>POST /orders/42/add</code>. <a href="api.html" target="_blank" rel="noopener">Open it in Swagger UI ↗</a></p>
-        <details class="door-code"><summary>The code for this door</summary><pre class="source">const api = plain(server, SHOP_MAP);
+    <div id="api" class="frame"></div>
+    <div class="code-label">The code for this door</div>
+    <pre class="code">const api = plain(server, SHOP_MAP);
 
 await api.handle('customer', {
   method: 'POST',
@@ -67,34 +77,33 @@ await api.handle('customer', {
 });
 
 // or over the network
-await serveHttp(server, { port: 8787, seat, map: SHOP_MAP });</pre></details>
-    <div id="api" class="frame"></div>
+await serveHttp(server, { port: 8787, seat, map: SHOP_MAP });</pre>
   </section>
-
-  <section class="door">
+  <section class="door" role="tabpanel" id="door-model" aria-labelledby="tab-model" hidden>
     <h2>A model, through the Model Context Protocol</h2>
     <p class="muted">The messages a model's host sends. Locally, a real host starts the same app with <code>node examples/shop/stdio.ts</code>.</p>
-        <details class="door-code"><summary>The code for this door</summary><pre class="source">const binding = mcp(server, {
+    <div id="model" class="frame"></div>
+    <div class="code-label">The code for this door</div>
+    <pre class="code">const binding = mcp(server, {
   name: 'libretto-shop',
   version: '0.1.0',
   map: SHOP_MAP,
 });
 
-await serveStdio(message =&gt; binding.handle('customer', message));</pre></details>
-    <div id="model" class="frame"></div>
+await serveStdio(message =&gt; binding.handle('customer', message));</pre>
   </section>
-
-  <section class="door">
+  <section class="door" role="tabpanel" id="door-webmcp" aria-labelledby="tab-webmcp" hidden>
     <h2>An agent in the browser, through WebMCP</h2>
     <p class="muted">The face offers the scene it shows as tools, and takes them back as the scene changes.</p>
-        <details class="door-code"><summary>The code for this door</summary><pre class="source">mount(element, {
+    <div id="webmcp" class="frame"></div>
+    <div class="code-label">The code for this door</div>
+    <pre class="code">mount(element, {
   seated,
   address: '/orders/42',
   agent: true,
 });
 // each of the scene's actions is a tool, registered
-// with document.modelContext and taken back as it goes</pre></details>
-    <div id="webmcp" class="frame"></div>
+// with document.modelContext and taken back as it goes</pre>
   </section>
 
   <section class="door wide">
@@ -104,8 +113,13 @@ await serveStdio(message =&gt; binding.handle('customer', message));</pre></deta
 
   <section class="door wide">
     <h2>The app's source</h2>
-    <details open><summary><code>examples/shop/app.ts</code>: the app, its map, and what each action does</summary><pre class="source" data-source="../examples/shop/app.ts"></pre></details>
-    <details><summary><code>examples/shop/presenters.ts</code>: the shop's own presenter</summary><pre class="source" data-source="../examples/shop/presenters.ts"></pre></details>
+    <p class="muted">The page runs these very files, so what is shown is what runs; reload to see an edit.</p>
+    <div class="tabs" role="tablist" aria-label="Source files">
+      <button role="tab" id="tab-app" aria-controls="src-app" aria-selected="true" data-door="src-app" data-group="source"><code>app.ts</code> the app, its map, what each action does</button>
+      <button role="tab" id="tab-presenters" aria-controls="src-presenters" aria-selected="false" data-door="src-presenters" data-group="source"><code>presenters.ts</code> the shop's own presenter</button>
+    </div>
+    <pre class="code source" id="src-app" role="tabpanel" aria-labelledby="tab-app" data-source="../examples/shop/app.ts"></pre>
+    <pre class="code source" id="src-presenters" role="tabpanel" aria-labelledby="tab-presenters" data-source="../examples/shop/presenters.ts" hidden></pre>
   </section>
 </main>
 </body>
