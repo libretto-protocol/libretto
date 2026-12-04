@@ -203,7 +203,7 @@ Read on 4 December 2026. The sentences quoted in section 1, and the shapes of th
 
 Not checked, or not found:
 
-- **No host was tried.** Everything about hosts is from their documents. The library's binding has been reached from a script only (`examples/shop/mcp.ts`), which sends the protocol's messages as text.
+- **One host was tried, once.** On 4 December 2026 a coding host, version 2.1.325, started the example shop as a program and listed the four tools. Asked to open an order, add an item, ask the desk and wait for its reply, a model made four calls and none was refused: a read, an act that gave `at` and was answered with the changes, an act in the talk that was answered `busy`, and a read with `settled` that was held until the reply was finished. It gave no `since` on that last read and so got the whole tree. Which revision of the protocol the host spoke was not looked at. Everything else about hosts is from their documents.
 - What several hosts do with a changed list, how long they let a call run and how much they take: their documents did not say, or could not be read on that day.
 - Which revision each host speaks.
 - The protocol over HTTP, with its headers and its authorization, is not written. Over a process's input and output it is (`node/stdio.ts`), and was tried by hand with a few messages, not from a host.
