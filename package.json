@@ -22,6 +22,7 @@
     "./http": "./src/http.ts",
     "./node/http": "./node/http.ts",
     "./terminal": "./src/terminal.ts",
+    "./session": "./src/session.ts",
     "./tools": "./src/tools.ts",
     "./map": "./src/map.ts",
     "./plain": "./src/plain.ts",

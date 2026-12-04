@@ -20,5 +20,6 @@ export { ask, changedText, commandLines, commands, helpText, pageText, sections,
 export { LINK, fillTemplate, fitsMap, keyOfPath, matchPath, plainOf, sceneOf, stepsOfKey, type AppMap, type MappedAction, type MappedScene } from './map.ts';
 export { LIBRETTO_TYPE, asksLibretto, plain, type PlainBinding } from './plain.ts';
 export { callOf, toolsOf, type ToolOf, type ToolRule } from './tools.ts';
+export { Session, type SessionEdges } from './session.ts';
 export { REVISIONS, mcp, type McpBinding, type McpOptions, type McpResult, type McpTool } from './mcp.ts';
 export { conform, type ConformOptions } from './conformance.ts';
