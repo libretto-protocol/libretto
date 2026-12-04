@@ -1,11 +1,11 @@
 /* The site's own look, over the face's tokens (web/face.css). */
 body.showcase { background: var(--bg); }
-.intro { max-width: 1280px; margin: 0 auto; padding: 18px 16px 4px; font-size: 14px; }
+.intro { max-width: 1280px; margin: 0 auto; padding: 18px 16px 4px; font-size: 16px; }
 .doors { max-width: 1280px; margin: 0 auto; padding: 8px 16px 48px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 20px; }
 .door { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; min-width: 0; }
 .door.wide { grid-column: 1 / -1; }
-.door h2 { font-size: 13px; }
-.door p { margin: 0; font-size: 13px; }
+.door h2 { font-size: 16px; }
+.door p { margin: 0; font-size: 16px; }
 .frame { border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding: 0 12px 12px; max-height: 560px; overflow: auto; min-width: 0; }
 .frame.libretto-face { padding-top: 0; }
 .frame header { position: sticky; }
@@ -25,10 +25,10 @@ body.showcase { background: var(--bg); }
 .exchange pre.good { border-left: 3px solid var(--good); }
 .exchange pre.bad { border-left: 3px solid var(--danger); }
 details { margin-top: 10px; }
-details summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+details summary { cursor: pointer; font-size: 16px; color: var(--muted); }
 pre.source { max-height: 480px; }
-ul.tools { margin: 8px 0 0; padding-left: 18px; font-size: 13px; }
-ol.log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 240px; overflow: auto; font-size: 13px; }
+ul.tools { margin: 8px 0 0; padding-left: 18px; font-size: 16px; }
+ol.log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 240px; overflow: auto; font-size: 16px; }
 ol.log li { display: grid; grid-template-columns: 90px minmax(0, 1fr) minmax(0, 1.2fr); gap: 10px; padding: 6px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
 ol.log li .door { font-weight: 600; }
 ol.log li code { overflow-wrap: anywhere; }

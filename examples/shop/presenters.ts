@@ -23,12 +23,12 @@ const LOOK = `
   padding: 20px 20px 16px; display: grid; gap: 14px; transform: rotate(-.4deg); margin: 6px 6px 14px 0;
 }
 .receipt-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px dashed var(--ink); padding-bottom: 10px; }
-.receipt-number { font: 800 22px/1 Georgia, serif; letter-spacing: .02em; text-transform: uppercase; }
+.receipt-number { font: 900 22px/1 "Arial Black", "Helvetica Neue", system-ui, sans-serif; letter-spacing: .02em; text-transform: uppercase; }
 .receipt .pill { font: 700 12px/1 "Courier New", monospace; text-transform: uppercase; letter-spacing: .12em; padding: 6px 10px; border: 2px solid var(--stamp); color: var(--stamp); border-radius: 2px; transform: rotate(4deg); }
 .receipt .pill.paid, .receipt .pill.shipped { border-color: var(--mint); color: var(--mint); }
 .receipt-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .receipt-items li { display: grid; grid-template-columns: 3em 1fr auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dotted var(--rule); }
-.receipt-total { display: flex; justify-content: space-between; font: 700 20px/1.2 Georgia, serif; border-top: 2px solid var(--ink); padding-top: 10px; }
+.receipt-total { display: flex; justify-content: space-between; font: 900 20px/1.2 "Arial Black", "Helvetica Neue", system-ui, sans-serif; border-top: 2px solid var(--ink); padding-top: 10px; }
 .receipt-add { display: flex; flex-wrap: wrap; gap: 8px; }
 .receipt-next { display: flex; gap: 12px; align-items: center; }
 .receipt button { font: 700 13px "Courier New", monospace; border-radius: 0; cursor: pointer; padding: 6px 12px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); box-shadow: 3px 3px 0 var(--ink); }
