@@ -1,0 +1,122 @@
+# Decisions and open questions
+
+For [spec.md](spec.md), working draft, version 0. 4 December 2026.
+
+Five lists: what the author decided, what was adopted on the author's instruction, what is left for a later version, what waits for the author, and the work still to do. Vili is the platform of apps in whose engine the design was worked out. The letters and numbers (A6, B4) are kept from the first list of questions, so earlier notes that cite them still find them.
+
+The draft was reviewed once against Vili, on 4 December 2026. The five kinds of change were found to say every change that engine makes. Three rules broke and were rewritten (A16, A17, A18), and the meaning of `busy` and the members of a talk changed (A6, A10).
+
+## 1. Decided by the author
+
+Each on 4 December 2026.
+
+1. **One tree.** State and actions are one tree in the app's order, not state beside a list of actions. An action sits inside what it is about, and a change stays where it happens.
+2. **An action is named by its path,** carried as a sequence of steps, a row by its `id`.
+3. **A name says what a part is and adds no way of reading or acting.**
+4. **The protocol is defined on a data model, with JSON as its one required encoding.** Another encoding is a binding added later. A measurement of CBOR and MessagePack on real views recommended staying on JSON: it was the fastest wherever it was timed, and binary's saving in size went away once compressed.
+5. **A key that leads to an action is never `$` and never reads as a number, and a group is an ordered map.**
+6. **The tree is the format,** for every seat: a person's face, a model, a program.
+7. **A link is a part of its own.**
+8. **One read serves a single request and a live session.** A read names the version the reader holds and is answered by the whole tree, a difference or "nothing changed"; the same read held open is how a reader follows a scene. What a session needs to go on (an address, a history, a version) is the reader's to keep.
+9. **An action's answer says it was taken, and its effects may land later.**
+10. **An action keeps its title** in the tree.
+11. **The draft's own choices are adopted wherever its writer was confident,** and only those its writer was torn on come back to the author.
+12. **"Libretto" is a working name only.** It is already the name of an open-source toolkit for browser automation with AI agents, in a field next to this one. The public name is chosen before anything is published.
+13. **The licence is decided later,** before publishing. Until then the repository has none.
+14. **The repository names Vili** as where the design comes from.
+15. **A line says that a model said it** (spec 7.1): `ai`, in the talk for every app, so any face and any seat can tell.
+
+## 2. Adopted on the author's instruction
+
+Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.
+
+**The encoding and the model**
+
+- **A1. The `$` key and its escape** (spec 4.1, 4.2). An action and a named part are marked by a member `$`, written first. A key of data that starts with `$` takes one more `$`.
+- **A9. A name defined elsewhere holds a `.`** (spec 3.5), so this document's own names can grow without meeting an app's.
+- **A12. Keys** (spec 3.2). A name may use the letters and digits of any script. A key of data may be any string, with advice against one that reads as a whole number. A binding whose names are narrower (a tool's name of plain letters) says how it writes a key.
+- **A13. `off` or absent** (spec 3.4). An action that does not apply at all is left out; one that applies but not now has `off`.
+- **A16. A list of rows is the server's choice, except where it holds an action** (spec 3.3, 5.3). The `id` rules bind a list that holds an action, and any list the server names by `id` in a difference; elsewhere `id` is data. A writer may always compare by position and send a list or a string whole, so a view that changes at a high rate pays for nothing new.
+- **A19. A reader keeps what it does not know** (spec 3.4), so a change that names an unknown field of an action still fits.
+- **A20. A key that reads as a whole number has no place to keep** (spec 3.2, 4.3). A reader need not keep where such a key came, and an app gives its place no meaning. A reader that holds a group as its language's plain map then conforms, which the first adopter needs: it reads a game's world at every tick as plain values and cannot pay to wrap each one. No name is such a key, so every key that leads to an action keeps its place.
+- **A21. A step is never escaped** (spec 3.6). It is the key or the `id` itself; in JSON the step `$ref` names the member written `$$ref`.
+- **B8. Data stays inline** (spec 3.2, 3.7). No part wraps a value the app handed over whole. What tells a face such a value from a group it should draw as a section is the state's schema (B1).
+
+**Differences**
+
+- **A2. A change says its kind** (spec 5.2): exactly one of `set`, `remove`, `insert`, `append`, `move`. The format this starts from says a removal by leaving the value out, so a change turns from "set" into "remove" whenever its value is lost on the way. `insert` adds items to a list and `append` adds text to a string.
+- **A3. `before`** (spec 5.2). One member places what is added or moved.
+- **A4. A number as a step** (spec 3.6), for a list whose items have no `id`.
+- **A5. A path may end in a field of an action** (spec 3.6, 5.2).
+- **A18. A position in `before` counts the list before the change** (spec 5.2), `before` never names the moved node, and several inserted nodes go in, in order, in front of it.
+
+**Requests**
+
+- **A6. `busy` and `settled`** (spec 6.1, 6.4). One sign on an answer says more is coming, and one member on a read waits for it to end. Busy means work under way now, never a wait for a time or for a seat, and its absence promises nothing. The alternative, a read not answered for changes that only add text, was set aside: a seat that acted wants the outcome in one wait.
+- **A7. What an act answers** (spec 6.2): `taken`, `version`, and where they apply `value`, `moved`, `since` with `changes`, and `busy`.
+- **A8. The codes of a refusal** (spec 6.3): `off`, `invalid`, `gone`, `stale`, `forbidden`. A server may give others.
+- **A15. A read can be sent elsewhere** (spec 6.1): `moved`.
+- **B3. A check is part of version 0** (spec 6.5). An act's members with nothing done, answered `ok` or with the refusal the act would get. Every server answers one, at least with what it can know without doing the action. The answer may carry the action's `input` as it would be with those arguments, for a choice that depends on another.
+- **B7. What `at` refuses is the server's judgment** (spec 6.2). The protocol gives the code, `stale`, and does not say which changes count.
+
+**Actions**
+
+- **B5. An action says what it returns and what it does** (spec 3.4): `output`, a schema for its value, and `effect`, `read` or `destroy`. A link already covers opening another scene, so `read` is for an action that answers something and changes nothing.
+- **B9. Arguments a face can draw** (spec 3.4). The list follows the forms the Model Context Protocol lets a server ask a person to fill, read in its draft on 4 December 2026: flat properties that are a string (with `minLength`, `maxLength` and the formats `date`, `date-time`, `email`, `uri`), a number or an integer, a boolean, one choice (`enum`, or `oneOf` of `const` and `title`) or several (`items` with `enum` or `anyOf`). An argument outside the list is allowed here.
+
+**The named parts**
+
+- **A10. What a talk holds** (spec 7.1). `lines`, `open`, `say`, `cards`, `error`; a line has `id`, `text`, `status`, `speaker`, `reason`, `own`, `only`, and `ai` by decision 15. Left as the app's own members: how many lines are unread, whether the talk is quiet, and whether a seat's next line would be private.
+- **A11. A talk does not fix the order of its lines** (spec 7.1). The list's order is the order to read them in, and the server chooses it.
+- **A14. A card is small** (spec 7.2): `id`, `summary` and its answers.
+- **A17. A writing line's text may be set whole** (spec 7.1), and is fixed once the line's status is no longer `writing`.
+- **B12. A talk promises nothing about how long a line stays** (spec 7.1). A server takes one out with `remove`. Vili keeps a line that failed or was cut, and takes a line away in two cases.
+
+**Words**
+
+- **B1. A part's words, in direction** (spec 3.7). A key is the part's name and, where nothing else is said, its words. Words, a format and a translation for state go in a JSON Schema of the scene's state, the way an action's arguments have theirs in `input`, and never beside each value. How a reader is given that schema is left for later (list 3).
+
+**What is not the protocol's**
+
+- **B15.** How a seat proves who it is, who pays for a model in a seat, and which actions a seat is given, a card's answers among them. A server decides what each seat's tree holds (spec 1).
+
+**From building the library**
+
+The reference library was built from the spec's text alone, and [findings.md](findings.md) lists where the text was not enough. Each finding is answered in the spec, nearly always with what the library had done meanwhile. The numbers are the findings' own.
+
+- **1.1** A key that reads as a whole number is never moved, never named in `before`, and added with no `before` (spec 5.2). Two trees are the same but for the place of such keys (spec 9).
+- **1.2** What a node in a change is depends on what its path names then, so a reader with nodes of its own reads each change as it applies it (spec 5.2).
+- **1.3** A change that is not what section 5.2 describes does not fit, an unknown kind included, so a later version's new kind costs an older reader one whole read (spec 5.3).
+- **1.4** With `settled` a server answers as soon as the scene is not busy, whether or not anything changed (spec 6.1).
+- **1.5** An act's `version` is absent where the seat can no longer read the scene. An act at an address that has moved is refused as `gone` and may say where (spec 6.2).
+- **1.6** `issues` is an object from a top-level argument's name to one sentence (spec 6.3).
+- **1.7** A returned `value` is written with the escape. Arguments and schemas are plain JSON (spec 6.2).
+- **1.8** A `set` that names a row by `id` carries that `id`. A `set` by position may put anything (spec 5.2).
+- **1.9** A field added to an action goes to its place in the written order, an unknown one after (spec 5.2).
+- **1.10** One version never names two states, a restart included, so a server that keeps nothing makes it from the state or from a lasting revision (spec 5.1).
+- **1.11** A reader accepts `$` anywhere. A writer puts it in front of every member whose place it keeps (spec 4.1).
+- **2.1 to 2.13 and the small ones**, each as the library did it: the top is a group with no name; a number is any finite double; the order of `properties` is the arguments' order; `"type": "object"` is written; the four formats are checked; an action with no `input` takes none; an act by a position is refused; a field takes `set`, `remove` and `append` only; a text that is not well written may be refused; `action` is never a name; "smaller" is the server's estimate; `busy` is `true` or absent; `wait` may be a fraction; addresses are compared as strings; a string step finds the one item with that `id`; `off` is never empty.
+
+Where the library does not yet do what the spec now says: it does not report an empty `off`, and a refusal for a moved address carries no `moved`. Not taken up: an `at` on a check, so a check cannot say `stale`.
+
+## 3. Left for a later version
+
+Each is out of version 0 on purpose. What would settle it is said.
+
+- **B2. A description of the whole app.** The tree says what is so now, and cannot say what could ever be there: an empty list shows none of its rows' actions, and a scene that is not open is unknown. A fixed list of tools and a generated API document both need that. It is to be designed once the bindings for the Model Context Protocol and HTTP have been tried in the reference library and show what they need of it. The author wants more discussion before it enters any plan.
+- **B1, the rest. How a reader is given a scene's schema:** with a read that asks for it, in the description of the whole app, or both. To be settled when the reference library draws its first scene for a person from the tree alone.
+- **B4. A large scene.** A read that names a path, and a long list given by its count and its last rows. Open: how a shortened list is written, and what a difference means for rows the reader was never sent. It comes first after version 0, since a model's host caps what one answer may hold and the first long talk will meet that.
+- **B6. The floor in a talk.** Whose turn it is and who is next, as state inside the talk. A talk may carry it as members of its own today. To be given a form when a model's seat is designed in Vili, since that seat is what reads it.
+- **B13. An answer of nothing.** A seat saying it has read a version and does nothing, for a server that steps only when its seats have answered. To be defined when Vili settles how a world runs under a test's clock.
+- **B14. Who is here.** What a tree says of the seat itself and of the others. An app shows it as its own state for now.
+
+## 4. Waiting for the author
+
+Nothing is waiting now. Two things are to be chosen before anything is published: the public name (decision 12) and the licence (decision 13).
+
+## 5. Work to do
+
+- **The bindings** (spec 8): HTTP, the Model Context Protocol, WebMCP. Known problems: a tool's name is a short string of plain letters where a key may be of any script; a host may not take a list of tools that changes as scenes do, so three fixed tools (open, read, act) are the fallback; a model is not given a turn by a notification, so a read that waits is what wakes it.
+- **A reference library,** written from the spec's text alone, with one small app that is not Vili's, and then Vili's two example games. Vili means to take it as a dependency in place of its own code, and what that asks of the library is in [library-requirements.md](library-requirements.md).
+- **An explainer** for readers who work on standards, published with the running example.
+- **A media type,** once the name is settled.

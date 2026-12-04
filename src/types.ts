@@ -52,7 +52,8 @@ export type Limits = {
 export type Issues = { readonly [argument: string]: string };
 
 /** A refusal (spec 6.3). */
-export type Refusal = { readonly sentence: string; readonly code?: string; readonly issues?: Issues };
+/** `moved`: on a refused act or check at an address that has moved, where the scene is now (spec 6.2). */
+export type Refusal = { readonly sentence: string; readonly code?: string; readonly issues?: Issues; readonly moved?: string };
 
 export type ReadRequest = { readonly address: string; readonly since?: string; readonly wait?: number; readonly settled?: boolean };
 export type ActRequest = { readonly address: string; readonly path: Path; readonly input?: Json; readonly at?: string };

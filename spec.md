@@ -1,0 +1,567 @@
+# Libretto: a scene as state and actions
+
+Working draft, version 0. 4 December 2026.
+
+Nothing here is stable. The choices behind this draft, and what it leaves for a later version, are listed in [open-questions.md](open-questions.md).
+
+The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as RFC 2119 defines them.
+
+## 1. What this is
+
+An app shows each of its screens as one tree: what is so, and what can be done. Libretto defines that tree, how it is written as JSON, how a change to it is sent, and the requests by which it is read and acted on.
+
+Everyone who uses the app reads the same tree. A person reads it through a face that draws it. A model reads it and answers with an action. A program reads it and calls an action. None of them is given more than the others, and what one can do the others can do.
+
+This document defines:
+
+- a data model (section 3) and its one required encoding, JSON (section 4);
+- versions and differences (section 5);
+- the requests: read, act and check (section 6);
+- the parts that mean the same in every app: a talk, a card, a field, an image, a link (section 7).
+
+It does not define how an app is written, how a face draws a tree, how a seat proves who it is, or how a request travels. A binding defines the last for one transport (section 8).
+
+Nor does it say who may fill a seat, who pays for a model that fills one, or which actions a seat is given. A server decides what each seat's tree holds, and the protocol carries it.
+
+## 2. Terms
+
+- **Server:** the party that holds an app's state and answers requests.
+- **Seat:** a party that reads the app and acts in it. A seat is filled by a person through a face, by a model, or by a program. Every request is made as one seat, and the server answers what that seat may see and do.
+- **Address:** a string that names a scene. It starts with `/` and may end in a query: `/orders/42`, `/orders?status=open`.
+- **Scene:** what the server shows one seat at one address.
+- **Tree:** a scene's state and actions at one moment (section 3).
+- **Version:** an opaque string that names one state of a scene as one seat sees it (section 5).
+
+## 3. The data model
+
+### 3.1 Nodes
+
+A tree is made of nodes. A node is one of:
+
+| Node | What it is |
+| --- | --- |
+| null | Nothing there. |
+| a boolean | `true` or `false`. |
+| a number | One kind of number: a finite IEEE 754 double. A whole number and a fraction are not different kinds, and a whole number beyond 2^53 is not safe to send. |
+| a string | A sequence of Unicode scalar values. A string never holds half of a surrogate pair. |
+| a list | A sequence of nodes, in order. |
+| a group | An ordered map from keys to nodes (3.2). |
+| an action | Something the seat can do (3.4). |
+| a named part | A group that means the same in every app (3.5). |
+
+The top of a tree is a group with no name. A scene that is only a talk holds the talk under a key.
+
+**State** is every node that is not an action. **Data** is a node that holds no action and no named part at any depth.
+
+### 3.2 Groups and keys
+
+A group maps keys to nodes. A key is a string, and no key occurs twice in a group.
+
+**A group's order is part of what it says.** It is the order the app gave: a face draws the parts in it, and a reader reads them in it. Whatever carries a tree MUST keep every group's order, with the one exception below.
+
+A key that leads to an action or a named part, directly or through groups and lists below it, MUST be a **name**: one letter, then any number of letters, digits, `_` and `-`. Letters and digits are those of any script (the Unicode categories L and N). So such a key never starts with `$` and never reads as a number.
+
+A key of data may be any string. One kind of key is outside the rule on order: a key that reads as a whole number (`"2024"`: digits only, with no zero in front). Some languages put such keys first in a map, in the order of their numbers, whatever order they came in. A reader need not keep the place of such a key, and an app MUST NOT give its place a meaning.
+
+### 3.3 Lists and rows
+
+A list holds nodes in order.
+
+A **list of rows** is a list in which every item is a group or a named part with a key `id`, its value a non-empty string that no other item of the list has. Each item is a **row**, and a row's `id` does not change while the row is in the list.
+
+A list MUST be a list of rows where any of its items holds an action at any depth, since a row's `id` is part of the action's name (3.6). A server MAY treat any other list as a list of rows, by naming its items by `id` in a difference (5.2), and the same then holds for that list.
+
+In every other list an `id` is data like any other. It may repeat, and it may change.
+
+A string step finds the one item of a list that has that `id` (3.6). Where two items have it, the step names nothing.
+
+### 3.4 Actions
+
+An action is a node of its own kind. It has six fields, all optional:
+
+| Field | What it holds |
+| --- | --- |
+| `title` | Its words as a face shows them, for example on a button. Where it is absent, a face uses the action's key. |
+| `description` | What the action does, as one sentence in the app's words. An app SHOULD give one. |
+| `input` | The action's arguments: a JSON Schema (draft 2020-12) whose top level is an object schema. Absent when the action takes no arguments. |
+| `output` | What the action returns when it is taken (6.2): a JSON Schema. Absent when it returns nothing, or does not say. |
+| `effect` | `"read"`: the action changes nothing. `"destroy"`: what it does cannot be undone. Absent: it changes something. |
+| `off` | Why the action cannot be done now, as a sentence in the app's words. |
+
+**An action with `off` is still there.** It tells the seat what could be done and why not now. A seat may call it all the same, and the server refuses it with that sentence (6.3).
+
+`effect` is for a host that asks a person before it lets a model act: it need not ask for a `read`, and it should for a `destroy`. A server MUST NOT say `read` of an action that changes anything a seat can see.
+
+An action that does not apply at all is absent from the tree. An action that applies but not now has `off`. An app SHOULD prefer `off` to absence where the seat would otherwise wonder why the action is missing.
+
+A reader MUST NOT act on a field of an action that it does not know. That holds for a value of `effect` it does not know too. A reader that keeps a tree to apply differences to keeps the field, so a later change that names it still fits.
+
+`off` is a sentence, never an empty string. `input` says `"type": "object"` in so many words. The order of its `properties` is the order of the arguments, and an argument's name SHOULD be a name (3.2). An action with no `input` takes no arguments, and a server refuses any that are given.
+
+**Arguments a face can draw.** Any JSON Schema may describe an argument. A face is expected to draw at least these, each a property of `input`, with `title` and `description` as the argument's words and `default` as the value it starts with:
+
+| An argument | Its schema |
+| --- | --- |
+| text | `{"type": "string"}`, with `minLength` and `maxLength` |
+| text of a known form | the same with `"format"`: `date`, `date-time`, `email` or `uri` |
+| a number | `{"type": "number"}` or `"integer"`, with `minimum` and `maximum` |
+| yes or no | `{"type": "boolean"}` |
+| one of several | `{"type": "string", "enum": […]}`, or with words for each choice, `"oneOf": [{"const": …, "title": …}, …]` |
+| several of several | `{"type": "array", "items": …}` with `minItems` and `maxItems`, the items a string with `enum`, or with `anyOf` or `oneOf` of `const` and `title` |
+
+A face that cannot draw an argument's schema lets the person give the value as JSON, or says that it cannot.
+
+A server that checks arguments checks these four formats, though JSON Schema by itself only notes a format.
+
+The list is the one the Model Context Protocol allows in the forms a server asks a person to fill, as its draft stood on 4 December 2026, so a host that draws one draws the other. An argument outside the list (a nested object, a list of anything but choices) is allowed here and is not in those forms.
+
+### 3.5 Named parts
+
+A named part is a group with a name. **The name says what the part is and adds no way of reading or acting.** Whatever a named part offers is state and actions inside it, so a reader that ignores the name loses nothing it could do.
+
+This document defines five names: `talk`, `card`, `field`, `image` and `link` (section 7). A name defined anywhere else MUST contain a `.` (`example.gauge`). `action` is never a name.
+
+A reader MUST treat a named part whose name it does not know as a group.
+
+An app's own parts have no name. Their keys and their actions' descriptions are the app's words.
+
+### 3.6 Paths
+
+A path names a node by the steps from the top of the tree down to it. A step is a string or a whole number that is not negative.
+
+- At a group or a named part, a string step is a key.
+- At a list, a number step is a position, the first item being 0. At a list of rows, a string step is the `id` of a row.
+- At an action, a string step is one of its fields, and it is the path's last step.
+
+The empty path names the top.
+
+A step is the key or the `id` itself, and nothing in a step is escaped. In JSON, the step `$ref` names the member that is written `$$ref` (4.2).
+
+A number step may be used at any list, a list of rows included. A string step may be used only at a list of rows.
+
+**An action's name is its path.** It holds strings only, since every list on the way to an action is a list of rows. A path that reaches an action through a position is not its name, and an act that gives one is refused (6.3). A path is always carried as a sequence of steps and never joined into one string: a row's `id` is the app's own and may hold any character.
+
+### 3.7 A part's words
+
+A key is a part's name, and where nothing else is said it is also the words a person reads for it. An action can say more: its `title` and `description`, and each argument's in its `input`.
+
+State has no place for words beside each value, and is not to get one: a value stays the plain value it is. Where a scene's state needs words of its own, a format (a date, an amount of money) or a translation, they belong in a JSON Schema of that state, as `title`, `description` and `format`, the same way an action's arguments have theirs. The same schema is what tells a face a group it should draw as a section from a value the app handed over whole.
+
+How a reader is given that schema is not part of version 0.
+
+## 4. The JSON encoding
+
+A tree is written as JSON text (RFC 8259) in UTF-8.
+
+A text does not conform where a member is written twice in one object, where the same key is there twice once the escape is off (4.2), where `$` is not a string, or where a field of an action that this document defines is of the wrong kind. A reader MAY refuse such a tree, and then treats the read as failed.
+
+### 4.1 Nodes
+
+- Null, a boolean, a number, a string and a list are written as the JSON value of the same kind.
+- A group is written as a JSON object, its members in the group's order.
+- An action is written as a JSON object whose first member is `"$": "action"`, followed by the fields it has, in the order `title`, `description`, `input`, `output`, `effect`, `off`.
+- A named part is written as a JSON object whose first member is `"$": "<name>"`, followed by its members in order.
+
+A JSON object that has a member `$` is an action or a named part, and the member's value says which. A writer MUST write `$` in front of every member whose place it keeps. A reader MUST accept it anywhere in the object: a writer that holds a named part as its language's plain map writes a key that reads as a whole number in front of it (3.2).
+
+### 4.2 Keys that start with `$`
+
+A key that starts with `$` is never a name (3.2), so it is always a key of data, in whatever group it sits. A writer MUST write such a key with one more `$` in front: the key `$ref` is written `$$ref`, and the key `$` is written `$$`. A reader MUST take one `$` off every member name that starts with `$`, other than the member `$` itself.
+
+Nothing inside an action's `input` is escaped or read as a node. It is a JSON Schema, carried as it is, with its own `$` keywords.
+
+### 4.3 Order
+
+JSON leaves the order of an object's members to whoever reads it. This encoding does not: a writer MUST write a group's members in the group's order, and a reader MUST keep the order it read, except for the place of a key that reads as a whole number (3.2).
+
+A reader therefore needs a parser that keeps the order of members. Most do. One that reads into a map without order, or into one that sorts its keys, does not conform. A parser that reads into a map which moves only the keys that read as whole numbers does conform: no name is such a key (3.2), so every key that leads to an action keeps its place.
+
+### 4.4 An example
+
+A shop's order, at `/orders/42`:
+
+```json
+{
+  "order": { "number": 42, "status": "paid", "total": "38.00 EUR" },
+  "customer": { "$": "link", "to": "/customers/7", "name": "A. Reader" },
+  "items": [
+    {
+      "id": "a1",
+      "name": "Tea, 250 g",
+      "quantity": 2,
+      "remove": { "$": "action", "description": "Takes this item out of the order." }
+    },
+    {
+      "id": "b7",
+      "name": "Teapot",
+      "quantity": 1,
+      "remove": { "$": "action", "description": "Takes this item out of the order." }
+    }
+  ],
+  "add": {
+    "$": "action",
+    "title": "Add an item",
+    "description": "Adds an item to the order.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "quantity": { "type": "integer", "minimum": 1 }
+      },
+      "required": ["name"]
+    }
+  },
+  "pay": {
+    "$": "action",
+    "description": "Pays for the order.",
+    "off": "The order is already paid."
+  }
+}
+```
+
+The action that removes the teapot is named `["items", "b7", "remove"]`. The action `["pay"]` is there and cannot be done now.
+
+### 4.5 Other encodings
+
+The data model is the standard, and JSON is its one required encoding. Another encoding of the same model is a binding of its own. It MUST carry every tree the model allows and nothing the model does not, and it MUST keep a group's order. An encoding whose own rules give a map's order no meaning (CBOR, by RFC 8949 section 5.6) has to write a group as a sequence of keys and values.
+
+## 5. Versions and differences
+
+### 5.1 Versions
+
+A version is a non-empty string. It names one state of one scene as one seat sees it. It means nothing to a reader, which only keeps it and hands it back. Two versions are compared for being the same, and in no other way.
+
+A server MUST NOT give one version to two different states of a scene as one seat sees it, ever, a restart included. So a server that keeps nothing makes a version from the state itself, or from a revision the app keeps for good, and never from a count it could lose. A state that comes back MAY have the version it had.
+
+Every answer that gives a tree or a difference says which version it brings the reader to.
+
+### 5.2 Differences
+
+A difference is a list of changes. Applied in order to the tree at one version, it gives the tree at another.
+
+A change is a JSON object with a `path` (3.6) and exactly one of `set`, `remove`, `insert`, `append` and `move`.
+
+| Change | What it does |
+| --- | --- |
+| `{"path": P, "set": N}` | The node at `P` becomes `N`. |
+| `{"path": P, "remove": true}` | The node at `P` is taken out. |
+| `{"path": P, "insert": [N, …]}` | The nodes are put into the list at `P`. |
+| `{"path": P, "append": "…"}` | The text is added to the end of the string at `P`. |
+| `{"path": P, "move": true}` | The node at `P` moves within its group or list. |
+
+`set`, `insert` and `move` may carry `before`, a step that names a neighbour: a key in a group, a row's `id` or a position in a list. What is added or moved goes in front of that neighbour. Without `before` it goes to the end. A position in `before` counts the list as it is before the change. `before` never names the node that is moved. A key that reads as a whole number has no place (3.2): a writer MUST NOT move one, name one in `before`, or give `before` when it adds one.
+
+A node in a `set` or an `insert` is written as section 4 says. A `set` at a field of an action carries that field's value as it is, so an `input` is a JSON Schema with nothing escaped. No path goes inside an `input`. So what a node in a change is depends on what its path names in the tree at that moment, and a reader that turns JSON into nodes of its own reads each change as it applies it, not before.
+
+**`set`.** Where `P` is empty, `N` replaces the whole tree and MUST be a group. Where `P` names something that is there, `N` replaces it in place: a key keeps its place in its group and an item its place in its list. Where the path names a row by its `id`, `N` MUST have that `id`. Where it names an item by its position, `N` may be anything: the row that was there is gone and another has come. Where `P`'s last step is a key its group does not have, the key is added, in front of `before` or at the end. A `set` that replaces something MUST NOT carry `before`.
+
+**`remove`.** `P` names a key of a group, a row or a position of a list, or a field of an action. The items of a list after the one removed move up.
+
+**`insert`.** `P` names a list. The nodes go in, in the order given, in front of `before` or at the end. Items are added to a list with this, never with `set`.
+
+**`append`.** `P` names a string. The text is itself a string by section 3.1, so a writer that cuts a growing text never cuts through a surrogate pair. A string changes any other way by `set`.
+
+**`move`.** `P` names a key of a group, or a row or a position of a list.
+
+A change MAY name a field of an action, so an action that goes off, or comes back, is one small change. A field takes `set` and `remove`, and `append` where it holds a string, and nothing else, and no `before`. A field that is added goes to its place in the order of section 4.1, and one this document does not define goes after those, behind any such field already there.
+
+```json
+{ "path": ["pay", "off"], "set": "The order is already paid." }
+{ "path": ["pay", "off"], "remove": true }
+```
+
+### 5.3 Applying a difference
+
+A reader applies the changes in order, each to what the one before it left.
+
+A difference holds only for the version it starts from. Where a change does not fit the tree the reader holds, the reader MUST drop the whole difference and read the scene whole (6.1). A change does not fit where its path names nothing or names something of the wrong kind, and also wherever it is not what section 5.2 describes: it has none of the five kinds or more than one, a kind the reader does not know, a kind whose value is not what that kind takes (`"remove": false`), a step that is neither a string nor a whole number that is not negative, a `before` that names nothing or names the moved node, a `before` on a `set` that replaces, a `set` at the empty path that is not a group, or an `append` that is not a well-formed string. So a kind of change that a later version adds costs an older reader one whole read.
+
+A server MAY send a whole tree wherever it could send a difference, and SHOULD where the tree is the smaller, by its own estimate.
+
+A writer is free in how it says a change. It MAY name an item of any list by its position, and it is never required to find a move, an insertion or a growing text: a `set` of the list or of the string says the same at a greater size. A server that changes much at a high rate, as a game's world does at every tick, can compare by position alone.
+
+### 5.4 An example
+
+A talk in which one line is being written, and then two things happen: someone else says a line, and the line being written is finished.
+
+```json
+[
+  {
+    "path": ["debate", "lines"],
+    "insert": [{ "id": "l3", "speaker": "Host", "text": "One minute left.", "status": "said" }],
+    "before": "l2"
+  },
+  { "path": ["debate", "lines", "l2", "text"], "append": " places." },
+  { "path": ["debate", "lines", "l2", "status"], "set": "said" },
+  { "path": ["debate", "say", "off"], "remove": true }
+]
+```
+
+### 5.5 Why not JSON Patch
+
+RFC 6902 does much of this and is not used, for three reasons. It names an item of a list by its position alone, where a row is named by its `id`, which holds while other rows come and go. It has no way to add text to a string, so a reply that is being written would be sent whole at every word. And it names a node by a JSON Pointer, one string with its own escapes, where a path here is a sequence of steps that needs none.
+
+## 6. Requests
+
+There are three requests: read, act and check. Each is described here by its members. A binding says how they travel (section 8).
+
+Every request is made as one seat. A server answers a seat only what that seat may see, and takes from it only what that seat may do.
+
+### 6.1 Read
+
+| Member | |
+| --- | --- |
+| `address` | The scene to read. |
+| `since` | Optional. The version the reader holds. |
+| `wait` | Optional. A number of seconds the server may hold the request. |
+| `settled` | Optional. `true`: answer once nothing more is coming (6.4). |
+
+The answer is one of:
+
+**The whole tree.**
+
+```json
+{ "version": "v17", "tree": { … } }
+```
+
+**A difference** from the version the reader holds:
+
+```json
+{ "version": "v18", "since": "v17", "changes": [ … ] }
+```
+
+**Another address.** The scene to read is elsewhere, and the reader reads there:
+
+```json
+{ "moved": "/orders" }
+```
+
+**A refusal** (6.3): there is no scene at the address, or this seat may not read it.
+
+Rules:
+
+- Without `since`, the server answers the whole tree.
+- With `since`, the server answers a difference from that version, or the whole tree. It answers whole where it no longer knows that version. A reader MUST accept either.
+- Where nothing changed, the answer is a difference with no changes, its `version` the same as its `since`.
+- With `wait`, a server that would answer "nothing changed" MAY hold the request for up to that many seconds and answer as soon as something changes. When the time is up it answers "nothing changed". A server MAY answer sooner than asked.
+- With `settled`, the server holds the request while more is coming (6.4) and answers as soon as nothing is, whether or not anything changed, or when `wait` is up. It does not go on holding a read for a change once the scene is not busy.
+- `wait` may be a fraction. A read with `settled` and no `wait` is held for as long as the server allows.
+- A refused read is the answer that has a `sentence` and none of `tree`, `changes` and `moved`.
+- Two addresses are the same scene only where they are the same string.
+
+A server need keep nothing for a reader between requests. What it does keep only makes its answers smaller: a reader that has lost everything reads the address whole and is where it was, and a server that has lost everything answers the next read whole.
+
+### 6.2 Act
+
+| Member | |
+| --- | --- |
+| `address` | The scene the action is in. |
+| `path` | The action's name (3.6). |
+| `input` | Optional. The action's arguments, an object that fits its `input` schema. Left out, it is an empty object. It is plain JSON with nothing escaped, as every schema is. |
+| `at` | Optional. The version the seat had read when it chose the action. |
+
+The answer says that the action was taken:
+
+```json
+{ "taken": true, "version": "v19" }
+```
+
+or refuses it (6.3).
+
+An answer that the action was taken may also carry:
+
+| Member | |
+| --- | --- |
+| `value` | What the action returned: data, written as section 4 says, with its escape. The action's `output` describes it as it is before the escape. |
+| `moved` | The address the action took the seat to. The seat reads there. |
+| `since`, `changes` | A difference from `at` to `version`. Only where the request gave `at`. |
+| `busy` | `true`: more is coming (6.4). |
+
+Rules:
+
+- **"Taken" means the server has recorded the action. It does not mean that everything the action causes has happened.** What it causes shows in the state, then or later. A seat that needs the outcome reads the scene again, with `settled` where it wants to wait for it.
+- `version` is the scene's version once the action was recorded. It is absent where the seat can no longer read the scene, as after an action that deletes it; the answer then usually says `moved`.
+- An act at an address whose read would answer `moved` is refused with the code `gone`, and the refusal MAY carry `moved`.
+- Where the whole tree is smaller than the changes, `changes` is one `set` at the empty path.
+- Where the answer carries `changes`, applying them brings the seat from `at` to `version`. Where it does not, the seat still holds the tree at the version it had, and reads from there.
+- A server MUST refuse an action that is off, with the action's `off` sentence.
+- A server MUST refuse an action whose `input` does not fit its schema, and SHOULD say which arguments and why (`issues`, 6.3).
+- A server MAY refuse an action whose `at` is not the scene's version now, where what the seat chose on has changed. Which changes count is the server's judgment.
+
+### 6.3 Refusals
+
+A refusal is an answer, not a failure of the protocol. It is given to a read, an act or a check alike:
+
+```json
+{
+  "taken": false,
+  "sentence": "The order is already paid.",
+  "code": "off"
+}
+```
+
+| Member | |
+| --- | --- |
+| `taken` | `false`. On a refused act only. A refused check has `"ok": false` in its place. |
+| `sentence` | Why, in words a person can read. Always there. An action that is off is refused with its `off` sentence. |
+| `code` | Optional. One word for a program. |
+| `issues` | Optional. An object from the name of a top-level argument to one sentence, for each argument that did not fit or that the action does not take. A problem inside a nested value is said under the argument that holds it. A problem with the arguments as a whole is said in `sentence` alone. |
+
+A refused read has `sentence`, and `code` where there is one, and no `taken`. The `sentence` of a refusal says everything its `issues` say, so a reader that goes by the sentence loses nothing.
+
+Codes this document defines:
+
+| Code | |
+| --- | --- |
+| `off` | The action cannot be done now. |
+| `invalid` | The arguments do not fit. `issues` says which. |
+| `gone` | Nothing is at that address or path now, the path names no action, or it is not an action's name. |
+| `stale` | What the seat chose on has changed since `at`. |
+| `forbidden` | This seat may not do or read that. |
+
+A server MAY give another code. A reader that does not know a code goes by the sentence.
+
+### 6.4 More is coming
+
+An answer to a read or an act MAY carry `"busy": true`. It is `true` or it is absent. It says that work is under way now that may change the scene without any seat acting: a reply that is being written, an action that is still running.
+
+It is the one sign a seat needs to wait for an outcome without knowing the app. A seat that acted and wants what follows reads with `settled`, and is answered when `busy` is no longer so.
+
+`busy` is said by an answer, as the server knows it at that moment. It is not part of the tree, and a reader cannot work it out from the last tree it was given. A read that is answered with no changes and no `busy` says the work ended and changed nothing.
+
+Busy is work under way now. A scene is not busy while it waits for a time (a turn's sixty seconds, a clock, a game's world stepping) or for a seat to act, though it will change when that comes. Otherwise `settled` would wait out every timed turn.
+
+A server SHOULD say `busy` wherever it knows of such work. Its absence is not a promise that nothing will change.
+
+### 6.5 Check
+
+A check asks what an act would be answered, and does nothing.
+
+| Member | |
+| --- | --- |
+| `address` | The scene the action is in. |
+| `path` | The action's name (3.6). |
+| `input` | Optional. The arguments so far. |
+
+The answer is `{"ok": true}`, or the refusal the act would get (6.3) with `"ok": false`.
+
+It is what a person's face asks while a form is being filled, since the server keeps no form between requests: the face keeps what was typed, and asks.
+
+Rules:
+
+- A check MUST change nothing that any seat can see.
+- A server MUST answer a check with at least what it can know without doing the action: that the action is off, and which arguments do not fit its `input`.
+- `{"ok": true}` is not a promise. An act may still be refused for a reason that only doing it finds.
+- A check may be made with arguments missing. The answer's `issues` then name them too, and the face decides which to show.
+- An answer MAY carry `input`: the action's schema as it would be with these arguments, where one argument's choices depend on another.
+
+### 6.6 Named here, not defined yet
+
+Two more things are expected, and a binding SHOULD leave room for them. Neither is part of version 0.
+
+- **A read of one part:** a read with a `path`, answered by the node there, and a long list given by its count and its last rows.
+- **An answer of nothing:** a seat saying that it has read a version and does nothing, for a server that steps only when the seats it asked have answered, as a test's clock does.
+
+## 7. The named parts
+
+Each is a group with the members below. A named part MAY hold other members, which are the app's own.
+
+### 7.1 `talk`
+
+A conversation: lines said, and the actions by which a seat takes part.
+
+| Member | |
+| --- | --- |
+| `lines` | A list of rows, each a line (below). Always there. |
+| `open` | `false` once the talk has ended: no line can be said in it and none is coming. Absent or `true` otherwise. |
+| `say` | An action that says a line. Its `input` has one argument, `line`, a string. Absent where this seat cannot speak here at all. |
+| `cards` | A list of `card` parts waiting for this seat's answer. |
+| `error` | Why the talk has stopped, as a sentence, where it stopped on a failure that left no line. Absent otherwise. |
+
+A line:
+
+| Member | |
+| --- | --- |
+| `id` | The line's own. |
+| `text` | Its words. |
+| `status` | `writing`, `said`, `failed` or `cut`. |
+| `speaker` | Who says it, as a name. Absent on a line that no one says, such as an announcement. |
+| `reason` | On a `failed` or `cut` line, why, as a sentence. |
+| `own` | `true` on a line this seat said. |
+| `only` | On a line that is not for everyone, who it is for, in words. A seat that answers such a line knows from this that it was spoken to apart. |
+| `ai` | `true` on a line a model said. |
+
+Rules:
+
+- **A reply is a line from its first word.** While it is `writing`, its `text` usually grows, by `append` changes (5.2). A server MAY also set it whole, as when the finished words stand over what was shown while they came.
+- A line keeps one `id` from its first word to its end.
+- A line's `status` changes at most once, from `writing` to one of the other three. `said`: it was finished. `failed`: it could not be finished. `cut`: it was stopped on purpose. A `failed` or `cut` line keeps the words it had. Once its `status` is no longer `writing`, a line's `text` does not change.
+- The list's order is the order to read the lines in. A line may be put in front of one that is still being written (5.4).
+- **`open` and `say` say different things.** `say` with `off` is "not now", for example not this seat's turn. `open` being `false` is "never again". A seat that waits for its turn stops waiting when the talk is no longer open.
+- A talk says nothing of its own about being busy. Whether more is coming is said for the scene (6.4), and a line that is `writing` shows it.
+- A talk promises nothing about how long a line stays. A server takes a line out with `remove` (5.2).
+- A talk MAY say whose turn it is, and who is next, as members of its own. Version 0 gives them no fixed form.
+
+A seat that wants only finished lines waits for `said`. One that reacts sooner, to show the words as they come, can.
+
+### 7.2 `card`
+
+A question put to this seat, waiting for its answer.
+
+| Member | |
+| --- | --- |
+| `id` | The card's own. |
+| `summary` | What it asks, as a sentence. |
+
+Its answers are the actions it holds, for example `yes` and `no`.
+
+### 7.3 `field`
+
+A value the seat can change in place.
+
+| Member | |
+| --- | --- |
+| `value` | The value now: data. |
+| `set` | An action that changes it. Its `input` has one argument, `value`. |
+
+### 7.4 `image`
+
+| Member | |
+| --- | --- |
+| `description` | What the picture shows, in words. Always there, since a model, a program and a face without pictures have nothing else. |
+| `src` | Optional. Where the picture is: a URL. |
+
+### 7.5 `link`
+
+Another scene that the seat can open.
+
+| Member | |
+| --- | --- |
+| `to` | That scene's address. Always there. |
+
+A link is state. Opening it is a read of its address (6.1) and changes nothing. What changes something is an action.
+
+## 8. Bindings
+
+A binding says how the requests of section 6 travel over one transport. Version 0 defines none. Three are intended, and each is to be written as a document of its own:
+
+- **HTTP:** an address is a resource. A read is a `GET`, an act is a `POST`, and a refusal maps to a problem document (RFC 9457).
+- **The Model Context Protocol:** a scene's actions are a server's tools, each with its `input` as the tool's schema, and a scene's state is what a tool answers. An action in a row is one tool for its list, the row's `id` an argument.
+- **WebMCP:** a page registers the open scene's actions as its tools, and takes them back as the scene changes.
+
+A description of everything an app could ever show (its addresses, each scene's state as a schema, each action's signature) would let a binding offer a fixed list of tools and a generated API document. It is not part of version 0.
+
+## 9. Conformance
+
+A server conforms when:
+
+- every tree it gives fits section 3 and is written as section 4 says;
+- every difference it gives, applied to the tree at the version it starts from, gives the tree at the version it names, but for the place of a key that reads as a whole number;
+- it answers read, act and check as section 6 says.
+
+A reader conforms when:
+
+- it keeps every group's order, as section 3.2 says;
+- it applies a difference as section 5.3 says, or reads whole;
+- it treats a named part it does not know as a group, does not act on a field of an action that it does not know and keeps it, and ignores a member of an answer that it does not know;
+- it names an action by its path, as a sequence of steps.

@@ -6,7 +6,7 @@ Libretto is a protocol for apps. An app shows each of its screens as one tree of
 
 The design comes from Vili, a platform of apps, in whose engine it was worked out.
 
-**Status: working draft, version 0.** Nothing is stable. A reference library is written from the spec's text, with one example app. Its tests are drafted and have not been run yet.
+**Status: working draft, version 0.** Nothing is stable. A reference library, version 0.1.0, is written from the spec's text, with one example app.
 
 - [spec.md](spec.md): the data model, its JSON encoding, differences, the requests, and the parts that mean the same in every app.
 - [open-questions.md](open-questions.md): what is decided, what was adopted, what is left for a later version, and the work still to do.

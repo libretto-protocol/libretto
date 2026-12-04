@@ -221,7 +221,7 @@ export function serve<Seat>(app: App<Seat>, options: ServeOptions<Seat> = {}): S
   const find = async (seat: Seat, request: ActRequest | CheckRequest): Promise<{ readonly looked: Extract<Looked, { readonly built: BuiltGroup }>; readonly action: Action } | Refusal> => {
     const looked = await look(seat, request.address);
     if ('sentence' in looked) return looked;
-    if ('moved' in looked) return { sentence: `The scene is at ${looked.moved} now.`, code: 'gone' };
+    if ('moved' in looked) return { sentence: `The scene is at ${looked.moved} now.`, code: 'gone', moved: looked.moved };
     const action = Array.isArray(request.path) ? actionAt(looked.built, request.path) : undefined;
     if (action === undefined) return { sentence: `Nothing can be done at ${JSON.stringify(request.path)} now.`, code: 'gone' };
     if (action.off !== undefined) return { sentence: action.off, code: 'off' };

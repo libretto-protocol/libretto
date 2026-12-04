@@ -47,6 +47,7 @@ export function check(tree: Json): string[] {
       const problem = fieldProblem(field, value);
       if (problem !== undefined) say(problem);
       else if (field === 'effect' && value !== 'read' && value !== 'destroy') say('An action\'s `effect` is "read" or "destroy".');
+      else if (field === 'off' && value === '') say('An action\'s `off` is a sentence, never an empty string.');
       else if (field === 'input' && memberOf(value as never, 'type') !== 'object') say('An action\'s `input` is a JSON Schema whose top level is an object schema: its `type` must be "object".');
       if (FIELDS.indexOf(field) < 0 || field === 'input' || field === 'output') carried(value);
       else if (typeof value === 'string' && !wellFormed(value)) say('A string must not hold half of a surrogate pair.');
