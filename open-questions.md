@@ -99,6 +99,12 @@ The reference library was built from the spec's text alone, and [findings.md](fi
 
 Where the library does not yet do what the spec now says: it does not report an empty `off`, and a refusal for a moved address carries no `moved`. Not taken up: an `at` on a check, so a check cannot say `stale`.
 
+**From Vili's adoption**
+
+What the first adopter met while taking the library, each as it reported it.
+
+- **The library's differences measured against Vili's own walk** (4 December 2026, the library at its first delivered commit). On a real-time game's view at every tick (300 ticks in each of four windows, views of 25,000 to 56,000 bytes, the median of 30 passes, Node 26.12 on one laptop): every difference applied with `apply` gave the next view's JSON text exactly; the differences were 9 to 29 % smaller than Vili's; making one took about 1.5 times as long (115 to 299 microseconds against 85 to 168) and applying one 1.5 to 2 times as long (14 to 45 microseconds against 9 to 24). Comparing rows by `id` cost 10 to 20 % more to make than comparing by position and gave the same size. Not measured: QuickJS, a browser, a guest's device, and where the extra time goes. The adopter's own reading is that nothing here rules the library out for the tick path. Nothing in the library or the spec changed for it.
+
 ## 3. Left for a later version
 
 Each is out of version 0 on purpose. What would settle it is said.
@@ -108,11 +114,18 @@ Each is out of version 0 on purpose. What would settle it is said.
 - **B4. A large scene.** A read that names a path, and a long list given by its count and its last rows. Open: how a shortened list is written, and what a difference means for rows the reader was never sent. It comes first after version 0, since a model's host caps what one answer may hold and the first long talk will meet that.
 - **B6. The floor in a talk.** Whose turn it is and who is next, as state inside the talk. A talk may carry it as members of its own today. To be given a form when a model's seat is designed in Vili, since that seat is what reads it.
 - **B13. An answer of nothing.** A seat saying it has read a version and does nothing, for a server that steps only when its seats have answered. To be defined when Vili settles how a world runs under a test's clock.
-- **B14. Who is here.** What a tree says of the seat itself and of the others. An app shows it as its own state for now.
+- **B14. Who is here.** What a tree says of the seat itself and of the others. An app shows it as its own state for now. Agreed in direction with the author on 4 December 2026: who is here is to be shown as a named part, a list of the people in a scene, with no new request; and noticing that someone has gone is the server's and its transport's, never the protocol's, since how long unheard counts as away differs from app to app and a model's seat holds no connection between its turns. Set aside: a lease in the protocol, by which a reader says it is here and the server times it out. The part's shape is to come with the floor in a talk (B6) from Vili's shared topics, when they take the library.
+- **Sessions.** The protocol has none, by decision 8, and gets none. Whatever a server keeps for one reader is a cache or a lease, and losing it costs at most one whole read. What a session is wanted for is met elsewhere: who the reader is, by the seat; state that lasts, by the app, kept for a seat or at an address; a live stream, by a binding, as a read that does not end; who is here, as above. Open, and not decided: a key on an act, so that an act sent again after its answer was lost is known and not done twice.
+  - **What Vili holds that is more than a cache** (its report of 4 December 2026, read in its code and not run; its shared topics and its game worlds were not read). For a client with no page of its own (a terminal, a simulated person, a test) its engine keeps one memory in which the open scene's own code stays alive. It holds a form's draft, whatever state that code made for itself, and the scenes behind the open one. None of it can be rebuilt from the seat, the address and a version, and when it is lost the scene opens afresh and a press that met the loss is not done. The spec already gives two of the three to the reader: a draft is the face's (6.5), and the way back is the reader's (decision 8). The third is the open one: a scene whose tree depends on memory kept for one client. Over a binding with no session, a request has to reach that memory by something it says, so the memory is kept for a seat at an address and never for a connection; a tree that came back afresh is then only another version, and a press chosen on the lost one is what `stale` refuses (6.2). Not decided, and Vili's to propose for its own engine.
 
 ## 4. Waiting for the author
 
-Nothing is waiting now. Two things are to be chosen before anything is published: the public name (decision 12) and the licence (decision 13).
+Two drafts wait, both of 4 December 2026, and neither is built:
+
+- **The binding for the Model Context Protocol,** [bindings/mcp.md](bindings/mcp.md). It answers the eight points that were open. It departs from what was settled in three places, listed in its section 8: the fixed tools are the default, since that protocol's revision 2026-07-28 has no session and forbids a list of tools that follows a connection; they are `read`, `act`, `destroy` and `check`; and a tool made from an action has the whole answer of an act as its output schema.
+- **A read of one part** (B4), [bindings/read-of-a-part.md](bindings/read-of-a-part.md): the answer is a tree with parts left out, and a difference is between two such trees.
+
+Two things are to be chosen before anything is published: the public name (decision 12) and the licence (decision 13).
 
 ## 5. Work to do
 

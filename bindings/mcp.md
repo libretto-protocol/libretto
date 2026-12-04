@@ -1,0 +1,202 @@
+# Libretto over the Model Context Protocol
+
+A draft for the author, not yet accepted. 4 December 2026. For [spec.md](../spec.md), working draft, version 0.
+
+This document says how the three requests of spec section 6 travel over the Model Context Protocol, so that a model in any host reads a scene and acts in it. It is written against that protocol's revision 2026-07-28, the latest released on the day above. Section 9 lists what was read of it and what was not checked.
+
+The first seven sections are the binding as proposed. Section 8 answers the eight points that were open, each with a recommendation, and says where the proposal departs from what was settled before. Nothing here is built.
+
+The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as RFC 2119 defines them.
+
+## 1. What decides the shape
+
+Three facts about the protocol decide most of this binding.
+
+- **It has no session.** Since revision 2026-07-28 a server keeps nothing for a connection: no handshake, no session header. An open connection "is not a conversation or session", and state that spans requests "MUST be referenced by an explicit identifier the client passes on each request". Libretto already works this way (spec 6.1): a reader keeps its address and its version, and what a server keeps is a cache.
+- **A list of tools is the server's, not a conversation's.** The list a server answers "MAY change over time" but "MUST NOT vary per-connection or as a side effect of other requests on the connection". It "MAY vary by the authorization presented on the request". So the tools cannot follow the scene one model has open. They can follow who the caller is, and what the app holds now.
+- **A model is given a turn only by an answer.** A notification reaches the host, not the model. What wakes a model is the answer to a call it made.
+
+So the binding is made of a few fixed tools that carry the three requests as they are. Tools made from a scene's actions are a second, optional form, for scenes whose address is known when the server is set up (section 6).
+
+## 2. The fixed tools
+
+A server that conforms to this binding offers four tools. Their names and arguments are the same in every app, so a model that has met one app through them knows the next.
+
+| Tool | The request | Hints |
+| --- | --- | --- |
+| `read` | read (spec 6.1) | `readOnlyHint: true` |
+| `act` | act (spec 6.2), for an action whose `effect` is not `destroy` | `destructiveHint: false` |
+| `destroy` | act (spec 6.2), for an action whose `effect` is `destroy` | `destructiveHint: true` |
+| `check` | check (spec 6.5) | `readOnlyHint: true` |
+
+Every one has `openWorldHint: false` unless the server's set-up says the app reaches outside itself.
+
+### 2.1 `read`
+
+| Argument | |
+| --- | --- |
+| `address` | The scene to read. Required. |
+| `since` | Optional. The version the model last read at this address. |
+| `wait` | Optional. Seconds the server may hold the call (section 5). |
+| `settled` | Optional. `true`: answer once nothing more is coming. |
+| `path`, `last` | Optional. A read of one part ([the proposal](read-of-a-part.md)). |
+
+The answer is the answer of spec 6.1, with nothing added and nothing taken away: the whole tree, a difference, another address, or a refusal.
+
+A server SHOULD say in its own instructions, or in the tool's description, which address to read first. Where it says nothing, a model reads `/`.
+
+### 2.2 `act` and `destroy`
+
+| Argument | |
+| --- | --- |
+| `address` | The scene the action is in. Required. |
+| `path` | The action's name: a list of strings (spec 3.6). Required. |
+| `input` | Optional. The action's arguments, an object. |
+| `at` | Optional. The version the model had read when it chose the action. |
+
+The answer is the answer of spec 6.2.
+
+The two tools do the same thing and differ in what they may be asked. A host that asks a person before a model acts goes by a tool's hints, and one tool can have only one set of hints. So an action that cannot be undone has a tool of its own:
+
+- `destroy` takes only an action whose `effect` is `destroy`, and `act` takes every other.
+- An action sent to the wrong one of the two is refused, with a sentence that names the right tool and the code `effect`. Nothing is done.
+
+An action whose `effect` is `read` is taken through `act`. A host may then ask a person where it need not have, which costs a question and risks nothing.
+
+### 2.3 `check`
+
+Its arguments are `address`, `path` and `input`, and its answer is the answer of spec 6.5. A model seldom needs it, since a refused act already says why. It is here so that the binding carries all three requests, and a program or a face that reaches an app through this protocol has it.
+
+## 3. What an answer holds
+
+A tool's answer carries a request's answer in two places, as the protocol asks:
+
+- `structuredContent` is the answer itself, as spec section 6 writes it.
+- One text block holds the same JSON as text.
+
+Nothing else is put into the text. A model reads the JSON, as every seat does.
+
+**A refusal is an answer with `isError: true`.** Its `structuredContent` is the refusal of spec 6.3 and its text is the same JSON. The protocol means exactly this by a tool's execution error: a failed check of the arguments or a rule of the app, said so that a model can put it right and call again. A refused read, a refused act and a failed check (`"ok": false`) are all answered so.
+
+A protocol error is kept for what is not a refusal: a tool the server does not have, or a call whose own arguments are not what section 2 says (no `address`, a `path` that is not a list of strings).
+
+None of the four tools declares an output schema, since each has several shapes of answer.
+
+**What a model is told about versions.** The description of `read` says that an answer names a version, and that handing it back as `since` gets only what changed. The description of `act` says the same of `at`: with it, the answer carries the changes the action made, and a second read is saved.
+
+## 4. Versions, and who keeps them
+
+A version is an argument, and the server keeps nothing for a caller between calls. This is spec 6.1 unchanged, and it is also what the protocol's rule on state requires.
+
+A model that hands back the version it read gets a difference. A model that hands back nothing gets the whole tree, which is always right and only larger. A model that hands back a version the server no longer knows gets the whole tree too.
+
+A server MUST NOT remember, for a connection or a process, which scene a caller has open or which version it read. Two conversations may share one connection.
+
+## 5. A read that waits
+
+A read with `wait` or `settled` is held by the server, and its answer is what gives the model its next turn. This is how a model follows a talk or waits for the outcome of what it did.
+
+Hosts cut a call that runs long, each at its own time (section 9). So:
+
+- A server has a longest hold, chosen at set-up. Where none is chosen it is 20 seconds.
+- A `wait` above it is held for the longest hold and answered "nothing changed". The model calls again.
+- The description of `read` says how long a call may be held, so a model does not expect more.
+
+The protocol's own way of running a call for long (its tasks, an extension since revision 2026-07-28) is not used. A held read that is cut loses nothing: the model reads again from the version it holds.
+
+A server that can send the notification for a changed resource or a changed list of tools MAY do so. Nothing in this binding depends on it.
+
+## 6. A scene's actions as tools
+
+This form is optional, and a server that has it also has the four tools of section 2.
+
+A server MAY be set up with the addresses of scenes whose actions it offers as tools of their own: an app's first scene, or one that is always there. Such a scene is **pinned**. A tool made from an action gives a host what `act` cannot: the action's own arguments as the tool's schema, its own description, and its own hints.
+
+The list of tools is then the four of section 2 and the tools of every pinned scene, as the caller's seat sees those scenes now. It changes when a pinned scene changes, for every caller in that seat alike, and never with what one caller has done or read.
+
+**An action is a tool.**
+
+| The tool's | comes from |
+| --- | --- |
+| `title` | the action's `title` |
+| `description` | the action's `description` |
+| `inputSchema` | the action's `input`, or an object schema that takes no properties where it has none |
+| `outputSchema` | the answer of an act, with `value` described by the action's `output` |
+| `annotations` | `effect` `read`: `readOnlyHint: true`. `destroy`: `destructiveHint: true`. Absent: `destructiveHint: false`. |
+
+The tool's answer is the answer of an act (section 3). A model may give `at` beside the action's own arguments: the tool's schema has it under the name `_at`, which no argument has, since an argument's name is a name (spec 3.4).
+
+**An action in a row is one tool for its list.** The row's `id` is an argument, `_id`. The tool is made from the rows that are there:
+
+- Where every row that has the action gives it the same `input`, `output` and `effect`, there is one tool with them, and its description is the first such row's.
+- Where rows differ in any of the three, no tool is made for that action. It is taken through `act`.
+- Where the list is empty, there is no tool. The action is taken through `act` once a row is there.
+
+A row inside a row adds one more argument, `_id2`, and so on.
+
+**A tool's name** is made from the action's path, without its rows' `id`s, behind a short name the set-up gives the pinned scene:
+
+- Each key is kept where it is made of ASCII letters, digits, `_` and `-`. Every other character becomes `_`.
+- The keys are joined by `_`, and the name is cut at 40 characters.
+- Where a key was changed or the name was cut, or where two tools of the server would have one name, the name ends in `_` and six characters made from the scene's address and the path, so that it is the same at every listing.
+
+The name is only a handle. The action's true name is its path, and the tool's `_meta` carries the address and the path under the key `libretto/action`.
+
+**An action that is off** is listed like any other, with nothing about `off` in its description. Calling it is refused with its sentence. So a list of tools does not change each time an action goes off and comes back, which would empty a host's cache of the list at every turn of a talk.
+
+**When the list changes,** a server that declared so sends the protocol's notification to whoever listens for it. A host that does not listen sees the new list when it next asks.
+
+## 7. Who the seat is
+
+A server decides the seat of each request from what the transport proves about the caller, and from nothing the caller merely says.
+
+- Over HTTP, the seat comes from the access token on the request, which the protocol's authorization has the server check. The server's set-up maps a checked token to a seat.
+- Over standard input and output, the process serves one seat, chosen when it is started.
+- A server MUST NOT take a seat from a tool's argument, or from the name a client gives itself.
+
+How a token is issued and what it holds are the app's, as spec section 1 says of every seat.
+
+## 8. The eight open points
+
+Each with the recommendation this draft is written to.
+
+1. **A tool's name.** Only a tool made from an action needs one (section 6). ASCII letters, digits, `_` and `-`, at most 40 characters before a suffix, and a suffix of six characters where the name lost something or would meet another. No dot, though the protocol allows one: one model provider's interface refuses it. Forty characters, because hosts put the server's name in front and one host cuts the whole at 63.
+
+2. **A list of tools that changes.** The protocol itself now settles it: a list may not follow a connection, so it cannot follow the scene a model has open. Hosts point the same way. Two interfaces that models are called through fix the list for a whole conversation, and one host reads it again only when a person asks. So **the fixed tools are the binding, and tools made from actions are an option for pinned scenes.** This turns round what was settled before, where the fixed tools were the fallback.
+
+3. **Where a model reads the state.** In a tool's answer, and nowhere else for now. The protocol's resources are for a host to offer a person. Few hosts let a model read one by itself, and the largest family of hosts does not follow a resource's changes. A resource for each scene can be added when a host shows a use for it.
+
+4. **What an answer's text is.** The answer of the request, as JSON, in both places (section 3). Whether it is the whole tree or a difference is the model's choice, by giving `since` or `at`.
+
+5. **How a version is kept for a model.** By the model, as an argument, or not at all (section 4). The server keeps nothing for a caller. A model that forgets pays with a larger answer and nothing else.
+
+6. **Who the seat is.** What the transport proves: a checked token over HTTP, the process's own seat over standard input and output (section 7).
+
+7. **Rows that differ, and an empty list.** No tool is made, and the action is taken through `act` (section 6). This is the place where the lack of a description of the whole app shows: nothing but such a description could give an empty list's actions a tool.
+
+8. **An action that is off.** In the tree it stands with its sentence, as always. As a tool it is listed unchanged and refused when called (section 6).
+
+**Where this draft departs from what was settled,** for the author to confirm or turn back:
+
+- The fixed tools are the default and not the fallback (point 2).
+- They are `read`, `act`, `destroy` and `check`, where "open, read, act" was agreed. With no session there is no scene held open for a caller, so opening a scene is reading its address. `destroy` is new: it is how `effect` reaches a host's hints when one tool carries every action. `check` is added so that all three requests travel.
+- A tool made from an action has the whole answer of an act as its output schema, with the action's `output` describing `value` inside it. The action's `output` alone was agreed. The protocol requires a tool's structured answer to fit its output schema, and an answer must also say `taken`, `version`, `busy` and `moved`.
+
+**What this found for the description of the whole app** (open question B2), as evidence and not as a plan: a host that wants a tool for every action can be given one only for pinned scenes, and not for an empty list or for rows that differ. Everything else goes through `act`, which works in every host that was looked at.
+
+## 9. What was read, and what was not checked
+
+Read on 4 December 2026, through a tool that fetches a page and reports on it. The sentences quoted in section 1 were asked for word by word and came back so. The rest came as reports of the pages.
+
+- **The protocol, revision 2026-07-28:** no session and no handshake; the rule on a list of tools; a tool's name ("SHOULD be between 1 and 128 characters", ASCII letters, digits, `_`, `-` and `.`); a tool's hints; a structured answer of any JSON value that fits the output schema, with the same JSON in a text block; a tool's execution error for a failed check of the arguments and for a rule of the app; tasks moved out of the core into an extension. A draft after it existed and had only small changes.
+- **A tool's name elsewhere:** one provider's interface takes only letters, digits, `_` and `-`, up to 128. One host leaves out a tool whose name with the server's in front passes 128, and another cuts it at 63.
+- **A changed list of tools:** one coding host fetches the list again when told. Two interfaces through which models are called record the list once for a conversation. One chat host reads it again when a person asks.
+- **How long a call may run:** one host cuts a call over HTTP at 60 seconds unless set otherwise, a family of chat hosts at 240 seconds, and one library for agents at 5 seconds unless set otherwise.
+- **How much an answer may hold:** one host warns at 10,000 tokens, stops at 25,000 unless set otherwise, and writes an answer over 50,000 characters to a file in its place. A family of chat hosts takes about 150,000 characters.
+
+Not checked, or not found:
+
+- **No host was tried.** Everything about hosts is from their documents. A trial of one host with a server that changes its list would cost a few calls to a model and has not been run.
+- What several hosts do with a changed list, how long they let a call run and how much they take: their documents did not say, or could not be read on that day.
+- Which revision each host speaks. A host on an earlier revision opens with a handshake that revision 2026-07-28 took out, so the library will have to answer both. The tools and their answers are the same in both.
+- The protocol's own schema file was read as a report, not word by word.
