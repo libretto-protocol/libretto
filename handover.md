@@ -1,108 +1,122 @@
 # Handover: the whole of the Libretto work
 
-4 December 2026, second handover. For a session that takes over everything. The session that wrote this did the work from the first handover (now in git history, commit `51296b8`) to here, 33 commits on `main`. You have none of its conversation: read this note, then the files it names, before you write anything.
+4 December 2026, third handover. For a fresh session that takes over everything. The session that wrote this did the work from the second handover (commit `226c2ae`, in git history) to here: 26 more commits, 58 on `main`. You have none of its conversation. Read this note, then the files it names, before you write anything.
 
-## 1. What this is
+## 1. Start here: three open items
 
-The author builds Vili, a closed-source platform of apps. In Vili an app's screen is described once, as what it shows and what can be done, and every client reads that one description. Libretto is that idea as an open protocol anyone can use without Vili: "protocols, not platforms". The unit is the **scene**: what one reader is shown at one address at one moment, as one JSON tree of state and actions, an action that cannot be done now saying why (`off`). Every door is made from it: a person's face, a terminal, a model (the Model Context Protocol, WebMCP), a program (HTTP, a plain API with OpenAPI).
+The author's instruction for you, in their words: "a fresh session which should start by fixing all the 3 open items". They are these, in this order.
 
-Motto, the author's: **"One scene to rule them all, and in JSON bind them."** The pun is real: each door is a *binding*.
+1. **Two test files not re-run since code they cover changed.** `test/stdio.test.ts` (`node/stdio.ts` gained `startProgram`) and `test/node-http.test.ts` (it goes through the HTTP binding, where `at` moved to `Libretto-At`). The author's instruction above covers running these two. Run each by file and report per-file counts and times. If one fails, find out why; a fix that changes or adds an assertion still needs the author's yes with the twelve-point case (section 5).
 
-"Libretto" is a working name. The npm name, the licence and the public GitHub address are not chosen; the author will settle the package name in conversation.
+   ```bash
+   node --test --test-reporter=spec test/stdio.test.ts
+   ```
 
-## 2. Where things stand
+   ```bash
+   node --test --test-reporter=spec test/node-http.test.ts
+   ```
 
-Everything below is committed on `main` in `/home/gwn/proj/vili/libretto`. **Nothing is pushed.** No licence file, no licence field, package private.
+2. **Twelve open problems in the HTTP binding and the specification.** They are items 2 to 13 of the first table in [prior-art.md](prior-art.md), section 6 ("Defects and unstated rules"), each with its evidence and what to do. Item 1 (`If-Match`) is done. In short:
+   - 2: a difference answered with the scene's entity tag can be cached as the scene. Also: the plain form and Libretto's form at one address share one entity tag.
+   - 3: a browser's `EventSource` cannot send `Libretto-Since`, `Libretto-Part`, `Libretto-Last`.
+   - 4: `Idempotency-Key` is written bare where its draft wants a quoted string, and two cases are undefined.
+   - 5: a static description (the map, the tools made from it) tells every reader what exists.
+   - 6: a version made from content can recur (A, B, A), which matters for `at`.
+   - 7: a reader of one part can have its `since` age out of the cache while its part did not change.
+   - 8: held reads have no jitter, back-off or overload rule.
+   - 9: what a stream says when a seat's permission ends mid-stream is implied, not stated.
+   - 10: `busy` clearing does not move the version.
+   - 11: `move` needs conformance cases (moved and changed in one difference, and others).
+   - 12: three small rules are missing (an unknown kind of change; an act's changes that start from a version the seat has passed; no consistency across scenes).
+   - 13: standard pieces the binding could use (`Preference-Applied`, `428`, HTTP QUERY).
+
+   Most are sentences in `bindings/http.md` or `spec.md`; a few are code in `src/http.ts`, `node/http.ts`, `src/server.ts`. Decide what you are confident of and say so; bring the author only what you are torn on (section 4). Several will need new tests or changed assertions: ask once, in one batch, with the case. Record each outcome in `open-questions.md` ("From the review of earlier work") and mark it done in `prior-art.md` section 6.
+
+3. **The review is not in the site's header.** `prior-art.md` is shown at `site/spec.html?doc=prior-art.md` and reached from the Spec page's list and from links in the explainer and the compare page. The header is Libretto, Library, Showcase, Compare, Spec, Code, the same on five pages (`index`, `library`, `showcase`, `compare`, `spec`), with `aria-current="page"` on the page one is on. Add the review to it on every page. Know that at phone width (375px) the header already wraps onto a second row; a sixth link makes that worse, so pick a short label and check it at that width. When `spec.html` shows the review, the new link is the current one, not Spec (`site/spec.ts` sets the document; the header is static HTML, so this needs a line of script).
+
+## 2. What this is
+
+The author builds Vili, a closed-source platform of apps. Libretto is Vili's idea as an open protocol: "protocols, not platforms". The unit is the **scene**: what one reader is shown at one address at one moment, as one JSON tree of state and actions, an action that cannot be done now saying why (`off`). Every door is made from it: a person's face, a terminal, a model (the Model Context Protocol, WebMCP), a program (HTTP, a plain API with OpenAPI).
+
+Motto, the author's: **"One scene to rule them all, and in JSON bind them."**
+
+"Libretto" is a working name. The npm name, the licence and the GitHub address are not chosen.
+
+## 3. Where things stand
+
+Everything is committed on `main`; the working tree is clean. **Nothing is pushed.** No licence, package private.
 
 | Area | Where | State |
 | --- | --- | --- |
-| The spec | `spec.md` | Version 0. This session added 6.6 (a read of one part: `part`, `last`, answers `part`, `cut`) and the key on an act (6.2, `key`). |
-| Decisions | `open-questions.md` | The record of every decision. Keep it true. (The explainer no longer has an open-questions section; this file stays the project's own.) |
-| HTTP binding | `bindings/http.md`, `src/http.ts`, `node/http.ts` | Address is the resource; headers carry the protocol's members (`Libretto-Since`, `Prefer: wait`, `If-Match` = `at`, `Idempotency-Key` = `key`, `Libretto-Part/Last`, `Libretto-Request: check`); refusals are problem documents; event stream; Unix socket; section 8 the map and plain API; 8a the browser face. |
-| MCP binding | `bindings/mcp.md`, `src/mcp.ts`, `node/stdio.ts` | Four fixed tools `read`, `act`, `destroy`, `check`; answers both the 2026-07-28 revision and earlier handshake revisions; with a map, one tool per action (section 6). Tried once in Claude Code (a model used the shop, no call refused). |
-| WebMCP binding | `bindings/webmcp.md`, `web/webmcp.ts`, `src/tools.ts` | The face registers `read`, `open`, `act` and one tool per action with `document.modelContext`. Tried only with a stand-in: the author's Chrome 157 has WebMCP off (origin trial / a flag, flag name unverified). |
-| The map | `src/map.ts`, `src/plain.ts` | Optional `AppMap`: scenes by template, state schema, actions keyed by path with `[]` for rows. Gives the plain API (`GET /orders/42`, `POST /orders/42/items/b7/remove`), links as `{href, …}`, an OpenAPI 3.1 document at `/.libretto/openapi.json`, Swagger UI at `/.libretto/api`, MCP tools per action. A tree is checked against its map (`fitsMap`, `serve(..., { checked, map })`). Libretto readers ask for `application/vnd.libretto+json` (a working media type). |
-| Faces | `web/face.ts` (`mount`), `web/present.ts`, `web/terminal.ts`, `src/terminal.ts`, `src/session.ts`, `node/terminal.ts` | Browser face draws any tree; **presenters** (an app's own face per template or part name, given only the tree and `act/check/open/draw`); terminal face; the terminal's loop is one `Session` shared by the real terminal and the one drawn in a page. |
-| Examples | `examples/todo/`, `examples/shop/` | End to end, each with a README. The shop: `app.ts` (scenes, `SHOP_MAP`, each action declared once and spread), `http.ts`, `stdio.ts`, `presenters.ts` (a loud cream receipt that brings its own CSS), `walk.ts`, `mcp-walk.ts`. |
-| The site | `site/` | `index.html` the explainer, `library.html` the library's docs, `showcase.html` every door live (the shop runs in the page), `api.html` Swagger UI answered in its page. Served for work by `node node/site.ts` (port 8788), which strips types as it serves. |
+| The spec | `spec.md` | Version 0. Unchanged this session. |
+| Decisions | `open-questions.md` | The record of every decision. Keep it true. |
+| The review | `prior-art.md` | New. Whether an existing technology would have done (no; Restful Objects, OData and Dialup come close), 74 technologies side by side, why earlier attempts stayed small, adoption, what Libretto takes from it. Its working notes and full report are on disk in `research_notes/` and `reports/`, ignored by git. |
+| HTTP binding | `bindings/http.md`, `src/http.ts`, `node/http.ts` | **Libretto has no server of its own.** `handler(server, options)` is a request listener for Node's `createServer`. Entry `libretto/http`: under Node it is `node/http.ts` (the handler, and the pure binding re-exported); elsewhere `src/http.ts`. `at` travels as `Libretto-At`; `If-Match` has HTTP's strict meaning (412 `stale`), in the plain API too. |
+| MCP binding | `bindings/mcp.md`, `src/mcp.ts`, `src/mcp-reader.ts`, `node/stdio.ts` | Server half as before, plus: an app can ask the person a question mid-call (`asking`, `ask`, section 7a), in both eras of the protocol; and the reader's half, `mcpSeated` (`libretto/mcp-reader`, section 7b). `libretto/stdio` has `serveStdio` and `startProgram`. |
+| Terminal | `node/terminal.ts`, `src/terminal.ts`, `src/session.ts` | Also `--mcp "<command>"`: starts an MCP server as a program and is a person's terminal on it; questions are asked in the terminal (`answerQuestion`). Confirmed against Vili by Vili's session. |
+| Examples | `examples/todo/`, `examples/shop/`, `examples/react/` | New: `examples/react`, a Vite and React client of the shop with its own `package.json`: `useScene` over `Reader`, `LibrettoProvider`, and `src/door.tsx` for the showcase (`pnpm build` writes `dist/`, not committed). |
+| The site | `site/` | `index.html` the explainer (section 2 says what a scene changes; sections 6 and 7 corrected from the review); `compare.html` Libretto beside REST, GraphQL and today's habits; `library.html` (guide, and a placeholder "Code reference", left empty on purpose); `showcase.html` (tabs Web, Terminal, REST, MCP, WebMCP; Web has a switch: default face, custom presenter, React; content left, code right; the app's code behind a button); `spec.html` (draws `spec.md` and the other documents from their Markdown, `?doc=`; renderer `site/markdown.ts`); `api.html`. Highlighter `site/highlight.ts`. |
 
-The library itself is `src/` (entries listed in `package.json` `exports` and in `README.md`); `node/` holds only the library's Node parts; `web/` the browser parts.
+## 4. The author's preferences
 
-## 3. Decisions taken this session, with the author
+Those of the second handover stand; read them in `git show 226c2ae:handover.md`, section 4. Added or sharpened this session:
 
-All recorded in `open-questions.md` (list 2, "From the first binding") or the binding documents. The ones a new session most needs:
-
-- **Fixed tools are the MCP binding**, not the fallback: the 2026-07-28 revision has no session and forbids a tool list that varies per connection. Tools per action come from the map, which is the same for every caller. "Pinned scenes" were dropped.
-- **Sessions stay out of the protocol.** A seat is who; app state lasts; a stream is a binding's; presence is to be a named part (agreed in direction, shape to come from Vili). Open: nothing.
-- **Routes (the map) are optional**, needed only for the plain API/OpenAPI and per-action MCP tools. The author rejected generic `/read`, `/act` endpoints: a program must see the app's own URLs.
-- **Links in the plain form are `{href, …}`**, not ids.
-- **"Scene", never "screen"** as the unit. "Screen" only for the literal display.
-- **Differences are computed, never written**: an app returns the whole tree; the version is a hash of content; `since` is a version, not a date; a server keeps a few trees as a cache and answers whole when it lacks one. Explained in the explainer's "Where the differences come from".
-- **The explainer**: for standards readers, manifesto-like but warm; prose left, code right; it says early that the problem is decades old and links earlier work and "what seems new"; earlier work cited from primary sources checked on 4 December 2026 (Fowler 2004, Gossman 2005, Fielding 2000/2008, Pawson 2002/2004, Siren, HAL, Hydra, CAMELEON 2003, W3C MBUI 2014, MCP Apps, A2UI, AG-UI, WebMCP, Builder.io Agent-Native (Oct 2026, the nearest), CI4A, Playwright MCP). Open questions are not shown publicly: they are intentionally unspecified or internal.
-
-## 4. The author's preferences, learned this session
-
-- **How to bring a decision:** decide what you are confident of and say so; bring only what you are torn on, as: the decision in one line, your pick, a runner-up, and a short trade-off table. The author answers fast when it is framed so.
-- **Explain simply when asked.** The author asked once for "simpler examples": show the same thing in three short concrete cases.
-- **Site style:** sans-serif everywhere; 16px the smallest text outside code (code samples may stay small); JSON and code examples one property per line; TypeScript highlighted; prose and code columns centred, prose 3/5 and code 2/5, equal margins left and right, none when the screen is narrow; one fixed header on every page (`site/bar.css`): Libretto, Library, Showcase, Spec, Code, aligned with the prose's start and the code's end. A presenter in the showcase should look loudly custom.
-- **Humour is welcome** (the motto); the author disagreed with toning it down for the standards audience.
-- **Commits:** this session committed after each piece of work, and the author did not object. **Pushing waits for the author's word.**
-- **Tests:** never run or commit tests without the author's explicit yes; ask once per batch with the twelve-point case (see `~/.claude/CLAUDE.md`); report per-file times and counts. A hook refuses test commands that name no file. Node's reporter gives per-test times; report per-file sums and say they exclude start-up.
-- **Language:** the author may write in Turkish; reply and write everything in English. Never write the author's language, location or name into a file (one test fixture had a Turkish word and was changed).
+- **Bringing a decision:** decide what you are confident of and say so; bring only what you are torn on, as one line, your pick, a runner-up, and a short trade-off table.
+- **Honesty over advocacy.** The author asked whether anything already does what Libretto does, and wanted the explainer corrected where it overclaimed. Do not present a part as new that is not.
+- **Samples on the site are server-side code as a developer would write it:** Node's own `createServer`, never a server "from Libretto"; every name a sample uses is shown where it comes from.
+- **Site style:** sans-serif; 16px the smallest text outside code; code one property a line and highlighted; prose three fifths, code two; one header on every page with the current page in blue; "scene", never "screen".
+- **Commits** after each piece of work. **Pushing waits for the author's word.**
+- **Writing:** everything in the repository, and every reply, is in English. Nothing about the author (name, place, language) goes into a file.
 
 ## 5. Tests
 
-63 tests in 20 files under `test/` (helpers `helpers.ts`, `map-fixture.ts`). Thirteen files were run this session, with the author's yes, and passed: `view`, `mcp`, `server`, `check`, `reader`, `http`, `node-http`, `stdio`, `terminal`, `tools`, `map`, `plain`, `session`. The other seven (`apply`, `arguments`, `build`, `conformance`, `difference`, `json`, `path`) passed in the first session and were not run in this one; `conformance.test.ts` imports the shop, which has moved to `examples/shop/app.ts` since (the import was updated, and the type check passes, but it has not run since). **Untested:** the browser parts (face drawing, presenters, `web/terminal.ts`, showcase, Swagger page), the terminal's no-token fix, the examples' servers. The test command form is:
+66 tests in 21 files under `test/`. All 63 that existed passed in a full run this session; since then four files were re-run and pass (`http`, `plain`, `mcp-reader`, `terminal`), and two were not (item 1 above).
 
-```bash
-node --test --test-reporter=spec test/<file>.test.ts
-```
+**Never commit a new test, a new case, a changed assertion or a removed test without the author's explicit yes in chat,** asked once per batch with the twelve-point case in the author's global instructions. Running tests also waits for the author's word, by file. Report per-file counts and times, summed per test from Node's reporter, and say they leave out start-up.
 
-`pnpm typecheck` runs four configurations (root, `test/`, `node/`, `web/`); it needs no permission. Node 26: `source ~/.nvm/nvm.sh && nvm use` first (the default Node is 20).
+`pnpm typecheck` needs no permission. Node 26 is needed: `nvm use 26` (there is no `.nvmrc`, and the default Node is older).
+
+Tried by hand only, with no test: `startProgram` and the terminal over MCP, the browser parts, the showcase, the React example, the spec page.
 
 ## 6. Running things
 
 | Command | What |
 | --- | --- |
-| `node node/site.ts` | The site on http://127.0.0.1:8788 (explainer at `/`). |
-| `node examples/shop/http.ts` | The shop on :8787: face (seat word `customer` or `clerk`), plain API, Swagger at `/.libretto/api`. `--plain` drops the presenter. |
-| `node examples/todo/server.ts` | The to-do list on :8789; `--mcp` for a model's host. |
-| `node node/terminal.ts <url> [address] [--token t]` | The terminal face. |
-| `node examples/shop/stdio.ts` | The shop for a model's host. |
+| `node node/site.ts` | The site on port 8788. |
+| `node examples/shop/http.ts` | The shop on port 8787. |
+| `node examples/todo/server.ts` | The to-do list on port 8789; `--mcp` for a model's host. |
+| `node node/terminal.ts <url> [address] [--token t]` | The terminal face over HTTP. |
+| `node node/terminal.ts --mcp "node examples/shop/stdio.ts" /orders/42` | The terminal face over MCP. |
+| `cd examples/react && pnpm install && pnpm dev` | The React client on port 5173 (needs the shop running). `pnpm build` for the showcase's React door. |
 
-For the desktop app's browser pane, Vili's git-ignored `/home/gwn/proj/vili/vili/.claude/launch.json` has entries `libretto-shop` and `libretto-site` (absolute Node 26 path). Nothing in Vili's repository was changed by this work.
+Servers started by the last session may still be running on those ports.
 
 ## 7. Vili
 
-Vili's adoption runs in the session **"Vili: Seat Protocol"**, `local_f9c72519-e634-48d5-9e2f-12b14688a927`. Message it sparingly, and only with what it needs; quote the author's words exactly when relaying them; it changes its plan only on the author's own word.
+Vili's adoption runs in the session named "Vili: Seat Protocol II". Message it sparingly, only with what it needs; quote the author's words exactly when relaying; it changes its plan only on the author's own word.
 
-What it reported this session (recorded in `open-questions.md`):
+- Its `vili preview agent` is an MCP server over stdio built on `libretto/mcp` and `libretto/stdio`. It uses `asking` for its questions, and treats "input required" under revision 2026-07-28 as "cannot ask", since its engine raises questions outside any one call.
+- Vili speaks no HTTP binding, so the `Libretto-At` change touched nothing of its own.
+- Vili is removing its own terminal for a person; Libretto's terminal over MCP takes its place.
 
-- The library's differences were measured on The War Room's real ticks: correct every tick, 9–29% smaller than Vili's, about 1.5× slower to make and 1.5–2× slower to apply; no blocker.
-- Vili keeps, per client with no frame, a memory where the open scene's container lives (drafts, container state, back history) — more than a cache. Suggested to it: key that memory by seat and address, never by connection.
-- Vili's engine now answers read, act and check itself (`seat-session.ts` in Vili); `conform` found nothing on a small app.
-- For a map, Vili knows routes ahead (scene YAML) but not a scene's state schema nor most actions' signatures (run time only); nothing says an action cannot be undone.
+## 8. Open, after the three items
 
-It was told about the spec's 6.6 and the reader's API changes (`Reader` takes an optional view; `Seen` unchanged).
-
-## 8. Open, in rough order
-
-1. **Names and publishing**: the npm package name (the author will decide in conversation), the licence, the GitHub address. Then the header's "Code" link (now `../README.md`) points at GitHub, and the library page's "take it from the repository" note changes. Push only on the author's word.
-2. **WebMCP in a real browser**: the author has Chrome; it needs WebMCP enabled (`chrome://flags`, search "WebMCP"; or an origin-trial token). Then run the face's tools for real (Claude in Chrome can drive it).
-3. **Tests** for what is untested (section 5), asked for in one batch.
-4. **A Python SDK** later; JavaScript is enough for now.
-5. Known small things: the showcase's log names a WebMCP act "Face"; CORS for a face on another origin; calling off a held read; MCP over HTTP; the browser face redraws the whole page per change; a scene's words (titles, formats) wait for a state schema; the showcase's grid does not line up with the header the way the explainer's does.
-6. From the first handover, still standing: a reader of a scene's schema (B1), the floor in a talk (B6), an answer of nothing (B13), the presence part's shape, all waiting for Vili.
+1. **Names and publishing**: the npm name, the licence, the GitHub address. Then the header's "Code" link (now `../README.md`) points at GitHub.
+2. **From the review** (`prior-art.md` sections 5 and 6): seven views that contradict a choice Libretto made, each owed an answer in the rationale; twenty ideas to borrow. The two it rates highest for adoption: ship the generic face as an MCP App, and publish a benchmark (the same app as scenes, as a tool list, and through a browser agent). None is started or agreed.
+3. **WebMCP in a real browser**, still untried.
+4. **Verb hints for the plain API** (`GET` for an action whose `effect` is `read`; an optional verb in the map): discussed, not decided.
+5. **A lighter path in `Reader`**: after an act, the read it was holding comes back from an old version and the scene is read whole.
+6. Known small things: the showcase's React tab needs `pnpm build` on a fresh clone; the README's status line says "one example app" (there are three); the wide table in `prior-art.md` has no sticky header row.
+7. From earlier handovers, still standing: a reader of a scene's schema (B1), the floor in a talk (B6), an answer of nothing (B13), the presence part's shape; a Python SDK later.
 
 ## 9. Read, in this order
 
 1. `README.md`
-2. `site/index.html` (the explainer) and `site/library.html` in a browser: `node node/site.ts`.
-3. `spec.md`, then `open-questions.md`.
-4. `bindings/http.md`, `bindings/mcp.md`, `bindings/webmcp.md`.
-5. `examples/todo/` and `examples/shop/` with their READMEs.
-6. `src/types.ts`, `src/server.ts`, `src/map.ts`, `src/plain.ts`, `src/mcp.ts`, `web/face.ts`.
+2. `prior-art.md`, sections 1, 3 and 6.
+3. `bindings/http.md`, then `spec.md` sections 5 and 6, then `open-questions.md`.
+4. `site/index.html` and `site/compare.html` in a browser: `node node/site.ts`.
+5. `src/http.ts`, `node/http.ts`, `src/server.ts`; then `src/mcp.ts`, `src/mcp-reader.ts`.
 
 ## 10. A first step
 
-Tell the author you have taken over and what you read. Ask what to take up first, offering section 8's first two items.
+Tell the author you have taken over and what you read. Then do the three items of section 1, in order.
