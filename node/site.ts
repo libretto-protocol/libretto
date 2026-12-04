@@ -24,7 +24,7 @@ createServer((request, response) => {
     const wanted = path.slice(1);
     // Only these folders, and never a step up.
     // The specification and the bindings are read as they are written.
-    const match = /^(src|web|examples|site)\/([a-z0-9-]+\/)*[a-z0-9-]+\.(html|css|ts|json|svg)$/.exec(wanted) ?? /^(bindings\/)?[a-z0-9-]+\.(md)$/.exec(wanted);
+    const match = /^(src|web|examples|site)\/([a-z0-9-]+\/)*[a-z0-9-]+\.(html|css|ts|json|svg)$/.exec(wanted) ?? /^(bindings\/|examples\/[a-z0-9-]+\/)?[a-zA-Z0-9-]+\.(md)$/.exec(wanted);
     if (match === null) {
       response.writeHead(404, { 'content-type': 'text/plain' });
       return response.end('Not here.');

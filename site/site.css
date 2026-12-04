@@ -37,3 +37,6 @@ ol.log li.taken .outcome { color: var(--good); }
 ol.log li.refused .outcome { color: var(--danger); }
 ol.log:empty::before { content: "Nothing yet. Do something through any door above."; color: var(--muted); }
 @media (max-width: 600px) { ol.log li { grid-template-columns: 1fr; gap: 2px; } }
+
+.door-code { margin: 0; }
+.door-code pre { margin-top: 6px; max-height: 220px; }

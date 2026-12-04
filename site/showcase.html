@@ -11,43 +11,82 @@
 <body class="showcase">
 <header class="top">
   <strong>Libretto</strong>
-  <span class="muted">One app, the example shop, running in this page. Every door below reads the same app: do something through one, and watch the others.</span>
+  <span class="muted">One app, the example shop, running in this page. Every door below reads the same app: do something through one, and watch the others. Each door shows the few lines that open it.</span>
+  <a href="index.html" class="muted">The explainer</a> · <a href="library.html" class="muted">The library</a>
 </header>
 
 <main class="doors">
   <section class="door">
     <h2>A person, through the browser face</h2>
     <p class="muted">Drawn from the tree alone. Nothing here knows it is a shop.</p>
+        <details class="door-code"><summary>The code for this door</summary><pre class="source">mount(element, {
+  seated: server.seat('customer'),
+  address: '/orders/42',
+  agent: true,   // and offer it through WebMCP
+});</pre></details>
     <div id="face" class="frame"></div>
   </section>
 
   <section class="door">
     <h2>A person, through the app's own presenter</h2>
     <p class="muted">The shop draws an order its own way. It can do only what the tree offers; the desk is handed back to the face.</p>
+        <details class="door-code"><summary>The code for this door</summary><pre class="source">present('/orders/{number}', ({ node, act, draw }) =&gt;
+  receipt(node, {
+    onRemove: item =&gt; act(['items', item.id, 'remove']),
+    desk: draw('desk', node.desk, ['desk']),
+  }));</pre></details>
     <div id="presenter" class="frame"></div>
   </section>
 
   <section class="door">
     <h2>A person, at a terminal</h2>
     <p class="muted">The same session as the real terminal's. Try <code>/add Strainer</code>, <code>/items.remove 1</code>, <code>/desk</code>, <code>:help</code>.</p>
+        <details class="door-code"><summary>The code for this door</summary><pre class="source">mountTerminal(element, server.seat('customer'), '/orders/42');
+
+// or, in a real terminal
+// node node/terminal.ts http://127.0.0.1:8787 /orders/42 --token customer</pre></details>
     <div id="terminal" class="frame"></div>
   </section>
 
   <section class="door">
     <h2>A program, through the plain web API</h2>
     <p class="muted">Made from the shop's map. A program needs to know nothing of Libretto: <code>GET /orders/42</code>, <code>POST /orders/42/add</code>.</p>
+        <details class="door-code"><summary>The code for this door</summary><pre class="source">const api = plain(server, SHOP_MAP);
+
+await api.handle('customer', {
+  method: 'POST',
+  target: '/orders/42/add',
+  body: '{"name": "Strainer"}',
+});
+
+// or over the network
+await serveHttp(server, { port: 8787, seat, map: SHOP_MAP });</pre></details>
     <div id="api" class="frame"></div>
   </section>
 
   <section class="door">
     <h2>A model, through the Model Context Protocol</h2>
     <p class="muted">The messages a model's host sends. Locally, a real host starts the same app with <code>node examples/shop/stdio.ts</code>.</p>
+        <details class="door-code"><summary>The code for this door</summary><pre class="source">const binding = mcp(server, {
+  name: 'libretto-shop',
+  version: '0.1.0',
+  map: SHOP_MAP,
+});
+
+await serveStdio(message =&gt; binding.handle('customer', message));</pre></details>
     <div id="model" class="frame"></div>
   </section>
 
   <section class="door">
     <h2>An agent in the browser, through WebMCP</h2>
     <p class="muted">The face offers the scene it shows as tools, and takes them back as the scene changes.</p>
+        <details class="door-code"><summary>The code for this door</summary><pre class="source">mount(element, {
+  seated,
+  address: '/orders/42',
+  agent: true,
+});
+// each of the scene's actions is a tool, registered
+// with document.modelContext and taken back as it goes</pre></details>
     <div id="webmcp" class="frame"></div>
   </section>
 

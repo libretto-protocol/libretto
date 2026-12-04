@@ -27,6 +27,9 @@
     "./map": "./src/map.ts",
     "./plain": "./src/plain.ts",
     "./node/stdio": "./node/stdio.ts",
+    "./web/face": "./web/face.ts",
+    "./web/present": "./web/present.ts",
+    "./web/terminal": "./web/terminal.ts",
     "./types": "./src/types.ts",
     "./conformance": "./src/conformance.ts"
   },

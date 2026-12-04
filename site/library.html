@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Libretto: the library</title>
+<meta name="description" content="The reference library of Libretto: how an app speaks it, and how a reader reads it.">
+<link rel="stylesheet" href="explainer.css">
+</head>
+<body>
+
+<div class="bar">
+  <strong><a href="index.html" style="color: inherit">Libretto</a></strong>
+  <nav>
+    <a href="index.html">The explainer</a>
+    <a href="#start">The library</a>
+    <a href="#reference">Every entry</a>
+    <a href="showcase.html">Every door, live</a>
+  </nav>
+  <span class="status">Working draft · version 0</span>
+</div>
+
+<section class="row" id="start">
+  <div class="prose">
+    <div class="kicker">The library</div>
+    <h2>Libretto in TypeScript</h2>
+    <p class="lead">The reference library is how an app speaks Libretto, and how a reader reads it. It is TypeScript with no dependency, written to run in a browser, in Node and in a bare JavaScript engine. Node 26 runs its source as it is.</p>
+    <p>It has two sides. <strong>The server side</strong> is what an app is written with: builders for a scene's tree, a server that makes versions, differences and waits from what the app says, and the doors that carry it (HTTP, the Model Context Protocol, WebMCP). <strong>The client side</strong> is what reads an app: a reader that follows a scene, and the faces that draw it for a person.</p>
+    <p>An app says only what each scene is <em>now</em>. It never writes a version, a difference or a request: the library makes them.</p>
+    <p class="note">Not yet published as a package: its public name is to be chosen. Until then, take it from the repository.</p>
+  </div>
+  <div class="side"><div class="stick">
+    <div class="block">
+      <div class="label"><span>The whole of an app, and its server</span><span>TypeScript</span></div>
+<pre>import { action, serve } from 'libretto';
+import { serveHttp } from 'libretto/node/http';
+
+let count = 0;
+
+<span class="c">// The app: what a seat sees at an address, now.</span>
+const app = () =&gt; ({
+  tree: {
+    count,
+    add: action({ description: 'Adds one.' }, () =&gt; {
+      count += 1;
+    }),
+  },
+});
+
+<span class="c">// Versions, differences and waits: the library's.</span>
+const server = serve(app);
+
+<span class="c">// A browser face, a terminal's server and an API.</span>
+await serveHttp(server, {
+  port: 8789,
+  seat: () =&gt; 'me',
+});</pre>
+    </div>
+  </div></div>
+</section>
+<section class="row">
+  <div class="prose">
+    <div class="kicker">Server side</div>
+    <h2>Building a scene</h2>
+    <p>A scene's tree is plain objects and arrays, with two kinds of marked object made by the builders.</p>
+    <ul>
+      <li><code>action(fields, does)</code> is something a seat can do. Its fields are those of spec 3.4: <code>title</code>, <code>description</code>, <code>input</code> (a JSON Schema of its arguments), <code>output</code>, <code>effect</code> (<code>'read'</code> or <code>'destroy'</code>) and <code>off</code>, the sentence that says why it cannot be done now. <code>does</code> is what doing it does.</li>
+      <li><code>talk</code>, <code>card</code>, <code>field</code>, <code>image</code> and <code>link</code> make the named parts of spec section 7. <code>part(name, members)</code> makes one of an app's own, its name holding a dot.</li>
+    </ul>
+    <p>A list whose items hold actions is a list of rows: give each item an <code>id</code> that does not change while it is there. A key whose value is <code>undefined</code> is left out, so an action a seat may not do at all is simply not built.</p>
+    <p>Leave <code>off</code> as <code>undefined</code> where the action can be done; give it a sentence where it cannot. The action stays in the tree either way.</p>
+  </div>
+  <div class="side"><div class="stick">
+    <div class="block">
+      <div class="label"><span>A scene with rows, a link and a talk</span><span>TypeScript</span></div>
+<pre>import { action, link, talk } from 'libretto';
+
+const tree = {
+  order: {
+    number: 42,
+    total: '38.00 EUR',
+  },
+  customer: link('/customers/7', {
+    name: 'A. Reader',
+  }),
+  items: order.items.map(item =&gt; ({
+    id: item.id,
+    name: item.name,
+    remove: action({
+      description: 'Takes this item out.',
+      off: paid ? 'The order is paid.' : undefined,
+    }, () =&gt; remove(item)),
+  })),
+  <span class="c">// only the customer pays: absent for anyone else</span>
+  pay: seat === 'customer' ? action({
+    description: 'Pays for the order.',
+    effect: 'destroy',
+  }, () =&gt; pay()) : undefined,
+  desk: talk({
+    lines: lines,
+    say: action({
+      description: 'Asks the desk.',
+      input: {
+        type: 'object',
+        properties: {
+          line: { type: 'string' },
+        },
+        required: ['line'],
+      },
+    }, input =&gt; ask(input.line)),
+  }),
+};</pre>
+    </div>
+  </div></div>
+</section>
+<section class="row">
+  <div class="prose">
+    <div class="kicker">Server side</div>
+    <h2>What an action does</h2>
+    <p>What an action does is given its arguments, already checked against its <code>input</code>. It may answer nothing, or an <em>outcome</em>:</p>
+    <ul>
+      <li><code>{ value }</code>: what it gave, described by its <code>output</code>.</li>
+      <li><code>{ moved }</code>: it took the seat to another address, as starting a new order does.</li>
+      <li><code>{ busy: true }</code>: work goes on after it, as a reply being written. Readers waiting with <code>settled</code> wait for it.</li>
+      <li><code>{ refused, code, issues }</code>: a refusal only doing it could find, in the app's words.</li>
+    </ul>
+    <p>Where an action can say more while a form is being filled, give <code>{ take, check }</code>: <code>check</code> is asked with the arguments so far, and may refuse or offer a new schema, as choices that depend on another argument.</p>
+  </div>
+  <div class="side"><div class="stick">
+    <div class="block">
+      <div class="label"><span>Outcomes</span><span>TypeScript</span></div>
+<pre>action({ title: 'Add an item', input: ADD }, input =&gt; {
+  if (!sold(input.name)) {
+    return {
+      refused: `The shop does not sell ${input.name}.`,
+      code: 'unknown',
+    };
+  }
+  const id = addItem(input);
+  return {
+    value: { id },
+  };
+});
+
+action({ description: 'Starts an order.' }, () =&gt; {
+  const number = startOrder();
+  return {
+    moved: `/orders/${number}`,
+  };
+});</pre>
+    </div>
+  </div></div>
+</section>
+<section class="row">
+  <div class="prose">
+    <div class="kicker">Server side</div>
+    <h2>The app, and its server</h2>
+    <p>An app is one function: what a seat sees at an address now. It answers a scene's tree, another address (<code>{ moved }</code>), or a refusal (<code>{ refused, code }</code>). The seat is whatever the app uses to tell readers apart; the doors say which seat a request comes from.</p>
+    <p><code>serve(app, options)</code> is a server for an app that has nothing of its own. It makes a version from each tree's content, keeps a few recent trees to answer differences from, holds a read that waits, checks arguments, and remembers acts' keys so that an act sent again is done once.</p>
+    <p>When the app's state changes without anyone acting here (a reply's next word, a change from elsewhere), call <code>server.changed()</code>, so that the reads it holds look again.</p>
+    <table class="compare">
+      <tr><th>Option</th><th>What it does</th></tr>
+      <tr><td><code>after</code></td><td>A way to wait, from a timer. Without it no read is held.</td></tr>
+      <tr><td><code>longest</code></td><td>The longest a read is held, in seconds; 30.</td></tr>
+      <tr><td><code>keep</code>, <code>keys</code></td><td>How many trees, and how many acts' keys, are remembered.</td></tr>
+      <tr><td><code>stale</code></td><td>Whether an act chosen on an older version is refused.</td></tr>
+      <tr><td><code>checked</code>, <code>map</code></td><td>While building: every tree is checked against the data model, and against the app's map.</td></tr>
+    </table>
+  </div>
+  <div class="side"><div class="stick">
+    <div class="block">
+      <div class="label"><span>An app of several scenes</span><span>TypeScript</span></div>
+<pre>import { serve, type App } from 'libretto';
+
+type Seat = 'customer' | 'clerk';
+
+const app: App&lt;Seat&gt; = (address, seat) =&gt; {
+  if (address === '/') {
+    return { moved: '/orders' };
+  }
+  const order = findOrder(address);
+  if (order === undefined) {
+    return {
+      refused: 'There is no such order.',
+      code: 'gone',
+    };
+  }
+  return {
+    tree: orderScene(order, seat),
+    busy: order.replying,
+  };
+};
+
+const server = serve(app, {
+  after: (ms, run) =&gt; {
+    const timer = setTimeout(run, ms);
+    return () =&gt; clearTimeout(timer);
+  },
+});
+
+<span class="c">// a word of a reply was written</span>
+server.changed();</pre>
+    </div>
+  </div></div>
+</section>
+<section class="row">
+  <div class="prose">
+    <div class="kicker">Server side</div>
+    <h2>A map of the app</h2>
+    <p>An app may declare a <strong>map</strong>: every scene it can show, by its address's template, with a JSON Schema of its state and its actions, each keyed by its path with <code>[]</code> where a row is. It is optional. With it, the same addresses answer a program that knows nothing of Libretto in plain JSON, each action at a URL of its own, with an OpenAPI document; and over the Model Context Protocol, each action is a tool of its own.</p>
+    <p>Declare each action once, in the map, and have the scene's tree spread it: then the two cannot differ. While building, <code>serve(app, { checked: true, map })</code> refuses a tree that drifts from its map.</p>
+  </div>
+  <div class="side"><div class="stick">
+    <div class="block">
+      <div class="label"><span>Declared once, used twice</span><span>TypeScript</span></div>
+<pre>import { action, LINK, type AppMap } from 'libretto';
+
+const PAY = {
+  description: 'Pays for the order.',
+  effect: 'destroy',
+};
+
+export const MAP: AppMap = {
+  title: 'A small shop',
+  scenes: {
+    '/orders/{number}': {
+      params: {
+        number: { type: 'integer' },
+      },
+      state: { … },
+      actions: {
+        pay: PAY,
+        'items[].remove': REMOVE,
+      },
+    },
+  },
+};
+
+<span class="c">// in the scene's tree</span>
+pay: action({ ...PAY, off }, () =&gt; pay()),</pre>
+    </div>
+  </div></div>
+</section>
+<section class="row">
+  <div class="prose">
+    <div class="kicker">Server side</div>
+    <h2>The doors</h2>
+    <p>Every door is made from a server's three functions, and from nothing else.</p>
+    <ul>
+      <li><code>serveHttp(server, options)</code> (<code>libretto/node/http</code>) serves HTTP on Node, over a port or a Unix domain socket: Libretto's own form, the live event stream, the browser face to a browser that asks for a page, and, with a <code>map</code>, the plain API and its OpenAPI document. <code>seat</code> says which seat a request comes from, from its headers; <code>presenters</code> names a module of the app's own faces.</li>
+      <li><code>mcp(server, options)</code> is the Model Context Protocol: its <code>handle(seat, message)</code> answers one message, and <code>serveStdio</code> (<code>libretto/node/stdio</code>) carries messages over a process's input and output, for a model's host to start.</li>
+      <li><code>http(server)</code> and <code>plain(server, map)</code> are the HTTP binding as plain values, for any other transport, a worker or an edge function among them.</li>
+    </ul>
+  </div>
+  <div class="side"><div class="stick">
+    <div class="block">
+      <div class="label"><span>HTTP, with a face and a plain API</span><span>TypeScript</span></div>
+<pre>import { serveHttp } from 'libretto/node/http';
+
+await serveHttp(server, {
+  port: 8787,
+  seat: headers =&gt; seatOf(headers.authorization),
+  presenters: 'examples/shop/presenters.ts',
+  map: MAP,
+});</pre>
+    </div>
+    <div class="block">
+      <div class="label"><span>A model's host</span><span>TypeScript</span></div>
+<pre>import { mcp } from 'libretto';
+import { serveStdio } from 'libretto/node/stdio';
+
+const binding = mcp(server, {
+  name: 'shop',
+  version: '1.0.0',
+  map: MAP,
+});
+
+await serveStdio(message =&gt; binding.handle('customer', message));</pre>
+    </div>
+  </div></div>
+</section>
+<section class="row">
+  <div class="prose">
+    <div class="kicker">Server side</div>
+    <h2>Your own engine</h2>
+    <p>An engine that already has its own versions, waits and permissions does not need <code>serve</code>. It writes the three functions itself, and takes from the library what it needs:</p>
+    <ul>
+      <li><code>toJson(tree)</code> writes a built tree in the written form; <code>versionOf(tree)</code> makes a version from its content.</li>
+      <li><code>difference(before, after)</code> compares two trees, rows by their <code>id</code>; with <code>{ rows: false }</code>, by position, for a view that changes at every tick.</li>
+      <li><code>view(tree, { part, last })</code> makes a read of one part.</li>
+      <li><code>conform(seated, options)</code> drives any server through its three functions and says where it departs from the specification.</li>
+    </ul>
+    <p>Every door then works with it as it is.</p>
+  </div>
+  <div class="side"><div class="stick">
+    <div class="block">
+      <div class="label"><span>The three functions</span><span>TypeScript</span></div>
+<pre>import type { Server } from 'libretto';
+import { difference, toJson, versionOf } from 'libretto';
+
+const server: Server&lt;Seat&gt; = {
+  async read(seat, { address, since, wait, settled }) { … },
+  async act(seat, { address, path, input, at, key }) { … },
+  async check(seat, { address, path, input }) { … },
+};
+
+<span class="c">// its three functions, asked as one seat</span>
+const problems = await conform(asOneSeat(server), {
+  start: ['/'],
+});</pre>
+    </div>
+  </div></div>
+</section>
+<section class="row">
+  <div class="prose">
+    <div class="kicker">Client side</div>
+    <h2>Reading and following a scene</h2>
+    <p>A <code>Reader</code> holds one scene's tree and its version. It reads whole when it holds nothing, and from its version otherwise; it applies the difference it is answered, and reads whole where a difference does not fit. It follows <code>moved</code>.</p>
+    <p>To follow a scene as it changes, read again and again with <code>wait</code>: each read is held until something changes. To wait for the outcome of an act, read with <code>settled</code>.</p>
+    <p>A reader asks through three functions. In the same process, a server gives them as <code>server.seat(seat)</code>; over HTTP, <code>httpSeated(send, headers)</code> makes them from any way of sending a request, <code>fetch</code> in a browser.</p>
+  </div>
+  <div class="side"><div class="stick">
+    <div class="block">
+      <div class="label"><span>A reader over HTTP</span><span>TypeScript</span></div>
+<pre>import { Reader, httpSeated } from 'libretto';
+
+const send = async request =&gt; {
+  const response = await fetch(request.target, {
+    method: request.method,
+    headers: request.headers,
+    body: request.body,
+    cache: 'no-store',
+  });
+  return {
+    status: response.status,
+    headers: {},
+    body: await response.text(),
+  };
+};
+
+const reader = new Reader(
+  httpSeated(send, { authorization: `Bearer ${token}` }),
+  '/orders/42',
+);
+
+await reader.read();
+await reader.act(['items', 'b7', 'remove']);
+
+<span class="c">// follow it</span>
+for (;;) {
+  const seen = await reader.read({ wait: 25 });
+  draw(reader.tree, seen.changes);
+}</pre>
+    </div>
+  </div></div>
+</section>
+<section class="row">
+  <div class="prose">
+    <div class="kicker">Client side</div>
+    <h2>Faces, and an app's own presenter</h2>
+    <p><code>mount(element, options)</code> (<code>web/face.ts</code>) puts a face into an element: it draws any scene from the tree alone, follows it, keeps what is typed across drawings, and checks a form with the server as it is typed. A page may hold several.</p>
+    <p>A <strong>presenter</strong> draws a scene, by its address's template, or a named part, by its name, the app's own way. It is given the tree and <code>act</code>, <code>check</code>, <code>open</code> and <code>draw</code>, and nothing else, so it can let a person do only what every other door can do. <code>draw</code> hands any part back to the face. It answers a DOM element, so any framework may be used inside it.</p>
+    <p>The terminal's session, <code>Session</code>, is the same for a real terminal and one drawn in a page: <code>mountTerminal(element, seated, address)</code> (<code>web/terminal.ts</code>).</p>
+  </div>
+  <div class="side"><div class="stick">
+    <div class="block">
+      <div class="label"><span>A face, with a presenter</span><span>TypeScript</span></div>
+<pre>import { mount, h } from 'libretto/web/face';
+
+mount(document.getElementById('app'), {
+  seated: reader,
+  address: '/orders/42',
+  presenters: {
+    '/orders/{number}': ({ node, act, draw }) =&gt;
+      h('div', { class: 'receipt' },
+        h('strong', {}, node.order.total),
+        ...node.items.map(item =&gt;
+          button('Remove', () =&gt;
+            act(['items', item.id, 'remove']))),
+        draw('desk', node.desk, ['desk'])),
+  },
+  agent: true,   <span class="c">// offer the scene through WebMCP too</span>
+});</pre>
+    </div>
+  </div></div>
+</section>
+<section class="row" id="reference">
+  <div class="prose">
+    <div class="kicker">Reference</div>
+    <h2>Every entry</h2>
+    <p>Each part is an entry of its own and imports only what it uses: a page that only follows a scene takes <code>libretto/apply</code> and nothing more.</p>
+    <table class="compare">
+      <tr><th>Entry</th><th>Holds</th></tr>
+      <tr><td><code>libretto/build</code></td><td><code>action</code>, <code>talk</code>, <code>card</code>, <code>field</code>, <code>image</code>, <code>link</code>, <code>part</code>, <code>raw</code>, <code>toJson</code></td></tr>
+      <tr><td><code>libretto/server</code></td><td><code>serve</code>: a server for an app with nothing of its own</td></tr>
+      <tr><td><code>libretto/map</code></td><td><code>AppMap</code>, <code>LINK</code>, <code>plainOf</code>, <code>fitsMap</code></td></tr>
+      <tr><td><code>libretto/http</code></td><td><code>http</code> (the binding as plain values) and <code>httpSeated</code> (a reader's half)</td></tr>
+      <tr><td><code>libretto/plain</code></td><td><code>plain</code>: the plain API and its OpenAPI document</td></tr>
+      <tr><td><code>libretto/mcp</code></td><td><code>mcp</code>: the Model Context Protocol</td></tr>
+      <tr><td><code>libretto/tools</code></td><td>A scene's actions as tools, for WebMCP</td></tr>
+      <tr><td><code>libretto/reader</code></td><td><code>Reader</code></td></tr>
+      <tr><td><code>libretto/apply</code>, <code>libretto/difference</code></td><td>Applying and making a difference</td></tr>
+      <tr><td><code>libretto/view</code></td><td>A read of one part</td></tr>
+      <tr><td><code>libretto/terminal</code>, <code>libretto/session</code></td><td>The terminal face, as plain code</td></tr>
+      <tr><td><code>libretto/json</code>, <code>libretto/path</code>, <code>libretto/check</code></td><td>Reading a tree by its own keys; paths; the data model's check</td></tr>
+      <tr><td><code>libretto/conformance</code></td><td><code>conform</code>: a server's departures from the specification</td></tr>
+      <tr><td><code>libretto/node/http</code>, <code>libretto/node/stdio</code></td><td>The transports on Node</td></tr>
+      <tr><td><code>web/face.ts</code>, <code>web/present.ts</code>, <code>web/terminal.ts</code></td><td>The faces in a browser</td></tr>
+    </table>
+    <p>Two examples show it end to end, each with a README that says what runs where: <a href="../examples/todo/README.md">a to-do list</a>, the smallest, and <a href="../examples/shop/README.md">a small shop</a>, with a map and a presenter.</p>
+  </div>
+  <div class="side"><div class="stick">
+    <div class="block">
+      <div class="label"><span>Try it</span><span>shell</span></div>
+<pre><span class="c"># the smallest app, every door</span>
+node examples/todo/server.ts
+
+<span class="c"># a fuller one, with a map and a presenter</span>
+node examples/shop/http.ts
+
+<span class="c"># a terminal on either</span>
+node node/terminal.ts http:<span class="c">//127.0.0.1:8789</span></pre>
+    </div>
+  </div></div>
+</section>
+
+</body>
+</html>

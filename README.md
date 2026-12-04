@@ -29,7 +29,7 @@ Not here yet: a public name, a licence, and a place to publish.
 node node/site.ts
 ```
 
-Then open http://127.0.0.1:8788: the explainer ([site/index.html](site/index.html)), written for people who work on standards, its prose beside its code, with the showcase a link away.
+Then open http://127.0.0.1:8788: the library's documentation is [site/library.html](site/library.html), server side and client side, each function beside an example; and the explainer ([site/index.html](site/index.html)), written for people who work on standards, its prose beside its code, with the showcase a link away.
 
 ## The library
 
