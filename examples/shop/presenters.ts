@@ -4,7 +4,7 @@
  * person do is an action of that tree, done with `act`, which the terminal, a model and a program can do too. What it
  * does not draw itself, the desk's talk, it hands back to the face with `draw`.
  *
- * A server loads it for the browser with `serveHttp(server, { presenters: 'examples/shop/presenters.ts', … })`.
+ * A server loads it for the browser with `handler(server, { presenters: 'examples/shop/presenters.ts', … })`.
  */
 import { h, type Presented } from '../../web/face.ts';
 import { present } from '../../web/present.ts';

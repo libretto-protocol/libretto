@@ -33,8 +33,9 @@
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>The whole of an app, and its server</span><span>TypeScript</span></div>
-<pre><span class="kw">import</span> { action, serve } <span class="kw">from</span> <span class="s">'libretto'</span>;
-<span class="kw">import</span> { serveHttp } <span class="kw">from</span> <span class="s">'libretto/http'</span>;
+<pre><span class="kw">import</span> { createServer } <span class="kw">from</span> <span class="s">'node:http'</span>;
+<span class="kw">import</span> { action, serve } <span class="kw">from</span> <span class="s">'libretto'</span>;
+<span class="kw">import</span> { handler } <span class="kw">from</span> <span class="s">'libretto/http'</span>;
 
 <span class="kw">let</span> count = <span class="n">0</span>;
 
@@ -51,11 +52,11 @@
 <span class="c">// Versions, differences and waits: the library's.</span>
 <span class="kw">const</span> server = <span class="fn">serve</span>(app);
 
-<span class="c">// A browser face, a terminal's server and an API.</span>
-<span class="kw">await</span> <span class="fn">serveHttp</span>(server, {
-  <span class="k">port</span>: <span class="n">8789</span>,
+<span class="c">// Node's own server. Libretto gives it a handler:</span>
+<span class="c">// a browser face, a terminal's server and an API.</span>
+<span class="fn">createServer</span>(<span class="fn">handler</span>(server, {
   <span class="k">seat</span>: () =&gt; <span class="s">'me'</span>,
-});</pre>
+})).<span class="fn">listen</span>(<span class="n">8789</span>);</pre>
     </div>
   </div></div>
 </section>
@@ -248,7 +249,7 @@ server.<span class="fn">changed</span>();</pre>
     <h2>The doors</h2>
     <p>Every door is made from a server's three functions, and from nothing else.</p>
     <ul>
-      <li><code>serveHttp(server, options)</code> (<code>libretto/http</code>) serves HTTP on Node, over a port or a Unix domain socket: Libretto's own form, the live event stream, the browser face to a browser that asks for a page, and, with a <code>map</code>, the plain API and its OpenAPI document. <code>seat</code> says which seat a request comes from, from its headers; <code>presenters</code> names a module of the app's own faces.</li>
+      <li><code>handler(server, options)</code> (<code>libretto/http</code>) is a request handler for Node's own server, <code>createServer</code> of <code>node:http</code>, which listens on a port or a Unix domain socket as it always does; Libretto has no server of its own. It answers Libretto's own form, the live event stream, the browser face to a browser that asks for a page, and, with a <code>map</code>, the plain API and its OpenAPI document. <code>seat</code> says which seat a request comes from, from its headers; <code>presenters</code> names a module of the app's own faces.</li>
       <li><code>mcp(server, options)</code> is the Model Context Protocol: its <code>handle(seat, message)</code> answers one message, and <code>serveStdio</code> (<code>libretto/stdio</code>) carries messages over a process's input and output, for a model's host to start.</li>
       <li><code>http(server)</code> and <code>plain(server, map)</code> are the HTTP binding as plain values, for any other transport, a worker or an edge function among them.</li>
     </ul>
@@ -256,14 +257,14 @@ server.<span class="fn">changed</span>();</pre>
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>HTTP, with a face and a plain API</span><span>TypeScript</span></div>
-<pre><span class="kw">import</span> { serveHttp } <span class="kw">from</span> <span class="s">'libretto/http'</span>;
+<pre><span class="kw">import</span> { createServer } <span class="kw">from</span> <span class="s">'node:http'</span>;
+<span class="kw">import</span> { handler } <span class="kw">from</span> <span class="s">'libretto/http'</span>;
 
-<span class="kw">await</span> <span class="fn">serveHttp</span>(server, {
-  <span class="k">port</span>: <span class="n">8787</span>,
+<span class="fn">createServer</span>(<span class="fn">handler</span>(server, {
   <span class="k">seat</span>: headers =&gt; <span class="fn">seatOf</span>(headers.authorization),
   <span class="k">presenters</span>: <span class="s">'examples/shop/presenters.ts'</span>,
   <span class="k">map</span>: MAP,
-});</pre>
+})).<span class="fn">listen</span>(<span class="n">8787</span>);</pre>
     </div>
     <div class="block">
       <div class="label"><span>A model's host</span><span>TypeScript</span></div>
@@ -395,7 +396,7 @@ server.<span class="fn">changed</span>();</pre>
       <tr><td><code>libretto/build</code></td><td><code>action</code>, <code>talk</code>, <code>card</code>, <code>field</code>, <code>image</code>, <code>link</code>, <code>part</code>, <code>raw</code>, <code>toJson</code></td></tr>
       <tr><td><code>libretto/server</code></td><td><code>serve</code>: a server for an app with nothing of its own</td></tr>
       <tr><td><code>libretto/map</code></td><td><code>AppMap</code>, <code>LINK</code>, <code>plainOf</code>, <code>fitsMap</code></td></tr>
-      <tr><td><code>libretto/http</code></td><td><code>serveHttp</code> (HTTP on a server), <code>http</code> (the binding as plain values) and <code>httpSeated</code> (a reader's half)</td></tr>
+      <tr><td><code>libretto/http</code></td><td><code>handler</code> (for Node's <code>createServer</code>), <code>http</code> (the binding as plain values) and <code>httpSeated</code> (a reader's half)</td></tr>
       <tr><td><code>libretto/plain</code></td><td><code>plain</code>: the plain API and its OpenAPI document</td></tr>
       <tr><td><code>libretto/mcp</code></td><td><code>mcp</code>: the Model Context Protocol</td></tr>
       <tr><td><code>libretto/tools</code></td><td>A scene's actions as tools, for WebMCP</td></tr>

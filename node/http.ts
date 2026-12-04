@@ -1,25 +1,22 @@
 /**
- * HTTP for a server, on Node: over a port, or over a Unix domain socket for programs on the same computer. It also
- * streams a scene's changes to a reader that asks for `text/event-stream`, each event an ordinary read's answer.
+ * HTTP on Node: a request handler for Node's own server (`createServer` of `node:http`). Libretto has no server of its
+ * own; the app's code makes Node's, and listens on a port or a Unix domain socket as with any other handler. The
+ * handler also streams a scene's changes to a reader that asks for `text/event-stream`, each event an ordinary read's
+ * answer.
  *
  * Which seat sent a request is the caller's to say, from the request's headers: the binding knows no credentials.
  */
 import { readFile } from 'node:fs/promises';
-import { createServer, type IncomingMessage, type Server as NodeServer, type ServerResponse } from 'node:http';
+import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
 import { stripTypeScriptTypes } from 'node:module';
 import { http, tagOf, type HttpRequest } from '../src/http.ts';
 import type { AppMap } from '../src/map.ts';
 import { asksLibretto, plain } from '../src/plain.ts';
 import type { JsonGroup, ReadAnswer, Server } from '../src/types.ts';
 
-export type HttpServeOptions<Seat> = {
+export type HandlerOptions<Seat> = {
   /** The seat a request is made as, from its headers, or undefined where it proves none: it is then refused with 401. */
   readonly seat: (headers: HttpRequest['headers']) => Seat | undefined;
-  /** A port to listen on, on this computer only unless `host` says otherwise. */
-  readonly port?: number;
-  readonly host?: string;
-  /** A Unix domain socket to listen on, in place of a port. The file must not be there yet. */
-  readonly socket?: string;
   /** The longest a read is held, in seconds, and how long a stream waits before it says it is still there. 30 where it is not given. */
   readonly longest?: number;
   /** The most bytes a request's body may hold. One mebibyte where it is not given. */
@@ -117,8 +114,12 @@ const bodyOf = (request: IncomingMessage, most: number): Promise<string | undefi
 
 const pause = (milliseconds: number): Promise<void> => new Promise(resolve => setTimeout(resolve, milliseconds));
 
-/** Serves a server over HTTP, and answers once it is listening. */
-export function serveHttp<Seat>(server: Server<Seat>, options: HttpServeOptions<Seat>): Promise<NodeServer> {
+/**
+ * A handler for Node's own HTTP server, answering for a Libretto server:
+ *
+ *     createServer(handler(server, { seat })).listen(8787);
+ */
+export function handler<Seat>(server: Server<Seat>, options: HandlerOptions<Seat>): RequestListener {
   const longest = options.longest ?? 30;
   const most = options.most ?? 1024 * 1024;
   const binding = http(server, { longest });
@@ -165,7 +166,7 @@ export function serveHttp<Seat>(server: Server<Seat>, options: HttpServeOptions<
     }
   };
 
-  const node = createServer((incoming, response) => {
+  return (incoming, response) => {
     void (async () => {
       const headers = headersOf(incoming);
       const target = incoming.url ?? '/';
@@ -207,15 +208,8 @@ export function serveHttp<Seat>(server: Server<Seat>, options: HttpServeOptions<
       if (!response.headersSent) problem(response, 500, error instanceof Error ? error.message : 'The server failed.');
       else response.end();
     });
-  });
-
-  return new Promise((resolve, reject) => {
-    node.once('error', reject);
-    const ready = (): void => { node.off('error', reject); resolve(node); };
-    if (options.socket !== undefined) node.listen(options.socket, ready);
-    else node.listen(options.port ?? 0, options.host ?? '127.0.0.1', ready);
-  });
+  };
 }
 
-// Under Node, `libretto/http` is this file: HTTP served, and the binding's own parts as well.
+// Under Node, `libretto/http` is this file: the handler, and the binding's own parts as well.
 export * from '../src/http.ts';

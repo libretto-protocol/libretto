@@ -6,7 +6,7 @@ This document says how the three requests of spec section 6 travel over HTTP, fo
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as RFC 2119 defines them.
 
-The reference library has this binding as its entry `libretto/http`, which knows no transport except under Node, where the same entry also serves it, over a port or a Unix domain socket (`serveHttp`).
+The reference library has this binding as its entry `libretto/http`, which knows no transport except under Node, where the same entry also gives `handler`, a request handler for Node's own server, which listens on a port or a Unix domain socket.
 
 ## 1. A scene is a resource
 

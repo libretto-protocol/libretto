@@ -74,8 +74,9 @@ mountTerminal(element, server.seat('customer'), '/orders/42');
     <p class="muted">Made from the shop's map. A program needs to know nothing of Libretto: <code>GET /orders/42</code>, <code>POST /orders/42/add</code>. <a href="api.html" target="_blank" rel="noopener">Open it in Swagger UI ↗</a></p>
     <div id="api" class="frame"></div>
     <div class="code-label">The code for this door</div>
-    <pre class="code">import { plain } from 'libretto/plain';
-import { serveHttp } from 'libretto/http';
+    <pre class="code">import { createServer } from 'node:http';
+import { plain } from 'libretto/plain';
+import { handler } from 'libretto/http';
 
 const api = plain(server, SHOP_MAP);
 
@@ -85,8 +86,8 @@ await api.handle('customer', {
   body: '{"name": "Strainer"}',
 });
 
-// or over the network
-await serveHttp(server, { port: 8787, seat, map: SHOP_MAP });</pre>
+// or over the network, on Node's own server
+createServer(handler(server, { seat, map: SHOP_MAP })).listen(8787);</pre>
   </section>
   <section class="door" role="tabpanel" id="door-model" aria-labelledby="tab-model" hidden>
     <h2>A model, through the Model Context Protocol</h2>

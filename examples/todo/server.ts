@@ -8,7 +8,8 @@
  * Everyone is one seat here, `me`: a real app says who a request comes from by checking its credentials.
  */
 import { mcp, serve, type After } from '../../src/index.ts';
-import { serveHttp } from '../../node/http.ts';
+import { createServer } from 'node:http';
+import { handler } from '../../node/http.ts';
 import { serveStdio } from '../../node/stdio.ts';
 import { openTodos } from './app.ts';
 
@@ -23,6 +24,6 @@ if (process.argv.includes('--mcp')) {
   const binding = mcp(server, { name: 'todos', version: '0.1.0', instructions: 'A to-do list.' });
   await serveStdio(message => binding.handle('me', message));
 } else {
-  await serveHttp(server, { port: 8789, seat: () => 'me' });
+  createServer(handler(server, { seat: () => 'me' })).listen(8789, '127.0.0.1');
   process.stderr.write('The to-do list is on http://127.0.0.1:8789.\n');
 }

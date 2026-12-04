@@ -4,7 +4,12 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { serveHttp } from '../node/http.ts';
+import { createServer, type Server as NodeServer } from 'node:http';
+import { handler, type HandlerOptions } from '../node/http.ts';
+
+/** Node's own server with the handler, listening on a Unix domain socket. */
+const serveHttp = <Seat>(server: Parameters<typeof handler<Seat>>[0], options: HandlerOptions<Seat> & { readonly socket: string }): Promise<NodeServer> =>
+  new Promise(resolve => { const node = createServer(handler(server, options)); node.listen(options.socket, () => resolve(node)); });
 import { apply, serve, type App, type Change, type JsonGroup } from '../src/index.ts';
 import { handClock } from './helpers.ts';
 

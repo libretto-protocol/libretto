@@ -11,7 +11,8 @@
  */
 import { serve, type After, type SimpleServer } from '../../src/index.ts';
 import { SHOP_MAP, openShop, type Seat } from './app.ts';
-import { serveHttp } from '../../node/http.ts';
+import { createServer } from 'node:http';
+import { handler } from '../../node/http.ts';
 
 const where = process.argv.slice(2).find(word => !word.startsWith('--')) ?? '8787';
 const socket = /^\d+$/.test(where) ? undefined : where;
@@ -26,12 +27,14 @@ const server: SimpleServer<Seat> = serve(shop.app, { after, checked: true, map: 
 setInterval(() => { shop.writeWord(); }, 330);
 
 const SEATS: { readonly [token: string]: Seat } = { customer: 'reader', clerk: 'clerk' };
-await serveHttp(server, {
+// Node's own server; Libretto gives it only the handler.
+const node = createServer(handler(server, {
   seat: headers => SEATS[(headers.authorization ?? '').replace(/^Bearer\s+/i, '')],
   // The shop draws an order its own way in the browser; `--plain` shows the face's own drawing.
   ...(process.argv.includes('--plain') ? {} : { presenters: 'examples/shop/presenters.ts' }),
   // From the map: a plain web API for programs that know nothing of Libretto, with its OpenAPI document.
   map: SHOP_MAP,
-  ...(socket === undefined ? { port: Number(where) } : { socket }),
-});
+}));
+if (socket === undefined) node.listen(Number(where), '127.0.0.1');
+else node.listen(socket);
 process.stderr.write(`The shop is open on ${socket ?? `http://127.0.0.1:${where}`}.\n`);
