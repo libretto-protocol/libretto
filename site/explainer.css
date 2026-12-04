@@ -33,8 +33,8 @@ code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 :not(pre) > code { font-size: max(16px, .9em); background: color-mix(in srgb, var(--rule) 60%, transparent); padding: .05em .35em; border-radius: 4px; }
 
 .row { border-bottom: 1px solid var(--rule); }
-/* The prose and the code are one width each, side by side and centred: the space left of the prose equals the space right of the code, and there is none where the screen has none to spare. */
-.row { display: grid; grid-template-columns: minmax(0, 640px) minmax(0, 640px); justify-content: center; }
+/* The prose and the code side by side and centred, the prose the wider, three to two: the space left of the prose equals the space right of the code, and there is none where the screen has none to spare. */
+.row { display: grid; grid-template-columns: min(60%, 768px) min(40%, 512px); justify-content: center; }
 .prose { padding: 40px 44px; min-width: 0; }
 .side { background: var(--code-bg); color: var(--code-ink); padding: 40px 32px; min-width: 0; }
 .side .stick { position: sticky; top: 64px; display: grid; gap: 18px; }
