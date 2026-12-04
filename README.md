@@ -17,7 +17,7 @@ The design comes from Vili, a platform of apps, in whose engine it was worked ou
 - [bindings/webmcp.md](bindings/webmcp.md): how a page that shows a scene offers its actions as tools to an agent in the browser.
 - [bindings/mcp.md](bindings/mcp.md): how the requests travel over the Model Context Protocol, so that a model reads a scene and acts in it.
 
-Not here yet: a face that draws a tree for a person, and an explainer.
+Not here yet: a public name, a licence, and a place to publish.
 
 "Libretto" is a working name, and no licence has been chosen. Both are settled before anything is published.
 
