@@ -8,7 +8,7 @@
  *
  * Nothing here knows of a transport, a version or a difference. The server in the library makes those.
  */
-import { action, link, talk, type App, type Built, type BuiltObject, type JsonGroup, type Outcome } from '../../src/index.ts';
+import { LINK, action, link, talk, type App, type AppMap, type Built, type BuiltObject, type JsonGroup, type MappedAction, type Outcome } from '../../src/index.ts';
 
 export type Seat = 'reader' | 'clerk';
 
@@ -30,6 +30,71 @@ const CUSTOMERS: { readonly [number: string]: string } = { 7: 'A. Reader', 8: 'B
 const PRICES: { readonly [name: string]: number } = { 'Tea, 250 g': 950, Teapot: 1900, Strainer: 450 };
 
 const money = (cents: number): string => `${(cents / 100).toFixed(2)} EUR`;
+
+const LINE = {
+  type: 'object',
+  properties: { id: { type: 'string' }, speaker: { type: 'string' }, text: { type: 'string' }, status: { type: 'string', enum: ['writing', 'said', 'failed', 'cut'] }, own: { type: 'boolean' }, ai: { type: 'boolean' } },
+  required: ['id', 'text', 'status'],
+};
+const ORDER_ACTIONS = {
+  'items[].remove': { description: 'Takes this item out of the order.' },
+  add: {
+    title: 'Add an item',
+    description: 'Adds an item to the order.',
+    input: {
+      type: 'object',
+      properties: { name: { type: 'string', oneOf: Object.keys(PRICES).map(product => ({ const: product, title: `${product}, ${money(PRICES[product] as number)}` })) }, quantity: { type: 'integer', minimum: 1 } },
+      required: ['name'],
+    },
+    output: { type: 'object', properties: { id: { type: 'string' } } },
+  },
+  pay: { description: 'Pays for the order.', effect: 'destroy' },
+  ship: { description: 'Sends the order to the customer.' },
+  'desk.say': {
+    description: 'Asks the shop\'s desk a question about this order.',
+    input: { type: 'object', properties: { line: { type: 'string', minLength: 1, maxLength: 200 } }, required: ['line'] },
+  },
+} satisfies { readonly [key: string]: MappedAction };
+
+/**
+ * The shop's map: every scene it can show, with what each holds and offers. It is what the plain web API and its
+ * OpenAPI document are made from. Each action is declared here once, and the tree spreads it, so the two cannot differ.
+ */
+export const SHOP_MAP: AppMap = {
+  title: 'A small shop',
+  description: 'An example of a Libretto app: orders, and a desk to ask about them.',
+  scenes: {
+    '/': { title: 'The shop', description: 'Sends you on to your orders.' },
+    '/orders': {
+      title: 'Your orders',
+      state: {
+        type: 'object',
+        properties: { orders: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, number: { type: 'integer' }, status: { type: 'string' }, total: { type: 'string' }, open: LINK } } } },
+      },
+      actions: { start: { title: 'Start an order', description: 'Starts a new, empty order and goes to it.' } },
+    },
+    '/orders/{number}': {
+      title: 'An order',
+      params: { number: { type: 'integer', description: 'The order\'s number.' } },
+      state: {
+        type: 'object',
+        properties: {
+          order: { type: 'object', properties: { number: { type: 'integer' }, status: { type: 'string', enum: ['open', 'paid', 'shipped'] }, total: { type: 'string' } } },
+          customer: { ...LINK, properties: { ...(LINK.properties as JsonGroup), name: { type: 'string' } } },
+          items: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, quantity: { type: 'integer' } } } },
+          desk: { type: 'object', properties: { lines: { type: 'array', items: LINE } } },
+          orders: LINK,
+        },
+      },
+      actions: ORDER_ACTIONS,
+    },
+    '/customers/{number}': {
+      title: 'A customer',
+      params: { number: { type: 'integer' } },
+      state: { type: 'object', properties: { name: { type: 'string' }, orders: LINK } },
+    },
+  },
+};
 const total = (order: Order): string => money(order.items.reduce((sum, item) => sum + item.quantity * item.cents, 0));
 
 export interface Shop {
@@ -59,21 +124,11 @@ export function openShop(changed: () => void = () => {}): Shop {
         id: item.id,
         name: item.name,
         quantity: item.quantity,
-        remove: action({ description: 'Takes this item out of the order.', off: closed }, () => {
+        remove: action({ ...ORDER_ACTIONS['items[].remove'], off: closed }, () => {
           order.items = order.items.filter(each => each !== item);
         }),
       })),
-      add: action({
-        title: 'Add an item',
-        description: 'Adds an item to the order.',
-        input: {
-          type: 'object',
-          properties: { name: { type: 'string', oneOf: Object.keys(PRICES).map(product => ({ const: product, title: `${product}, ${money(PRICES[product] as number)}` })) }, quantity: { type: 'integer', minimum: 1 } },
-          required: ['name'],
-        },
-        output: { type: 'object', properties: { id: { type: 'string' } } },
-        off: closed,
-      }, (input: JsonGroup): Outcome => {
+      add: action({ ...ORDER_ACTIONS.add, off: closed }, (input: JsonGroup): Outcome => {
         const { name, quantity } = input as { readonly name: string; readonly quantity?: number };
         const cents = PRICES[name];
         // Only doing the action finds this, so it is refused here and not by the schema.
@@ -84,14 +139,13 @@ export function openShop(changed: () => void = () => {}): Shop {
       }),
       // An action that does not apply to a seat at all is absent: only the customer pays, and only the shop ships.
       pay: seat !== 'reader' ? undefined : action({
-        description: 'Pays for the order.',
-        effect: 'destroy',
+        ...ORDER_ACTIONS.pay,
         off: closed ?? (order.items.length === 0 ? 'The order is empty.' : undefined),
       }, () => {
         order.status = 'paid';
       }),
       ship: seat !== 'clerk' ? undefined : action({
-        description: 'Sends the order to the customer.',
+        ...ORDER_ACTIONS.ship,
         off: order.status === 'open' ? 'The order is not paid yet.' : order.status === 'shipped' ? 'The order is already on its way.' : undefined,
       }, () => {
         order.status = 'shipped';
@@ -106,8 +160,7 @@ export function openShop(changed: () => void = () => {}): Shop {
           ai: line.ai,
         })),
         say: action({
-          description: 'Asks the shop\'s desk a question about this order.',
-          input: { type: 'object', properties: { line: { type: 'string', minLength: 1, maxLength: 200 } }, required: ['line'] },
+          ...ORDER_ACTIONS['desk.say'],
           off: order.reply === undefined ? undefined : 'The desk is answering.',
         }, (input: JsonGroup) => {
           const { line } = input as { readonly line: string };
@@ -133,7 +186,7 @@ export function openShop(changed: () => void = () => {}): Shop {
             total: total(order),
             open: link(`/orders/${order.number}`),
           })),
-          start: action({ title: 'Start an order', description: 'Starts a new, empty order and goes to it.' }, (): Outcome => {
+          start: action(SHOP_MAP.scenes['/orders']?.actions?.start as MappedAction, (): Outcome => {
             const number = Math.max(...orders.keys()) + 1;
             orders.set(number, { number, customer: seat === 'clerk' ? 8 : READER, status: 'open', items: [], lines: [] });
             return { moved: `/orders/${number}` };

@@ -97,7 +97,7 @@ const json = (status: number, body: Json, headers: { readonly [name: string]: st
 });
 
 /** A refusal as a problem document: the answer the protocol gives, with the problem document's own members beside it. */
-function problem(answer: JsonGroup): HttpResponse {
+export function problem(answer: JsonGroup): HttpResponse {
   const code = typeof answer.code === 'string' ? answer.code : undefined;
   const status = code === undefined ? 422 : STATUS[code] ?? 422;
   return json(status, { ...answer, status, detail: answer.sentence as Json });
@@ -199,7 +199,9 @@ export function http<Seat>(server: Server<Seat>, options: HttpOptions = {}): Htt
  * `send` carries one request and gives back its response, by whatever means the place it runs has. `headers` go with
  * every request, such as the seat's credentials.
  */
-export function httpSeated(send: (request: HttpRequest) => Promise<HttpResponse>, headers: { readonly [name: string]: string } = {}): Seated {
+export function httpSeated(send: (request: HttpRequest) => Promise<HttpResponse>, given: { readonly [name: string]: string } = {}): Seated {
+  // A reader asks for Libretto's own form, which an app with a map serves beside its plain one.
+  const headers = { accept: 'application/vnd.libretto+json', ...given };
   const answer = async (request: HttpRequest): Promise<JsonGroup> => {
     const response = await send(request);
     let body: unknown;

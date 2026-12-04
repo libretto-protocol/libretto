@@ -8,6 +8,8 @@ import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server as NodeServer, type ServerResponse } from 'node:http';
 import { stripTypeScriptTypes } from 'node:module';
 import { http, tagOf, type HttpRequest } from '../src/http.ts';
+import type { AppMap } from '../src/map.ts';
+import { asksLibretto, plain } from '../src/plain.ts';
 import type { JsonGroup, ReadAnswer, Server } from '../src/types.ts';
 
 export type HttpServeOptions<Seat> = {
@@ -29,6 +31,11 @@ export type HttpServeOptions<Seat> = {
    * loaded before the face, which registers each presenter with `present` (web/present.ts).
    */
   readonly presenters?: string;
+  /**
+   * The app's map (src/map.ts). With it, a request that does not ask for Libretto's own form is answered by the plain
+   * web API, and its OpenAPI document is served at `/.libretto/openapi.json`.
+   */
+  readonly map?: AppMap;
 };
 
 /** Where the face's own files are served: a prefix no scene's address may have while the face is served. */
@@ -90,6 +97,7 @@ export function serveHttp<Seat>(server: Server<Seat>, options: HttpServeOptions<
   const longest = options.longest ?? 30;
   const most = options.most ?? 1024 * 1024;
   const binding = http(server, { longest });
+  const plainApi = options.map === undefined ? undefined : plain(server, options.map);
 
   const problem = (response: ServerResponse, status: number, sentence: string): void => {
     response.writeHead(status, { 'content-type': 'application/problem+json' });
@@ -137,6 +145,10 @@ export function serveHttp<Seat>(server: Server<Seat>, options: HttpServeOptions<
       const headers = headersOf(incoming);
       const target = incoming.url ?? '/';
       const getting = (incoming.method ?? 'GET').toUpperCase() === 'GET';
+      if (plainApi !== undefined && getting && target === `${FACE_PREFIX}openapi.json`) {
+        response.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
+        return response.end(JSON.stringify(plainApi.openapi, null, 2));
+      }
       if (options.face !== false && getting && target.startsWith(FACE_PREFIX)) {
         const file = await faceFile(target.slice(FACE_PREFIX.length).split('?')[0] as string);
         if (file === undefined) return problem(response, 404, 'There is no such file of the face.');
@@ -159,7 +171,7 @@ export function serveHttp<Seat>(server: Server<Seat>, options: HttpServeOptions<
       }
       const body = method === 'POST' ? await bodyOf(incoming, most) : '';
       if (body === undefined) return problem(response, 413, `A request's body holds at most ${most} bytes.`);
-      const answer = await binding.handle(seat, { ...request, body });
+      const answer = plainApi !== undefined && !asksLibretto(request) ? await plainApi.handle(seat, { ...request, body }) : await binding.handle(seat, { ...request, body });
       response.writeHead(answer.status, answer.headers);
       response.end(answer.body);
     })().catch(error => {

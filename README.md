@@ -17,7 +17,7 @@ The design comes from Vili, a platform of apps, in whose engine it was worked ou
 - [bindings/webmcp.md](bindings/webmcp.md): how a page that shows a scene offers its actions as tools to an agent in the browser.
 - [bindings/mcp.md](bindings/mcp.md): how the requests travel over the Model Context Protocol, so that a model reads a scene and acts in it.
 
-Not here yet: the plain web API made from an app's declared routes, a face that draws a tree for a person, and an explainer.
+Not here yet: a face that draws a tree for a person, and an explainer.
 
 "Libretto" is a working name, and no licence has been chosen. Both are settled before anything is published.
 
@@ -50,6 +50,8 @@ Each part is an entry of its own and imports only what it uses. Two entries need
 | `libretto/node/http` | HTTP on Node, over a port or a Unix domain socket, with the live stream. Needs Node. |
 | `libretto/terminal` | A face for a terminal, as plain code: a tree printed as lines a person reads, what changed since, and a typed line read as what it asks for. |
 | `libretto/tools` | A scene's actions as tools, one rule for every binding that offers a list of tools: names, a row's `id` as an argument, and a call back to a path. |
+| `libretto/map` | An app's map: every scene it can show, with what each holds and offers; the plain form of a tree; and a check that a tree fits its map. |
+| `libretto/plain` | The plain web API made from a map, for programs that know nothing of Libretto, and its OpenAPI document. |
 | `libretto/node/stdio` | The Model Context Protocol over a process's input and output, one message a line. The only entry that needs Node. |
 | `libretto/conformance` | A suite that drives any server through its three functions and says where it departs from the spec. |
 
@@ -95,6 +97,12 @@ node node/shop-http.ts
 
 ```bash
 curl -H 'Authorization: Bearer customer' http://127.0.0.1:8787/orders/42
+```
+
+The shop declares a map ([examples/shop/shop.ts](examples/shop/shop.ts), `SHOP_MAP`), so the same address also answers a program that knows nothing of Libretto, in plain JSON, and each action has a URL of its own. The API's OpenAPI document is at `/.libretto/openapi.json`.
+
+```bash
+curl -H 'Authorization: Bearer customer' -d '{"name":"Strainer"}' http://127.0.0.1:8787/orders/42/add
 ```
 
 ## The terminal face

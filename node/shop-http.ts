@@ -10,7 +10,7 @@
  * a time, three words a second.
  */
 import { serve, type After, type SimpleServer } from '../src/index.ts';
-import { openShop, type Seat } from '../examples/shop/shop.ts';
+import { SHOP_MAP, openShop, type Seat } from '../examples/shop/shop.ts';
 import { serveHttp } from './http.ts';
 
 const where = process.argv.slice(2).find(word => !word.startsWith('--')) ?? '8787';
@@ -21,7 +21,8 @@ const after: After = (milliseconds, run) => {
   return () => clearTimeout(timer);
 };
 const shop = openShop(() => server.changed());
-const server: SimpleServer<Seat> = serve(shop.app, { after });
+// The shop holds every tree to its map while it runs, so that the map cannot drift from the app.
+const server: SimpleServer<Seat> = serve(shop.app, { after, checked: true, map: SHOP_MAP });
 setInterval(() => { shop.writeWord(); }, 330);
 
 const SEATS: { readonly [token: string]: Seat } = { customer: 'reader', clerk: 'clerk' };
@@ -29,6 +30,8 @@ await serveHttp(server, {
   seat: headers => SEATS[(headers.authorization ?? '').replace(/^Bearer\s+/i, '')],
   // The shop draws an order its own way in the browser; `--plain` shows the face's own drawing.
   ...(process.argv.includes('--plain') ? {} : { presenters: 'examples/shop/presenters.ts' }),
+  // From the map: a plain web API for programs that know nothing of Libretto, with its OpenAPI document.
+  map: SHOP_MAP,
   ...(socket === undefined ? { port: Number(where) } : { socket }),
 });
 process.stderr.write(`The shop is open on ${socket ?? `http://127.0.0.1:${where}`}.\n`);

@@ -23,6 +23,8 @@
     "./node/http": "./node/http.ts",
     "./terminal": "./src/terminal.ts",
     "./tools": "./src/tools.ts",
+    "./map": "./src/map.ts",
+    "./plain": "./src/plain.ts",
     "./node/stdio": "./node/stdio.ts",
     "./types": "./src/types.ts",
     "./conformance": "./src/conformance.ts"

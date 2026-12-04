@@ -2,7 +2,7 @@
 
 Working draft. 4 December 2026. For [spec.md](../spec.md), working draft, version 0.
 
-This document says how the three requests of spec section 6 travel over HTTP, for a reader that knows Libretto: a face on another computer, a model's host reaching a server over the network, a program written against the protocol. It is the first of two forms over HTTP. The second, a plain web API with an OpenAPI document for a program that knows nothing of Libretto, is made from routes that an app declares, and is not written yet (section 8).
+This document says how the three requests of spec section 6 travel over HTTP, for a reader that knows Libretto: a face on another computer, a model's host reaching a server over the network, a program written against the protocol. It is the first of two forms over HTTP. The second, a plain web API with an OpenAPI document for a program that knows nothing of Libretto, is made from a map that an app declares (section 8).
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as RFC 2119 defines them.
 
@@ -99,15 +99,64 @@ A program on the same computer reaches the server over a Unix domain socket in p
 
 A socket's path holds at most about a hundred bytes on Linux, so a socket is best put in a short directory.
 
-## 8. The plain web API: not written
+## 8. The plain web API, from an app's map
 
-Agreed with the author on 4 December 2026, as direction:
+An app MAY declare a **map**: every scene it can show, by its address's template, with what each holds and offers. Declaring one is optional, and it is needed only here. From it, a server offers each scene as a plain resource that needs no knowledge of Libretto, and an OpenAPI document that describes them all. The reference library has the map as `libretto/map` and the plain API as `libretto/plain`.
 
-- An app MAY declare its routes, each scene's address as a template, and what each scene holds and offers. Declaring them is optional, and is needed only for this form.
-- From the declaration, a server offers each scene as a plain resource that needs no knowledge of Libretto (`GET /orders/42` answering the order's state, `POST /orders/42/pay` doing the action), and an OpenAPI document that describes it all.
-- Without a declaration, an app is served as sections 1 to 7 say, which is what faces, models and Libretto's own readers need.
+### 8.1 The map
 
-How a route is declared, how the two forms share a URL, and how an action's URL is made are to be designed next, starting from what Vili declares.
+```json
+{
+  "title": "A small shop",
+  "scenes": {
+    "/orders/{number}": {
+      "title": "An order",
+      "params": { "number": { "type": "integer" } },
+      "state": { "type": "object", "properties": { "order": { … }, "items": { … } } },
+      "actions": {
+        "add": { "title": "Add an item", "input": { … }, "output": { … } },
+        "items[].remove": { "description": "Takes this item out of the order." },
+        "pay": { "description": "Pays for the order.", "effect": "destroy" }
+      }
+    }
+  }
+}
+```
+
+- A scene is keyed by its address's template, each `{name}` one step of the path, with a schema for each in `params`, and its query in `query`.
+- `state` is a JSON Schema of the scene's state in its plain form (8.2).
+- An action is keyed by its path, the keys joined by `.`, with `[]` after a list's key where a row's `id` is: `items[].remove`. It says what an action of the tree says of itself (spec 3.4) but `off`, which only the tree can say, now.
+- The map says what a scene can ever hold and offer; the tree, what it holds and offers now. A tree that holds an action the map does not declare, or declares with another `input`, `output` or `effect`, does not fit its map. The library checks this (`fitsMap`), and its simple server holds every tree to the map while an app is built, so that a map cannot drift from its app.
+
+### 8.2 The plain form
+
+A scene's state, as a program that knows nothing of Libretto reads it: the tree with every action left out, every `$` mark left out, a key that was escaped (spec 4.2) given back as it is, and a link's `to` written `href`:
+
+```json
+{ "order": { "number": 42, "status": "open" }, "customer": { "href": "/customers/7", "name": "A. Reader" } }
+```
+
+A link keeps where it leads, as a URL, and not only an id: a program follows it without knowing the app's templates, and it may lead anywhere, a search or another app.
+
+### 8.3 The requests
+
+| Request | Is |
+| --- | --- |
+| `GET /orders/42` | A read: `200` with the plain form, its version as the entity tag. Another address is `303` with `Location`. |
+| `POST /orders/42/add` | An act of `add`: its arguments are the body, a JSON object. `200` with what it gave, `204` where it gave nothing, `201` with `Location` where it took the caller elsewhere. |
+| `POST /orders/42/items/b7/remove` | An act in a row: the row's `id` is one step of the path, where its key has `[]`. |
+
+A refusal is a problem document with the statuses of section 5. A path that is no scene and no action is `404`.
+
+### 8.4 Two forms at one address
+
+An address answers both forms. A request that asks for Libretto's own form, `Accept: application/vnd.libretto+json`, is answered as sections 1 to 7 say; every other is answered in the plain form. `application/vnd.libretto+json` is a working name, until the protocol has its own. The library's reader asks for it on every request. Without a map, an address answers Libretto's own form alone, whatever is asked.
+
+An action's URL lies under its scene's address. Where an app has a scene at one action's URL, the `POST` is the action's and the `GET` the scene's.
+
+### 8.5 The OpenAPI document
+
+The server offers the API's OpenAPI document (3.1) at `/.libretto/openapi.json`: a `GET` for each scene, with its parameters and its state's schema; a `POST` for each action, with its arguments' schema, its value's schema, its refusals by status, and `x-effect` where it has an effect. It is made from the map and from nothing else.
 
 ## 8a. The face for a browser
 

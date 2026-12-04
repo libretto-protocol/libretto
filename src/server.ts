@@ -15,6 +15,7 @@ import { fits, type Validator } from './arguments.ts';
 import { actionAt, toJson, type Action, type Built, type BuiltGroup } from './build.ts';
 import { check as checkTree } from './check.ts';
 import { difference } from './difference.ts';
+import { fitsMap, type AppMap } from './map.ts';
 import { isObject } from './json.ts';
 import type { ActAnswer, ActRequest, Change, CheckAnswer, CheckRequest, Issues, JsonGroup, Path, ReadAnswer, ReadRequest, Refusal, Seated, Server, ViewOf, Viewed } from './types.ts';
 import { versionOf } from './version.ts';
@@ -76,8 +77,10 @@ export type ServeOptions<Seat> = {
   readonly validate?: Validator;
   /** `false`: differences compare every list by position (see `difference`). */
   readonly rows?: boolean;
-  /** `true`: every tree the app gives is checked against the data model, and one that does not fit throws. For building an app. */
+  /** `true`: every tree the app gives is checked against the data model, and against `map` where there is one, and one that does not fit throws. For building an app. */
   readonly checked?: boolean;
+  /** The app's map (map.ts), which `checked` holds every tree to. */
+  readonly map?: AppMap;
   /** What names a tree's state. The library's own is made from the tree's content and is not cryptographic. */
   readonly version?: (tree: JsonGroup) => string;
   /** Whether an action chosen on an older version is refused as stale: `true`, or the sentence to refuse with. Without it none is. */
@@ -138,7 +141,7 @@ export function serve<Seat>(app: App<Seat>, options: ServeOptions<Seat> = {}): S
     if ('refused' in scene) return scene.code === undefined ? { sentence: scene.refused } : { sentence: scene.refused, code: scene.code };
     const tree = toJson(scene.tree) as JsonGroup;
     if (options.checked === true) {
-      const failures = checkTree(tree);
+      const failures = [...checkTree(tree), ...(options.map === undefined ? [] : fitsMap(options.map, address, tree))];
       if (failures.length > 0) throw new Error(`The scene at ${address} does not fit the data model. ${failures.join(' ')}`);
     }
     const version = name(tree);
