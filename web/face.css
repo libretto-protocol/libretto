@@ -82,17 +82,3 @@ form.say { display: flex; gap: 8px; flex-wrap: wrap; }
 form.say input { flex: 1; min-width: 0; }
 form.say .refusal { flex-basis: 100%; }
 img { max-width: 100%; border-radius: 6px; }
-
-/* The example shop's own receipt (examples/shop/presenters.ts). An app's presenter brings its own look; this one sits here for the example. */
-.receipt { display: grid; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
-.receipt-head { display: flex; justify-content: space-between; align-items: center; }
-.receipt-number { font-size: 20px; font-weight: 700; }
-.pill { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
-.pill.paid, .pill.shipped { color: var(--good); border-color: var(--good); }
-.receipt-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.receipt-items li { display: grid; grid-template-columns: 3em 1fr auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
-.receipt-total { display: flex; justify-content: space-between; font-size: 18px; }
-.receipt-add { display: flex; flex-wrap: wrap; gap: 8px; }
-.receipt-next { display: flex; gap: 12px; align-items: center; }
-button.quiet { background: transparent; color: var(--accent); border-color: var(--line); padding: 4px 10px; }
-.receipt-desk .part h3 { display: none; }

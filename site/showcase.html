@@ -6,14 +6,21 @@
 <title>Libretto: every door</title>
 <link rel="stylesheet" href="../web/face.css">
 <link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="bar.css">
 <script type="module" src="showcase.ts"></script>
 </head>
 <body class="showcase">
-<header class="top">
-  <strong>Libretto</strong>
-  <span class="muted">One app, the example shop, running in this page. Every door below reads the same app: do something through one, and watch the others. Each door shows the few lines that open it.</span>
-  <a href="index.html" class="muted">The explainer</a> · <a href="library.html" class="muted">The library</a>
+<header class="site-bar">
+  <a class="home" href="index.html">Libretto</a>
+  <nav>
+    <a href="library.html">Library</a>
+    <a href="showcase.html" aria-current="page">Showcase</a>
+    <a href="../spec.md">Spec</a>
+    <a href="../README.md">Code</a>
+  </nav>
+  <span class="status">Working draft · version 0</span>
 </header>
+<p class="intro muted">One app, the example shop, running in this page. Every door below reads the same app: do something through one, and watch the others. Each door shows the few lines that open it.</p>
 
 <main class="doors">
   <section class="door">
