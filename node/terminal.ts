@@ -2,9 +2,12 @@
  * The terminal face: a person reads any Libretto app in a terminal and acts in it by typing.
  *
  *     node node/terminal.ts <server> [address] [--token <token>]
+ *     node node/terminal.ts --mcp "<command>" [address] [--revision <revision>]
  *
  * `<server>` is an HTTP address, such as http://127.0.0.1:8787, or the path of a Unix domain socket. `--token` is sent
- * as `Authorization: Bearer <token>`. The face opens the address, `/` where none is given, prints the page, and then
+ * as `Authorization: Bearer <token>`. With `--mcp` the server is a program that speaks the Model Context Protocol
+ * over its input and output, as a model's host would start it: the face starts it, reads the app through the same
+ * four tools a model is given, and asks the person here whatever the server asks of them. The face opens the address, `/` where none is given, prints the page, and then
  * prints what changes as it changes, while it waits for a line. Typed lines are read one after another, so a list of
  * lines piped in plays as a script; when the input ends, the face waits for any work under way and leaves.
  */
@@ -12,8 +15,11 @@ import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { createInterface } from 'node:readline';
 import { httpSeated, type HttpRequest, type HttpResponse } from '../src/http.ts';
+import { mcpSeated } from '../src/mcp-reader.ts';
 import { Session } from '../src/session.ts';
-import type { Style } from '../src/terminal.ts';
+import { answerQuestion, type Answered, type Style } from '../src/terminal.ts';
+import type { Seated } from '../src/types.ts';
+import { startProgram, type Program } from './stdio.ts';
 
 /** One request over HTTP, to an address or over a Unix domain socket. */
 export function nodeSend(server: string): (request: HttpRequest) => Promise<HttpResponse> {
@@ -52,13 +58,18 @@ const CODES: { readonly [kind: string]: readonly [string, string] } = {
 };
 
 async function main(): Promise<void> {
-  const given = process.argv.slice(2);
-  const tokenAt = given.indexOf('--token');
-  const token = tokenAt >= 0 ? given[tokenAt + 1] : undefined;
-  const plainArgs = tokenAt < 0 ? given : given.filter((_word, index) => index !== tokenAt && index !== tokenAt + 1);
-  const server = plainArgs[0];
-  if (server === undefined) {
-    process.stderr.write('Give a server: an HTTP address, or the path of a Unix domain socket.\n  node node/terminal.ts http://127.0.0.1:8787 /orders --token customer\n');
+  // The words given: those that follow `--token`, `--mcp` and `--revision` are theirs, and the rest are the server and the address.
+  const flags: { [name: string]: string | undefined } = {};
+  const plainArgs: string[] = [];
+  for (let index = 2; index < process.argv.length; index++) {
+    const word = process.argv[index] as string;
+    if (word === '--token' || word === '--mcp' || word === '--revision') flags[word.slice(2)] = process.argv[++index];
+    else plainArgs.push(word);
+  }
+  const { token, mcp: command } = flags;
+  const server = command === undefined ? plainArgs.shift() : undefined;
+  if (server === undefined && command === undefined) {
+    process.stderr.write('Give a server: an HTTP address, the path of a Unix domain socket, or with --mcp a program that speaks the Model Context Protocol.\n  node node/terminal.ts http://127.0.0.1:8787 /orders --token customer\n  node node/terminal.ts --mcp "node examples/shop/stdio.ts" /orders\n');
     process.exit(2);
   }
   const screen = process.stdout.isTTY === true;
@@ -69,25 +80,77 @@ async function main(): Promise<void> {
   const typed = lines[Symbol.asyncIterator]();
   // While a typed line is handled, the prompt is put back once, when it is done.
   let handling = false;
-  const session = new Session(httpSeated(nodeSend(server), token === undefined ? {} : { authorization: `Bearer ${token}` }), plainArgs[1] ?? '/', {
-    // Text is written above the line being typed, and the prompt put back under it.
-    say: text => {
-      if (screen) {
-        process.stdout.write(`\r\x1b[K${text}\n`);
-        if (!handling) lines.prompt(true);
-      } else process.stdout.write(`${text}\n`);
-    },
+  // Text is written above the line being typed, and the prompt put back under it.
+  const say = (text: string): void => {
+    if (screen) {
+      process.stdout.write(`\r\x1b[K${text}\n`);
+      if (!handling) lines.prompt(true);
+    } else process.stdout.write(`${text}\n`);
+  };
+
+  // A question the server asks of the person (bindings/mcp.md section 7a) is asked here, one at a time. Its lines are
+  // typed like any other: handed over by the loop below while it waits for a line, and read here at any other time
+  // (while a typed line is being handled, or before the first page is read).
+  let base = '> ';
+  let waiting = false;
+  let wanting: ((line: string | undefined) => void) | undefined;
+  let asking: Promise<unknown> = Promise.resolve();
+  const line = async (prompt: string): Promise<string | undefined> => {
+    if (screen) {
+      lines.setPrompt(prompt);
+      lines.prompt(true);
+    } else process.stdout.write(prompt);
+    const typedLine = waiting
+      ? await new Promise<string | undefined>(resolve => { wanting = resolve; })
+      : await typed.next().then(next => next.done === true ? undefined : next.value);
+    if (!screen) process.stdout.write(`${typedLine ?? ''}\n`);
+    lines.setPrompt(base);
+    return typedLine;
+  };
+  const ask = (question: { readonly message: string; readonly requestedSchema: { readonly [name: string]: unknown } }): Promise<Answered> => {
+    const answered = asking.then(() => answerQuestion(question as Parameters<typeof answerQuestion>[0], { say, line }, style));
+    asking = answered.catch(() => undefined);
+    return answered;
+  };
+
+  let program: Program | undefined;
+  let seated: Seated;
+  if (command !== undefined) {
+    program = startProgram(command, { errors: text => say(style('dim', text)) });
+    void program.exited.then(code => {
+      say(style('refusal', `The server's program ended${code === null || code === 0 ? '' : ` with code ${code}`}.`));
+      process.exit(code === 0 ? 0 : 1);
+    });
+    seated = mcpSeated(program, { ...(flags.revision === undefined ? {} : { revision: flags.revision }), client: { name: 'libretto-terminal', version: '0.1.0' }, ask });
+  } else seated = httpSeated(nodeSend(server as string), token === undefined ? {} : { authorization: `Bearer ${token}` });
+
+  const session = new Session(seated, plainArgs[0] ?? '/', {
+    say,
     ...(screen ? { confirm: (question: string) => new Promise<boolean>(resolve => { lines.question(`${question} `, answer => resolve(/^y(es)?$/i.test(answer.trim()))); }) } : {}),
     pause: milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds)),
     style,
-    prompt: inTalk => { lines.setPrompt(inTalk ? `${style('speaker', 'You>')} ` : '> '); },
+    prompt: inTalk => {
+      base = inTalk ? `${style('speaker', 'You>')} ` : '> ';
+      lines.setPrompt(base);
+    },
   });
 
   lines.setPrompt('> ');
   await session.start();
   if (screen) lines.prompt();
   for (;;) {
+    waiting = true;
     const next = await typed.next();
+    waiting = false;
+    // A question is waiting for this line.
+    if (wanting !== undefined) {
+      const give = wanting;
+      wanting = undefined;
+      give(next.done === true ? undefined : next.value);
+      if (next.done === true) break;
+      if (screen) lines.prompt();
+      continue;
+    }
     if (next.done === true) break;
     if (!screen) process.stdout.write(`${session.inTalk ? 'You>' : '>'} ${next.value}\n`);
     // On a screen, a line said in a talk is taken off as typed and printed once as the talk has it.
@@ -102,6 +165,7 @@ async function main(): Promise<void> {
   await session.settle();
   session.running = false;
   lines.close();
+  program?.close();
   process.exit(0);
 }
 

@@ -22,4 +22,5 @@ export { LIBRETTO_TYPE, asksLibretto, plain, type PlainBinding } from './plain.t
 export { callOf, toolsOf, type ToolOf, type ToolRule } from './tools.ts';
 export { Session, type SessionEdges } from './session.ts';
 export { InputRequired, REVISIONS, isInputRequired, mcp, type Ask, type McpBinding, type McpOptions, type McpResult, type McpTool, type Peer, type Question, type Reply } from './mcp.ts';
+export { mcpSeated, type McpSeatedOptions, type Wire } from './mcp-reader.ts';
 export { conform, type ConformOptions } from './conformance.ts';

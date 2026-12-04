@@ -19,6 +19,7 @@
     "./reader": "./src/reader.ts",
     "./text": "./src/text.ts",
     "./mcp": "./src/mcp.ts",
+    "./mcp-reader": "./src/mcp-reader.ts",
     "./http": { "node": "./node/http.ts", "default": "./src/http.ts" },
     "./terminal": "./src/terminal.ts",
     "./session": "./src/session.ts",

@@ -159,6 +159,21 @@ How the question travels depends on the era (section 8):
 - **Revision 2026-07-28** has no requests from a server. A call that asks is answered with `"resultType": "input_required"`, its question under `inputRequests` by its key, and `requestState`. The client calls again with the person's answer under `inputResponses` and the same `requestState`, and **the call is run again from its start**, `ask` now answering at once. So an action asks before it changes anything. `requestState` carries the answers of earlier questions of the same call. It is no more trusted than `inputResponses`, which the same client sends.
 - **Earlier revisions** have a connection. The server sends `elicitation/create` to the client while the call runs, and waits for the answer. The capability is the one declared in `initialize`, which the transport remembers.
 
+## 7b. A reader over this binding
+
+The binding is made for a model's host, and any other reader can come through it the same way: the three requests are calls of the four tools, and a tool's answer is the request's answer. The reference library has this reader's half as `libretto/mcp-reader` (`mcpSeated`), as it has `httpSeated` for HTTP. Its terminal face uses it to give a person a terminal on any server that speaks this binding, started as a program the way a host starts it:
+
+```
+node node/terminal.ts --mcp "node examples/shop/stdio.ts" /orders/42
+```
+
+What such a reader meets that a reader over HTTP does not:
+
+- **An action that cannot be undone has its own tool.** A reader that does not look the action up first calls `act`; the refusal with the code `effect` says that nothing was done, and the reader calls `destroy`.
+- **A read is answered by the tool's rules.** A long list comes by its last rows unless `last` asks for more, and a scene larger than one answer may hold is refused with the code `large` and a sentence that says what to read instead.
+- **Some members have no place in the tools' arguments** and are not sent: an act's `key`, and `part` and `last` on an act.
+- **A question for the person** (section 7a) is the reader's to put to them where it can: it declares `elicitation`, and answers what the server asks. The library's reader speaks revision 2025-11-25 unless it is told another, since over a connection a question arrives while the call runs, and nothing is run twice. Told to speak 2026-07-28, it makes the call again with the answers.
+
 ## 8. Two eras of the protocol
 
 The protocol's revision 2026-07-28 took out the handshake that every earlier revision opens with. A host may be on either side of that, so a server answers both, as the protocol allows, and tells them apart by how the client opens:

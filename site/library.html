@@ -425,6 +425,7 @@ server.<span class="fn">changed</span>();</pre>
       <tr><td><code>libretto/http</code></td><td><code>handler</code> (for Node's <code>createServer</code>), <code>http</code> (the binding as plain values) and <code>httpSeated</code> (a reader's half)</td></tr>
       <tr><td><code>libretto/plain</code></td><td><code>plain</code>: the plain API and its OpenAPI document</td></tr>
       <tr><td><code>libretto/mcp</code></td><td><code>mcp</code>: the Model Context Protocol</td></tr>
+      <tr><td><code>libretto/mcp-reader</code></td><td><code>mcpSeated</code>: a reader's half of it, as <code>httpSeated</code> is for HTTP</td></tr>
       <tr><td><code>libretto/tools</code></td><td>A scene's actions as tools, for WebMCP</td></tr>
       <tr><td><code>libretto/reader</code></td><td><code>Reader</code></td></tr>
       <tr><td><code>libretto/apply</code>, <code>libretto/difference</code></td><td>Applying and making a difference</td></tr>
@@ -432,7 +433,7 @@ server.<span class="fn">changed</span>();</pre>
       <tr><td><code>libretto/terminal</code>, <code>libretto/session</code></td><td>The terminal face, as plain code</td></tr>
       <tr><td><code>libretto/json</code>, <code>libretto/path</code>, <code>libretto/check</code></td><td>Reading a tree by its own keys; paths; the data model's check</td></tr>
       <tr><td><code>libretto/conformance</code></td><td><code>conform</code>: a server's departures from the specification</td></tr>
-      <tr><td><code>libretto/stdio</code></td><td><code>serveStdio</code>: the Model Context Protocol over a process's input and output</td></tr>
+      <tr><td><code>libretto/stdio</code></td><td><code>serveStdio</code>: the Model Context Protocol over a process's input and output; <code>startProgram</code> for a reader that starts one</td></tr>
       <tr><td><code>web/face.ts</code>, <code>web/present.ts</code>, <code>web/terminal.ts</code></td><td>The faces in a browser</td></tr>
     </table>
     <p>Two examples show it end to end, each with a README that says what runs where: <a href="../examples/todo/README.md">a to-do list</a>, the smallest, and <a href="../examples/shop/README.md">a small shop</a>, with a map and a presenter.</p>

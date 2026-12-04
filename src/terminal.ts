@@ -415,3 +415,81 @@ export function helpText(tree: JsonGroup | undefined, style: Style = plain): str
   const page = tree === undefined ? [] : commandLines(tree, style);
   return [`${style('heading', 'This terminal')}\n${own.join('\n')}`, ...(page.length === 0 ? [] : [`${style('heading', 'This page')}\n${page.join('\n')}`])].join('\n\n');
 }
+
+/** What a question for the person needs of the place it is asked in: a way to print, and a way to read one line, undefined where no more will come. */
+export type QuestionEdges = {
+  readonly say: (text: string) => void;
+  readonly line: (prompt: string) => Promise<string | undefined>;
+};
+
+/** The person's answer to a question: given, with what they gave, turned down, or set aside without an answer. */
+export type Answered = { readonly action: 'accept' | 'decline' | 'cancel'; readonly content?: JsonGroup };
+
+/** The choices of one thing asked for, where it is one of several: from `enum`, or from `oneOf` / `anyOf` of `const` and `title`. */
+function choicesOf(schema: JsonGroup): Array<{ readonly value: Json; readonly title: string }> | undefined {
+  const listed = Array.isArray(schema.enum) ? schema.enum as Json[] : undefined;
+  if (listed !== undefined) return listed.map(value => ({ value, title: String(value) }));
+  const each = Array.isArray(schema.oneOf) ? schema.oneOf : Array.isArray(schema.anyOf) ? schema.anyOf : undefined;
+  if (each === undefined || !each.every(one => isObject(one) && 'const' in one)) return undefined;
+  return (each as JsonGroup[]).map(one => ({ value: one.const as Json, title: typeof one.title === 'string' ? one.title : String(one.const) }));
+}
+
+/**
+ * A question for the person, asked as lines (bindings/mcp.md section 7a): what is asked, then one line for each thing
+ * the answer holds, read by its schema. A question that asks for nothing is a yes or a no. An empty line takes the
+ * default or leaves the thing out; `:no` turns the question down, and `:cancel`, or the input ending, sets it aside.
+ */
+export async function answerQuestion(question: { readonly message: string; readonly requestedSchema: JsonGroup }, edges: QuestionEdges, style: Style = plain): Promise<Answered> {
+  const schema = question.requestedSchema;
+  const properties = isObject(schema.properties) ? schema.properties : {};
+  const names = Object.keys(properties);
+  const required = Array.isArray(schema.required) ? schema.required : [];
+  edges.say(`${style('heading', 'A question')}\n  ${wrap(question.message, '  ')}`);
+  if (names.length === 0) {
+    const typed = await edges.line('  Yes or no? ');
+    if (typed === undefined || typed.trim() === ':cancel') return { action: 'cancel' };
+    return /^y(es)?$/i.test(typed.trim()) ? { action: 'accept', content: {} } : { action: 'decline' };
+  }
+  edges.say(style('dim', '  An empty line leaves one out. :no turns the question down, :cancel sets it aside.'));
+  const content: { [name: string]: Json } = {};
+  for (const name of names) {
+    const property = isObject(properties[name]) ? properties[name] as JsonGroup : {};
+    const items = property.type === 'array' && isObject(property.items) ? property.items : undefined;
+    const choices = choicesOf(items ?? property);
+    const fallback = property.default as Json | undefined;
+    const words = typeof property.title === 'string' ? property.title : name;
+    if (typeof property.description === 'string') edges.say(style('dim', wrap(property.description, '  ')));
+    if (choices !== undefined) edges.say(choices.map((choice, index) => `  ${style('command', String(index + 1))}  ${choice.title}`).join('\n'));
+    const hint = choices !== undefined ? (items !== undefined ? ' (numbers, with commas)' : ' (a number)') : property.type === 'boolean' ? ' (y/n)' : '';
+    let settled = false;
+    for (let tries = 0; tries < 3 && !settled; tries++) {
+      const typed = (await edges.line(`  ${words}${hint}${fallback === undefined ? '' : ` [${String(fallback)}]`}: `))?.trim();
+      if (typed === undefined || typed === ':cancel') return { action: 'cancel' };
+      if (typed === ':no') return { action: 'decline' };
+      if (typed === '') {
+        if (fallback !== undefined) content[name] = fallback;
+        else if (required.indexOf(name) >= 0) { edges.say(style('refusal', '  This one is needed.')); continue; }
+        settled = true;
+      } else if (choices !== undefined) {
+        const picked = typed.split(',').map(part => part.trim()).filter(part => part !== '').map(part => choices[Number(part) - 1] ?? choices.find(choice => String(choice.value) === part || choice.title === part));
+        if (picked.some(choice => choice === undefined) || (items === undefined && picked.length !== 1)) { edges.say(style('refusal', '  Give the number of a choice.')); continue; }
+        content[name] = items === undefined ? (picked[0] as { value: Json }).value : picked.map(choice => (choice as { value: Json }).value);
+        settled = true;
+      } else if (property.type === 'boolean') {
+        if (!/^(y(es)?|n(o)?)$/i.test(typed)) { edges.say(style('refusal', '  Yes or no.')); continue; }
+        content[name] = /^y/i.test(typed);
+        settled = true;
+      } else if (property.type === 'number' || property.type === 'integer') {
+        const number = Number(typed);
+        if (!Number.isFinite(number) || (property.type === 'integer' && !Number.isInteger(number))) { edges.say(style('refusal', property.type === 'integer' ? '  A whole number.' : '  A number.')); continue; }
+        content[name] = number;
+        settled = true;
+      } else {
+        content[name] = typed;
+        settled = true;
+      }
+    }
+    if (!settled) return { action: 'cancel' };
+  }
+  return { action: 'accept', content };
+}
