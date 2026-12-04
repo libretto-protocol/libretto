@@ -21,5 +21,5 @@ export { LINK, fillTemplate, fitsMap, keyOfPath, matchPath, plainOf, sceneOf, st
 export { LIBRETTO_TYPE, asksLibretto, plain, type PlainBinding } from './plain.ts';
 export { callOf, toolsOf, type ToolOf, type ToolRule } from './tools.ts';
 export { Session, type SessionEdges } from './session.ts';
-export { REVISIONS, mcp, type McpBinding, type McpOptions, type McpResult, type McpTool } from './mcp.ts';
+export { InputRequired, REVISIONS, isInputRequired, mcp, type Ask, type McpBinding, type McpOptions, type McpResult, type McpTool, type Peer, type Question, type Reply } from './mcp.ts';
 export { conform, type ConformOptions } from './conformance.ts';

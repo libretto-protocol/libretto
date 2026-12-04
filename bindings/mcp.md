@@ -146,6 +146,19 @@ A server decides the seat of each request from what the transport proves about t
 
 How a token is issued and what it holds are the app's, as spec section 1 says of every seat.
 
+## 7a. Asking the person, while a call runs
+
+An action sometimes cannot go on until the person answers: a confirmation, a disclosure to accept, a choice. The protocol's elicitation asks the person through the host, never the model. This is the binding's, not Libretto's: the three requests have no question in them, and a face asks a person its own way.
+
+The app is given a way to ask through its seat. Where the client can be asked, the server makes the call as a seat that can ask, `ask({ key, message, requestedSchema })`, answered `accept` with what the person gave, `decline`, or `cancel`. Where it cannot, the seat has no way to ask, and the app answers the call with a sentence that says what waits for the person, as a refusal of its own.
+
+A client can be asked where it declared the capability `elicitation`, empty or with `form`. A question is a form: a flat object of strings, numbers, booleans and choices. A secret (a password, a key, a token, a payment's details) is never asked this way; the app says where it is to be set.
+
+How the question travels depends on the era (section 8):
+
+- **Revision 2026-07-28** has no requests from a server. A call that asks is answered with `"resultType": "input_required"`, its question under `inputRequests` by its key, and `requestState`. The client calls again with the person's answer under `inputResponses` and the same `requestState`, and **the call is run again from its start**, `ask` now answering at once. So an action asks before it changes anything. `requestState` carries the answers of earlier questions of the same call. It is no more trusted than `inputResponses`, which the same client sends.
+- **Earlier revisions** have a connection. The server sends `elicitation/create` to the client while the call runs, and waits for the answer. The capability is the one declared in `initialize`, which the transport remembers.
+
 ## 8. Two eras of the protocol
 
 The protocol's revision 2026-07-28 took out the handshake that every earlier revision opens with. A host may be on either side of that, so a server answers both, as the protocol allows, and tells them apart by how the client opens:

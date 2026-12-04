@@ -8,6 +8,9 @@
  * It knows no transport. `handle` takes one message of that protocol as a JSON value and answers the message to send
  * back, or nothing where the message asks for no answer. Reading lines from a process's input, or a body from an HTTP
  * request, is the caller's, and so is saying which seat a message comes from.
+ *
+ * A call may ask the person a question while it runs (bindings/mcp.md section 7a): the app is given `ask` through its
+ * seat, by the option `asking`, wherever the client can be asked.
  */
 import { MARK, memberOf } from './apply.ts';
 import { actionAt, at } from './path.ts';
@@ -15,7 +18,7 @@ import { fillTemplate, stepsOfKey, type AppMap, type MappedAction } from './map.
 import { mark, nameOf } from './tools.ts';
 import type { ActAnswer, CheckAnswer, Json, JsonGroup, Path, ReadAnswer, Server } from './types.ts';
 
-export type McpOptions = {
+export type McpOptions<Seat = unknown> = {
   /** The server's name and version, as that protocol's `serverInfo` says them. */
   readonly name: string;
   readonly version: string;
@@ -38,7 +41,57 @@ export type McpOptions = {
    * values and its rows' `id`s among its arguments (bindings/mcp.md section 6). The list is the same for every caller.
    */
   readonly map?: AppMap;
+  /**
+   * The seat a call is made as where the client can ask the person something (section 7a): the seat given to
+   * `handle`, with `ask` added in the app's own way. It is not called where the client cannot be asked, so a seat
+   * that was not given `ask` is how the app learns that it cannot ask.
+   */
+  readonly asking?: (seat: Seat, ask: Ask) => Seat;
 };
+
+/** A question for the person, asked while a call runs: a form, as the protocol's elicitation has one. */
+export type Question = {
+  /**
+   * The question's name within the call, the same each time the call is run. Where it is not given, the questions
+   * are named by the order they are asked in. With the protocol's revision 2026-07-28 a call that asks is run again
+   * once it is answered, so an action asks before it changes anything.
+   */
+  readonly key?: string;
+  /** What is asked, in words the person reads. */
+  readonly message: string;
+  /** What the answer holds: a flat object schema of strings, numbers, booleans and choices. Never a secret. */
+  readonly requestedSchema: JsonGroup;
+};
+/** The person's answer: given (with what they gave), turned down, or set aside without an answer. */
+export type Reply = { readonly action: 'accept' | 'decline' | 'cancel'; readonly content?: JsonGroup };
+export type Ask = (question: Question) => Promise<Reply>;
+
+/**
+ * What a transport that keeps a connection gives the binding, for a client of a revision before 2026-07-28: a way to
+ * send a request of the server's own and wait for its answer, and the capabilities the client declared when it began.
+ */
+export type Peer = {
+  readonly request: (method: string, params: JsonGroup) => Promise<Json>;
+  readonly capabilities: JsonGroup | undefined;
+};
+
+const INPUT_REQUIRED = Symbol.for('libretto.mcp.inputRequired');
+/**
+ * Thrown by `ask` under revision 2026-07-28 where the question is not answered yet: the call is answered
+ * `input_required`, and runs again once the client has the answer. An engine that catches what an action throws lets
+ * this through (`isInputRequired`).
+ */
+export class InputRequired extends Error {
+  readonly [INPUT_REQUIRED] = true;
+  readonly key: string;
+  readonly question: Question;
+  constructor(key: string, question: Question) {
+    super('The call waits for the person\'s answer.');
+    this.key = key;
+    this.question = question;
+  }
+}
+export const isInputRequired = (error: unknown): error is InputRequired => typeof error === 'object' && error !== null && (error as { [INPUT_REQUIRED]?: boolean })[INPUT_REQUIRED] === true;
 
 /** A tool as that protocol lists it. */
 export type McpTool = {
@@ -61,8 +114,11 @@ export interface McpBinding<Seat> {
   readonly tools: readonly McpTool[];
   /** One call of a tool as one seat. Undefined where the binding has no tool of that name. */
   call(seat: Seat, name: string, args: unknown): Promise<McpResult | undefined>;
-  /** One message of the protocol, as a JSON value. It answers the message to send back, or undefined for none. */
-  handle(seat: Seat, message: Json): Promise<Json | undefined>;
+  /**
+   * One message of the protocol, as a JSON value. It answers the message to send back, or undefined for none. `peer`
+   * is the transport's connection, where it keeps one: a call by a client of an earlier revision asks through it.
+   */
+  handle(seat: Seat, message: Json, peer?: Peer): Promise<Json | undefined>;
 }
 
 /** The revisions of the protocol this binding answers, the newest first. */
@@ -80,7 +136,7 @@ const PATH = { type: 'array', items: { type: 'string' }, description: 'The actio
 const INPUT = { type: 'object', description: 'The action\'s arguments, as its "input" schema in the tree describes them. Leave it out for an action with no "input".' };
 
 /** The binding for a server. */
-export function mcp<Seat>(server: Server<Seat>, options: McpOptions): McpBinding<Seat> {
+export function mcp<Seat>(server: Server<Seat>, options: McpOptions<Seat>): McpBinding<Seat> {
   const first = options.first ?? '/';
   const longest = options.longest ?? 20;
   const lastOf = options.last ?? 30;
@@ -321,14 +377,39 @@ export function mcp<Seat>(server: Server<Seat>, options: McpOptions): McpBinding
     return act(seat, name, args as JsonGroup);
   };
 
-  return { tools, call, handle: (seat, message) => handleMessage(seat, message, { tools, call, options, instructions }) };
+  return { tools, call, handle: (seat, message, peer) => handleMessage(seat, message, { tools, call, options, instructions, peer }) };
 }
 
 type Handling<Seat> = {
   readonly tools: readonly McpTool[];
   readonly call: (seat: Seat, name: string, args: unknown) => Promise<McpResult | undefined>;
-  readonly options: McpOptions;
+  readonly options: McpOptions<Seat>;
   readonly instructions: string;
+  readonly peer: Peer | undefined;
+};
+
+/** Whether capabilities say the client takes a form to show the person (an empty `elicitation` is a form). */
+const asksForms = (capabilities: Json | undefined): boolean => {
+  if (!isObject(capabilities) || !isObject(capabilities.elicitation)) return false;
+  const modes = capabilities.elicitation;
+  return Object.keys(modes).length === 0 || isObject(modes.form);
+};
+
+/** The answers a call was given so far, carried in `requestState` between its runs. Read leniently: a state this server did not write holds none. */
+const answersIn = (state: Json | undefined): { [key: string]: Reply } => {
+  if (typeof state !== 'string') return {};
+  try {
+    const read = JSON.parse(state) as unknown;
+    return isObject(read) && isObject(read.answers) ? read.answers as unknown as { [key: string]: Reply } : {};
+  } catch {
+    return {};
+  }
+};
+
+const replyOf = (given: Json | undefined): Reply => {
+  if (!isObject(given)) return { action: 'cancel' };
+  const action = given.action === 'accept' || given.action === 'decline' ? given.action : 'cancel';
+  return action === 'accept' && isObject(given.content) ? { action, content: given.content } : { action };
 };
 
 const VERSION = 'io.modelcontextprotocol/protocolVersion';
@@ -379,10 +460,46 @@ async function handleMessage<Seat>(seat: Seat, message: Json, handling: Handling
     case 'tools/call': {
       if (typeof params.name !== 'string') return fail(-32602, 'Invalid params for tools/call: \'name\' must be a string');
       if (params.arguments !== undefined && !isObject(params.arguments)) return fail(-32602, 'Invalid params for tools/call: \'arguments\' must be an object');
+      // Where the client can be asked, the app is given `ask` through the seat. A client of revision 2026-07-28 is asked
+      // by answering `input_required` and is sent back with the answers, so the call is run again with all of them.
+      const { asking } = handling.options;
+      const answers = modern ? { ...answersIn(params.requestState), ...Object.fromEntries(Object.entries(isObject(params.inputResponses) ? params.inputResponses : {}).map(([key, given]) => [key, replyOf(given)])) } : {};
+      let asked = 0;
+      let ask: Ask | undefined;
+      if (asking !== undefined && modern && asksForms(meta[CAPABILITIES])) {
+        ask = async question => {
+          const key = question.key ?? `question-${++asked}`;
+          const answer = answers[key];
+          if (answer !== undefined) return answer;
+          throw new InputRequired(key, question);
+        };
+      } else if (asking !== undefined && !modern && handling.peer !== undefined && asksForms(handling.peer.capabilities)) {
+        const peer = handling.peer;
+        ask = async question => {
+          try {
+            return replyOf(await peer.request('elicitation/create', { message: question.message, requestedSchema: question.requestedSchema }));
+          } catch {
+            return { action: 'cancel' };
+          }
+        };
+      }
+      const asSeat = asking !== undefined && ask !== undefined ? asking(seat, ask) : seat;
       let answered: McpResult | undefined;
       try {
-        answered = await handling.call(seat, params.name, params.arguments);
+        answered = await handling.call(asSeat, params.name, params.arguments);
       } catch (error) {
+        if (isInputRequired(error)) {
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: {
+              resultType: 'input_required',
+              inputRequests: { [error.key]: { method: 'elicitation/create', params: { mode: 'form', message: error.question.message, requestedSchema: error.question.requestedSchema } } },
+              requestState: JSON.stringify({ answers }),
+              _meta: { [SERVER]: info },
+            },
+          };
+        }
         return fail(-32603, error instanceof Error ? error.message : 'The server failed.');
       }
       if (answered === undefined) return fail(-32602, `Unknown tool: ${params.name}`);
