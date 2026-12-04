@@ -28,6 +28,12 @@ function link(target: string): string {
   return SHOWN.has(path) ? `spec.html?doc=${path}${resolved.hash}` : `../${path}${resolved.hash}`;
 }
 
+// The review has a link of its own in the site's header, which is then the current one, and Spec is not.
+if (doc === 'prior-art.md') {
+  document.querySelector('.site-bar nav a[href="spec.html"]')?.removeAttribute('aria-current');
+  document.querySelector('.site-bar nav a[href="spec.html?doc=prior-art.md"]')?.setAttribute('aria-current', 'page');
+}
+
 const text = document.getElementById('text') as HTMLElement;
 const toc = document.getElementById('toc') as HTMLElement;
 (document.getElementById('docs') as HTMLElement).innerHTML = DOCUMENTS
