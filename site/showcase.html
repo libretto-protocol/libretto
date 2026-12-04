@@ -75,7 +75,7 @@ mountTerminal(element, server.seat('customer'), '/orders/42');
     <div id="api" class="frame"></div>
     <div class="code-label">The code for this door</div>
     <pre class="code">import { plain } from 'libretto/plain';
-import { serveHttp } from 'libretto/node/http';
+import { serveHttp } from 'libretto/http';
 
 const api = plain(server, SHOP_MAP);
 
@@ -94,7 +94,7 @@ await serveHttp(server, { port: 8787, seat, map: SHOP_MAP });</pre>
     <div id="model" class="frame"></div>
     <div class="code-label">The code for this door</div>
     <pre class="code">import { mcp } from 'libretto/mcp';
-import { serveStdio } from 'libretto/node/stdio';
+import { serveStdio } from 'libretto/stdio';
 
 const binding = mcp(server, {
   name: 'libretto-shop',
