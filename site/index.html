@@ -41,20 +41,51 @@
     <div class="block">
       <div class="label"><span>The order at /orders/42, as every reader sees it</span><span>JSON</span></div>
 <pre>{
-  <span class="k">"order"</span>: { <span class="k">"number"</span>: 42, <span class="k">"status"</span>: <span class="s">"paid"</span>, <span class="k">"total"</span>: <span class="s">"38.00 EUR"</span> },
-  <span class="k">"customer"</span>: { <span class="m">"$": "link"</span>, <span class="k">"to"</span>: <span class="s">"/customers/7"</span>, <span class="k">"name"</span>: <span class="s">"A. Reader"</span> },
+  <span class="k">"order"</span>: {
+    <span class="k">"number"</span>: 42,
+    <span class="k">"status"</span>: <span class="s">"paid"</span>,
+    <span class="k">"total"</span>: <span class="s">"38.00 EUR"</span>
+  },
+  <span class="k">"customer"</span>: {
+    <span class="m">"$": "link"</span>,
+    <span class="k">"to"</span>: <span class="s">"/customers/7"</span>,
+    <span class="k">"name"</span>: <span class="s">"A. Reader"</span>
+  },
   <span class="k">"items"</span>: [
-    { <span class="k">"id"</span>: <span class="s">"a1"</span>, <span class="k">"name"</span>: <span class="s">"Tea, 250 g"</span>, <span class="k">"quantity"</span>: 2,
-      <span class="k">"remove"</span>: { <span class="m">"$": "action"</span>, <span class="k">"description"</span>: <span class="s">"Takes this item out."</span> } },
-    { <span class="k">"id"</span>: <span class="s">"b7"</span>, <span class="k">"name"</span>: <span class="s">"Teapot"</span>, <span class="k">"quantity"</span>: 1,
-      <span class="k">"remove"</span>: { <span class="m">"$": "action"</span>, <span class="k">"description"</span>: <span class="s">"Takes this item out."</span> } }
+    {
+      <span class="k">"id"</span>: <span class="s">"a1"</span>,
+      <span class="k">"name"</span>: <span class="s">"Tea, 250 g"</span>,
+      <span class="k">"quantity"</span>: 2,
+      <span class="k">"remove"</span>: {
+        <span class="m">"$": "action"</span>,
+        <span class="k">"description"</span>: <span class="s">"Takes this item out."</span>
+      }
+    },
+    {
+      <span class="k">"id"</span>: <span class="s">"b7"</span>,
+      <span class="k">"name"</span>: <span class="s">"Teapot"</span>,
+      <span class="k">"quantity"</span>: 1,
+      <span class="k">"remove"</span>: {
+        <span class="m">"$": "action"</span>,
+        <span class="k">"description"</span>: <span class="s">"Takes this item out."</span>
+      }
+    }
   ],
   <span class="k">"add"</span>: {
-    <span class="m">"$": "action"</span>, <span class="k">"title"</span>: <span class="s">"Add an item"</span>,
-    <span class="k">"input"</span>: { <span class="k">"type"</span>: <span class="s">"object"</span>, <span class="k">"properties"</span>: { <span class="k">"name"</span>: { <span class="k">"type"</span>: <span class="s">"string"</span> } } }
+    <span class="m">"$": "action"</span>,
+    <span class="k">"title"</span>: <span class="s">"Add an item"</span>,
+    <span class="k">"input"</span>: {
+      <span class="k">"type"</span>: <span class="s">"object"</span>,
+      <span class="k">"properties"</span>: {
+        <span class="k">"name"</span>: {
+          <span class="k">"type"</span>: <span class="s">"string"</span>
+        }
+      }
+    }
   },
   <span class="k">"pay"</span>: {
-    <span class="m">"$": "action"</span>, <span class="k">"description"</span>: <span class="s">"Pays for the order."</span>,
+    <span class="m">"$": "action"</span>,
+    <span class="k">"description"</span>: <span class="s">"Pays for the order."</span>,
     <span class="k">"off"</span>: <span class="s">"The order is already paid."</span>
   }
 }</pre>
@@ -87,13 +118,22 @@
     <div class="block">
       <div class="label"><span>For a program</span><span>HTTP</span></div>
 <pre>POST /api/v2/orders/42/payment
-→ 409 { "error": "ORDER_STATE_INVALID" }</pre>
+→ 409
+{
+  <span class="k">"error"</span>: <span class="s">"ORDER_STATE_INVALID"</span>
+}</pre>
     </div>
     <div class="block">
       <div class="label"><span>For a model</span><span>MCP tool</span></div>
-<pre>{ "name": "pay_order",
-  "description": "Pays an order by its id.",
-  "inputSchema": { "properties": { "order_id": … } } }</pre>
+<pre>{
+  <span class="k">"name"</span>: <span class="s">"pay_order"</span>,
+  <span class="k">"description"</span>: <span class="s">"Pays an order by its id."</span>,
+  <span class="k">"inputSchema"</span>: {
+    <span class="k">"properties"</span>: {
+      <span class="k">"order_id"</span>: { … }
+    }
+  }
+}</pre>
     </div>
     <p>Three authors, three vocabularies, three ideas of when paying is allowed.</p>
   </div></div>
@@ -127,9 +167,11 @@
     <p>An action that cannot be done now is still there, with a sentence in the app's words. A face greys it out and shows the sentence. A model reads the sentence and does not try. A program that tries anyway is refused with the same sentence.</p>
     <div class="block">
       <div class="label"><span>The refusal, the same for every reader</span><span>JSON</span></div>
-<pre>{ <span class="k">"taken"</span>: false,
+<pre>{
+  <span class="k">"taken"</span>: false,
   <span class="k">"sentence"</span>: <span class="s">"The order is already paid."</span>,
-  <span class="k">"code"</span>: <span class="s">"off"</span> }</pre>
+  <span class="k">"code"</span>: <span class="s">"off"</span>
+}</pre>
     </div>
   </div></div>
 </section>
@@ -158,10 +200,24 @@
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>A server is three functions</span><span>TypeScript</span></div>
-<pre><span class="k">interface</span> Server&lt;Seat&gt; {
-  read(seat, { address, since?, wait?, settled? })
-  act(seat, { address, path, input?, at? })
-  check(seat, { address, path, input? })
+<pre>interface Server&lt;Seat&gt; {
+  read(seat, {
+    address,
+    since?,
+    wait?,
+    settled?
+  })
+  act(seat, {
+    address,
+    path,
+    input?,
+    at?
+  })
+  check(seat, {
+    address,
+    path,
+    input?
+  })
 }</pre>
     </div>
     <p>Everything else, every door on this page, is built on these three and nothing more.</p>
@@ -185,16 +241,28 @@
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>Act</span><span>request → answer</span></div>
-<pre>{ <span class="k">"address"</span>: <span class="s">"/orders/42"</span>,
+<pre>{
+  <span class="k">"address"</span>: <span class="s">"/orders/42"</span>,
   <span class="k">"path"</span>: [<span class="s">"items"</span>, <span class="s">"b7"</span>, <span class="s">"remove"</span>],
-  <span class="k">"at"</span>: <span class="s">"v17"</span> }
+  <span class="k">"at"</span>: <span class="s">"v17"</span>
+}
 
-→ { <span class="k">"taken"</span>: true, <span class="k">"version"</span>: <span class="s">"v18"</span>,
-    <span class="k">"since"</span>: <span class="s">"v17"</span>,
-    <span class="k">"changes"</span>: [
-      { <span class="k">"path"</span>: [<span class="s">"items"</span>, <span class="s">"b7"</span>], <span class="k">"remove"</span>: true },
-      { <span class="k">"path"</span>: [<span class="s">"order"</span>, <span class="s">"total"</span>], <span class="k">"set"</span>: <span class="s">"19.00 EUR"</span> }
-    ] }</pre>
+→
+{
+  <span class="k">"taken"</span>: true,
+  <span class="k">"version"</span>: <span class="s">"v18"</span>,
+  <span class="k">"since"</span>: <span class="s">"v17"</span>,
+  <span class="k">"changes"</span>: [
+    {
+      <span class="k">"path"</span>: [<span class="s">"items"</span>, <span class="s">"b7"</span>],
+      <span class="k">"remove"</span>: true
+    },
+    {
+      <span class="k">"path"</span>: [<span class="s">"order"</span>, <span class="s">"total"</span>],
+      <span class="k">"set"</span>: <span class="s">"19.00 EUR"</span>
+    }
+  ]
+}</pre>
     </div>
     <p>"Taken" means recorded. What an action causes may land later; a reader that wants the outcome reads again, waiting until the scene is settled.</p>
   </div></div>
@@ -214,18 +282,40 @@
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>Read, from the version held, waiting until settled</span><span>request</span></div>
-<pre>{ <span class="k">"address"</span>: <span class="s">"/orders/42"</span>, <span class="k">"since"</span>: <span class="s">"v18"</span>, <span class="k">"settled"</span>: true }</pre>
+<pre>{
+  <span class="k">"address"</span>: <span class="s">"/orders/42"</span>,
+  <span class="k">"since"</span>: <span class="s">"v18"</span>,
+  <span class="k">"settled"</span>: true
+}</pre>
     </div>
     <div class="block">
       <div class="label"><span>A reply arriving, and finishing</span><span>difference</span></div>
-<pre>[ { <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"lines"</span>], <span class="k">"insert"</span>: [
-      { <span class="k">"id"</span>: <span class="s">"l2"</span>, <span class="k">"speaker"</span>: <span class="s">"Desk"</span>, <span class="k">"ai"</span>: true,
-        <span class="k">"text"</span>: <span class="s">"It ships"</span>, <span class="k">"status"</span>: <span class="s">"writing"</span> } ] },
-  { <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"lines"</span>, <span class="s">"l2"</span>, <span class="s">"text"</span>],
-    <span class="k">"append"</span>: <span class="s">" on the next working day."</span> },
-  { <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"lines"</span>, <span class="s">"l2"</span>, <span class="s">"status"</span>],
-    <span class="k">"set"</span>: <span class="s">"said"</span> },
-  { <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"say"</span>, <span class="s">"off"</span>], <span class="k">"remove"</span>: true } ]</pre>
+<pre>[
+  {
+    <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"lines"</span>],
+    <span class="k">"insert"</span>: [
+      {
+        <span class="k">"id"</span>: <span class="s">"l2"</span>,
+        <span class="k">"speaker"</span>: <span class="s">"Desk"</span>,
+        <span class="k">"ai"</span>: true,
+        <span class="k">"text"</span>: <span class="s">"It ships"</span>,
+        <span class="k">"status"</span>: <span class="s">"writing"</span>
+      }
+    ]
+  },
+  {
+    <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"lines"</span>, <span class="s">"l2"</span>, <span class="s">"text"</span>],
+    <span class="k">"append"</span>: <span class="s">" on the next working day."</span>
+  },
+  {
+    <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"lines"</span>, <span class="s">"l2"</span>, <span class="s">"status"</span>],
+    <span class="k">"set"</span>: <span class="s">"said"</span>
+  },
+  {
+    <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"say"</span>, <span class="s">"off"</span>],
+    <span class="k">"remove"</span>: true
+  }
+]</pre>
     </div>
     <p>The last change: the desk can be asked again. An action going off and coming back is one small change.</p>
   </div></div>
@@ -241,19 +331,42 @@
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>Check while typing</span><span>request → answer</span></div>
-<pre>{ <span class="k">"address"</span>: <span class="s">"/orders/42"</span>, <span class="k">"path"</span>: [<span class="s">"add"</span>],
-  <span class="k">"input"</span>: { <span class="k">"quantity"</span>: 0 } }
+<pre>{
+  <span class="k">"address"</span>: <span class="s">"/orders/42"</span>,
+  <span class="k">"path"</span>: [<span class="s">"add"</span>],
+  <span class="k">"input"</span>: {
+    <span class="k">"quantity"</span>: 0
+  }
+}
 
-→ { <span class="k">"ok"</span>: false, <span class="k">"code"</span>: <span class="s">"invalid"</span>,
-    <span class="k">"issues"</span>: { <span class="k">"name"</span>: <span class="s">"This is needed."</span>,
-                <span class="k">"quantity"</span>: <span class="s">"This must be at least 1."</span> } }</pre>
+→
+{
+  <span class="k">"ok"</span>: false,
+  <span class="k">"code"</span>: <span class="s">"invalid"</span>,
+  <span class="k">"issues"</span>: {
+    <span class="k">"name"</span>: <span class="s">"This is needed."</span>,
+    <span class="k">"quantity"</span>: <span class="s">"This must be at least 1."</span>
+  }
+}</pre>
     </div>
     <div class="block">
       <div class="label"><span>The last 20 lines of a long talk</span><span>answer</span></div>
-<pre>{ <span class="k">"version"</span>: <span class="s">"v31"</span>,
-  <span class="k">"tree"</span>: { <span class="k">"desk"</span>: { <span class="m">"$": "talk"</span>, <span class="k">"lines"</span>: [ … ] } },
+<pre>{
+  <span class="k">"version"</span>: <span class="s">"v31"</span>,
+  <span class="k">"tree"</span>: {
+    <span class="k">"desk"</span>: {
+      <span class="m">"$": "talk"</span>,
+      <span class="k">"lines"</span>: [ … ]
+    }
+  },
   <span class="k">"part"</span>: [<span class="s">"desk"</span>],
-  <span class="k">"cut"</span>: [{ <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"lines"</span>], <span class="k">"count"</span>: 240 }] }</pre>
+  <span class="k">"cut"</span>: [
+    {
+      <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"lines"</span>],
+      <span class="k">"count"</span>: 240
+    }
+  ]
+}</pre>
     </div>
   </div></div>
 </section>
@@ -305,21 +418,50 @@ This cannot be undone. Do it? (yes/no)</pre>
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>A model asks the desk, then waits for the reply</span><span>MCP tools/call</span></div>
-<pre>act { <span class="k">"address"</span>: <span class="s">"/orders/42"</span>, <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"say"</span>],
-      <span class="k">"input"</span>: { <span class="k">"line"</span>: <span class="s">"When does it ship?"</span> }, <span class="k">"at"</span>: <span class="s">"v19"</span> }
-→ { <span class="k">"taken"</span>: true, <span class="k">"version"</span>: <span class="s">"v20"</span>, <span class="k">"busy"</span>: true, … }
+<pre>act
+{
+  <span class="k">"address"</span>: <span class="s">"/orders/42"</span>,
+  <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"say"</span>],
+  <span class="k">"input"</span>: {
+    <span class="k">"line"</span>: <span class="s">"When does it ship?"</span>
+  },
+  <span class="k">"at"</span>: <span class="s">"v19"</span>
+}
+→
+{
+  <span class="k">"taken"</span>: true,
+  <span class="k">"version"</span>: <span class="s">"v20"</span>,
+  <span class="k">"busy"</span>: true
+}
 
-read { <span class="k">"address"</span>: <span class="s">"/orders/42"</span>, <span class="k">"since"</span>: <span class="s">"v20"</span>, <span class="k">"settled"</span>: true }
-→ { <span class="k">"version"</span>: <span class="s">"v27"</span>, <span class="k">"changes"</span>: [ … the reply … ] }</pre>
+read
+{
+  <span class="k">"address"</span>: <span class="s">"/orders/42"</span>,
+  <span class="k">"since"</span>: <span class="s">"v20"</span>,
+  <span class="k">"settled"</span>: true
+}
+→
+{
+  <span class="k">"version"</span>: <span class="s">"v27"</span>,
+  <span class="k">"changes"</span>: [ … the reply … ]
+}</pre>
     </div>
     <div class="block">
       <div class="label"><span>The page offers its scene to an agent</span><span>WebMCP</span></div>
 <pre>document.modelContext.registerTool({
-  name: <span class="s">'items.remove'</span>,
-  description: <span class="s">'Takes this item out of the order.'</span>,
-  inputSchema: { properties: { _id: { type: <span class="s">'string'</span> } } },
-  execute: ({ _id }) =&gt; act([<span class="s">'items'</span>, _id, <span class="s">'remove'</span>]),
-}, { signal });   <span class="c">// aborted when the scene no longer has it</span></pre>
+  name: 'items.remove',
+  description: 'Takes this item out of the order.',
+  inputSchema: {
+    properties: {
+      _id: {
+        type: 'string'
+      }
+    }
+  },
+  execute: ({ _id }) =&gt; act(['items', _id, 'remove']),
+}, {
+  signal   <span class="c">// aborted when the scene no longer has it</span>
+});</pre>
     </div>
   </div></div>
 </section>
@@ -335,28 +477,67 @@ read { <span class="k">"address"</span>: <span class="s">"/orders/42"</span>, <s
     <div class="block">
       <div class="label"><span>A program that knows nothing of Libretto</span><span>HTTP</span></div>
 <pre>GET /orders/42
-→ 200 { "order": { "number": 42, "status": "open" },
-        "customer": { "href": "/customers/7", "name": "A. Reader" },
-        "items": [ { "id": "a1", "name": "Tea, 250 g" } ] }
+→ 200
+{
+  <span class="k">"order"</span>: {
+    <span class="k">"number"</span>: 42,
+    <span class="k">"status"</span>: <span class="s">"open"</span>
+  },
+  <span class="k">"customer"</span>: {
+    <span class="k">"href"</span>: <span class="s">"/customers/7"</span>,
+    <span class="k">"name"</span>: <span class="s">"A. Reader"</span>
+  },
+  <span class="k">"items"</span>: [
+    {
+      <span class="k">"id"</span>: <span class="s">"a1"</span>,
+      <span class="k">"name"</span>: <span class="s">"Tea, 250 g"</span>
+    }
+  ]
+}
 
-POST /orders/42/add        { "name": "Strainer" }
-→ 200 { "id": "n1" }
+POST /orders/42/add
+{
+  <span class="k">"name"</span>: <span class="s">"Strainer"</span>
+}
+→ 200
+{
+  <span class="k">"id"</span>: <span class="s">"n1"</span>
+}
 
 POST /orders/42/items/a1/remove
 → 204
 
 POST /orders/42/pay
-→ 409 { "sentence": "The order is already paid.", "code": "off" }</pre>
+→ 409
+{
+  <span class="k">"sentence"</span>: <span class="s">"The order is already paid."</span>,
+  <span class="k">"code"</span>: <span class="s">"off"</span>
+}</pre>
     </div>
     <div class="block">
       <div class="label"><span>The map it is made from</span><span>JSON</span></div>
-<pre>{ <span class="k">"scenes"</span>: { <span class="k">"/orders/{number}"</span>: {
-    <span class="k">"params"</span>: { <span class="k">"number"</span>: { <span class="k">"type"</span>: <span class="s">"integer"</span> } },
-    <span class="k">"state"</span>: { … a JSON Schema … },
-    <span class="k">"actions"</span>: {
-      <span class="k">"add"</span>: { <span class="k">"input"</span>: { … }, <span class="k">"output"</span>: { … } },
-      <span class="k">"items[].remove"</span>: { },
-      <span class="k">"pay"</span>: { <span class="k">"effect"</span>: <span class="s">"destroy"</span> } } } } }</pre>
+<pre>{
+  <span class="k">"scenes"</span>: {
+    <span class="k">"/orders/{number}"</span>: {
+      <span class="k">"params"</span>: {
+        <span class="k">"number"</span>: {
+          <span class="k">"type"</span>: <span class="s">"integer"</span>
+        }
+      },
+      <span class="k">"state"</span>: { … a JSON Schema … },
+      <span class="k">"actions"</span>: {
+        <span class="k">"add"</span>: {
+          <span class="k">"input"</span>: { … },
+          <span class="k">"output"</span>: { … }
+        },
+        <span class="k">"items[].remove"</span>: {},
+        <span class="k">"pay"</span>: {
+          <span class="k">"effect"</span>: <span class="s">"destroy"</span>
+        }
+      }
+    }
+  }
+}</pre>
     </div>
   </div></div>
 </section>
@@ -484,12 +665,18 @@ Playwright MCP   github.com/microsoft/playwright-mcp</pre>
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>A reply being written, as JSON Patch</span><span>sent at every word</span></div>
-<pre>{ "op": "replace", "path": "/desk/lines/1/text",
-  "value": "It ships on the next working" }</pre>
+<pre>{
+  <span class="k">"op"</span>: <span class="s">"replace"</span>,
+  <span class="k">"path"</span>: <span class="s">"/desk/lines/1/text"</span>,
+  <span class="k">"value"</span>: <span class="s">"It ships on the next working"</span>
+}</pre>
     </div>
     <div class="block">
       <div class="label"><span>The same, here</span><span>one word</span></div>
-<pre>{ <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"lines"</span>, <span class="s">"l2"</span>, <span class="s">"text"</span>], <span class="k">"append"</span>: <span class="s">" day."</span> }</pre>
+<pre>{
+  <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"lines"</span>, <span class="s">"l2"</span>, <span class="s">"text"</span>],
+  <span class="k">"append"</span>: <span class="s">" day."</span>
+}</pre>
     </div>
     <p>The row is named by its <code>id</code>, so a line put in front of it does not move what the change names.</p>
   </div></div>
@@ -510,9 +697,21 @@ Playwright MCP   github.com/microsoft/playwright-mcp</pre>
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>Where the protocol stops, honestly</span><span>a game</span></div>
-<pre>{ <span class="k">"board"</span>: { <span class="m">"$": "example.board"</span>, <span class="k">"cells"</span>: [ … ] },
-  <span class="k">"move"</span>: { <span class="m">"$": "action"</span>,
-    <span class="k">"input"</span>: { <span class="k">"properties"</span>: { <span class="k">"from"</span>: …, <span class="k">"to"</span>: … } } } }</pre>
+<pre>{
+  <span class="k">"board"</span>: {
+    <span class="m">"$": "example.board"</span>,
+    <span class="k">"cells"</span>: [ … ]
+  },
+  <span class="k">"move"</span>: {
+    <span class="m">"$": "action"</span>,
+    <span class="k">"input"</span>: {
+      <span class="k">"properties"</span>: {
+        <span class="k">"from"</span>: { … },
+        <span class="k">"to"</span>: { … }
+      }
+    }
+  }
+}</pre>
     </div>
     <p>A person drags a piece on a canvas the app draws; a model and a program take the same <code>move</code>.</p>
   </div></div>
