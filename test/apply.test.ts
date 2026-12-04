@@ -45,6 +45,9 @@ test('each kind of change does what spec 5.2 says', () => {
     [LIST, [{ path: ['l', 0], move: true, before: 2 }], '{"l":[2,1,3]}'],
     [LIST, [{ path: ['l', 2], move: true, before: 0 }], '{"l":[3,1,2]}'],
     [ROWS, [{ path: ['r', 'y'], move: true, before: 'x' }], '{"r":[{"id":"y","n":2},{"id":"x","n":1}]}'],
+    // moved and changed in one difference, and a move in front of a key that then moves itself
+    [ROWS, [{ path: ['r', 'y'], move: true, before: 'x' }, { path: ['r', 'y', 'n'], set: 5 }], '{"r":[{"id":"y","n":5},{"id":"x","n":1}]}'],
+    [ABC, [{ path: ['c'], move: true, before: 'a' }, { path: ['a'], move: true }], '{"c":3,"b":2,"a":1}'],
     // a step is never escaped, and names the member that is written with one more `$`
     ['{"a":1}', [{ path: ['$ref'], set: 1 }], '{"a":1,"$$ref":1}'],
     ['{"a":1,"$$ref":1}', [{ path: ['$ref'], remove: true }], '{"a":1}'],
@@ -83,6 +86,7 @@ test('a change that does not fit is said so, and the tree is as it was', () => {
     [LIST, [{ path: ['l', 1.5], remove: true }], 0],
     [LIST, [{ path: 'l', set: 1 }], 0],
     [ROWS, [{ path: ['r', 'q'], move: true }], 0],
+    [ROWS, [{ path: ['r', 'x'], move: true, before: 'q' }], 0],
     [ROWS, [{ path: ['r', 'y'], set: { id: 'q' } }], 0],
     [ROWS, [{ path: ['r'], insert: [{ id: 'z' }], before: 'q' }], 0],
     // no path goes inside a field of an action, and a field has no place

@@ -65,8 +65,14 @@ const STATUS: { readonly [code: string]: number } = {
 const isObject = (value: unknown): value is JsonGroup => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isPath = (value: unknown): value is string[] => Array.isArray(value) && value.every(step => typeof step === 'string');
 
-/** A version as an entity tag, and an entity tag back as a version. A weak tag is read as a strong one. */
+/** A version as an entity tag. */
 export const tagOf = (version: string): string => JSON.stringify(version);
+/**
+ * A version as the entity tag of the plain form (bindings/http.md section 8.2). The two forms at one address are two
+ * representations of one resource, and HTTP gives two representations that differ two strong tags (RFC 9110, 8.8.3).
+ */
+export const plainTagOf = (version: string): string => JSON.stringify(`plain:${version}`);
+/** An entity tag of Libretto's own form back as a version. A weak tag is read as a strong one. */
 export function versionOfTag(tag: string | undefined): string | undefined {
   if (tag === undefined) return undefined;
   const bare = tag.trim().replace(/^W\//, '');
@@ -79,29 +85,69 @@ export function versionOfTag(tag: string | undefined): string | undefined {
   }
 }
 
+/** The entity tags of a header that lists them, such as `If-Match` and `If-None-Match`, each as it is written. */
+const tagsOf = (header: string): string[] => header.match(/(?:W\/)?"(?:[^"\\]|\\.)*"/g) ?? [];
+
 /**
  * Whether an `If-Match` header holds for a scene whose version now is `version` (RFC 9110, 13.1.1): `*` holds for any
- * scene that is there, and a list of entity tags holds where one of them is the version's, compared strongly, so a
- * weak tag never holds.
+ * scene that is there, and a list of entity tags holds where one of them is the version's, in either form, compared
+ * strongly, so a weak tag never holds.
  */
 export function ifMatchHolds(header: string, version: string | undefined): boolean {
   if (version === undefined) return false;
   if (header.trim() === '*') return true;
-  return (header.match(/(?:W\/)?"(?:[^"\\]|\\.)*"/g) ?? []).some(tag => !tag.startsWith('W/') && versionOfTag(tag) === version);
+  const now = [tagOf(version), plainTagOf(version)];
+  return tagsOf(header).some(tag => now.indexOf(tag) >= 0);
 }
 
 /**
- * The refusal of an act whose `If-Match` does not hold, or undefined where it holds or none was given. HTTP says the
- * method is then not performed, whatever the app would have judged: the scene is read as the seat, and its version
- * compared. The act that follows is another request to the server, so a change between the two is not caught here;
- * the version goes with the act as `at` as well, where the server's own judgment still applies.
+ * Whether an `If-None-Match` header names the representation whose tag is `tag` (RFC 9110, 13.1.2), so that a read is
+ * answered `304`: `*`, or one of the tags it lists, compared weakly.
  */
-export async function unmatched<Seat>(server: Server<Seat>, seat: Seat, address: string, header: string | undefined): Promise<JsonGroup | undefined> {
+export function noneMatchFails(header: string | undefined, tag: string): boolean {
+  if (header === undefined) return false;
+  if (header.trim() === '*') return true;
+  return tagsOf(header).some(each => each.replace(/^W\//, '') === tag);
+}
+
+/**
+ * An `Idempotency-Key` as it travels: a Structured Field String (RFC 9651), in double quotes, as the header's draft
+ * asks. A key written bare is taken as it is.
+ */
+export const keyHeader = (key: string): string => `"${key.replace(/[\\"]/g, mark => `\\${mark}`)}"`;
+export function keyOf(header: string | undefined): string | undefined {
+  const given = header?.trim();
+  if (given === undefined || given === '') return undefined;
+  if (given.length >= 2 && given.startsWith('"') && given.endsWith('"')) {
+    const key = given.slice(1, -1).replace(/\\(.)/g, '$1');
+    return key === '' ? undefined : key;
+  }
+  return given;
+}
+
+/**
+ * What an act's `If-Match` comes to: undefined where none was given, the refusal where it does not hold, and otherwise
+ * the version it held at. HTTP says the method is then not performed, whatever the app would have judged: the scene is
+ * read as the seat, and its version compared. The act that follows is another request to the server, so a change
+ * between the two is not caught here; the version goes with the act as `at` as well, where the server's own judgment
+ * still applies.
+ */
+export async function unmatched<Seat>(server: Server<Seat>, seat: Seat, address: string, header: string | undefined): Promise<{ readonly refused: JsonGroup } | { readonly version: string } | undefined> {
   if (header === undefined) return undefined;
   const now = await server.read(seat, { address }) as ReadAnswer & JsonGroup;
-  if (ifMatchHolds(header, typeof now.version === 'string' ? now.version : undefined)) return undefined;
-  return { taken: false, sentence: 'The scene is not at the version this request names.', code: 'stale' };
+  const version = typeof now.version === 'string' ? now.version : undefined;
+  if (version !== undefined && ifMatchHolds(header, version)) return { version };
+  return { refused: { taken: false, sentence: 'The scene is not at the version this request names.', code: 'stale' } };
 }
+
+/**
+ * What a read's answer tells a cache. A scene is what one seat is shown, so no shared cache may keep it; a cache that
+ * keeps it for its seat asks again before using it; a difference or a held read is never kept, since its body is not
+ * the representation its tag names (bindings/http.md section 2).
+ */
+const VARY = 'Accept, Libretto-Since, Libretto-Part, Libretto-Last, Prefer';
+export const KEPT_FOR_THE_SEAT = 'private, no-cache';
+export const NOT_KEPT = 'no-store';
 
 /** The preferences of a `Prefer` header (RFC 7240): each token, and its value where it has one. */
 function preferences(header: string | undefined): Map<string, string> {
@@ -165,8 +211,19 @@ export function http<Seat>(server: Server<Seat>, options: HttpOptions = {}): Htt
     if (typeof of === 'string') return problem({ sentence: of, code: 'invalid' });
     const settled = of.settled === true && of.wait === undefined ? { wait: longest } : {};
     const answer = await server.read(seat, { ...of, ...settled }) as ReadAnswer & JsonGroup;
-    if (typeof answer.version === 'string') return json(200, answer, { etag: tagOf(answer.version) });
-    if (typeof answer.moved === 'string') return json(200, answer);
+    // The preferences that were honoured (RFC 7240): `wait` as the time it was held for at most, and `settled`.
+    const held = of.wait !== undefined || of.settled === true;
+    const applied = [of.settled === true ? 'settled' : undefined, of.wait === undefined ? undefined : `wait=${of.wait}`].filter(each => each !== undefined).join(', ');
+    const said = { vary: VARY, ...(applied === '' ? {} : { 'preference-applied': applied }) };
+    if (typeof answer.version === 'string') {
+      const tag = tagOf(answer.version);
+      const whole = answer.tree !== undefined;
+      const caching = { ...said, etag: tag, 'cache-control': whole && !held ? KEPT_FOR_THE_SEAT : NOT_KEPT };
+      // A program that knows only HTTP asks whether what it holds is still the scene, and is told so in no more words.
+      if (whole && of.since === undefined && noneMatchFails(request.headers['if-none-match'], tag)) return { status: 304, headers: caching, body: '' };
+      return json(200, answer, caching);
+    }
+    if (typeof answer.moved === 'string') return json(200, answer, { ...said, 'cache-control': NOT_KEPT });
     return problem(answer);
   };
 
@@ -192,17 +249,17 @@ export function http<Seat>(server: Server<Seat>, options: HttpOptions = {}): Htt
     }
     // `at`, the version the seat chose on, has a header of its own: what it refuses is the server's judgment (spec 6.2).
     // `If-Match` keeps HTTP's meaning, and is refused here wherever the scene is not at that version.
-    const refused = await unmatched(server, seat, address, request.headers['if-match']);
-    if (refused !== undefined) return problem(refused);
+    const matched = await unmatched(server, seat, address, request.headers['if-match']);
+    if (matched !== undefined && 'refused' in matched) return problem(matched.refused);
     const given = request.headers['libretto-at']?.trim();
-    const at = given !== undefined && given !== '' ? given : versionOfTag(request.headers['if-match']);
-    const key = request.headers['idempotency-key'];
+    const at = given !== undefined && given !== '' ? given : matched?.version;
+    const key = keyOf(request.headers['idempotency-key']);
     const answer = await server.act(seat, {
       address,
       path: body.path,
       ...(body.input === undefined ? {} : { input: body.input }),
       ...(at === undefined ? {} : { at }),
-      ...(key === undefined || key === '' ? {} : { key }),
+      ...(key === undefined ? {} : { key }),
       ...(at === undefined || of.part === undefined ? {} : { part: of.part }),
       ...(at === undefined || of.last === undefined ? {} : { last: of.last }),
     }) as ActAnswer & JsonGroup;
@@ -268,7 +325,7 @@ export function httpSeated(send: (request: HttpRequest) => Promise<HttpResponse>
           ...headers,
           'content-type': 'application/json',
           ...(request.at === undefined ? {} : { 'libretto-at': request.at, ...view(request.part, request.last) }),
-          ...(request.key === undefined ? {} : { 'idempotency-key': request.key }),
+          ...(request.key === undefined ? {} : { 'idempotency-key': keyHeader(request.key) }),
         },
         body: JSON.stringify({ path: request.path, ...(request.input === undefined ? {} : { input: request.input }) }),
       });

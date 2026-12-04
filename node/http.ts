@@ -9,7 +9,7 @@
 import { readFile } from 'node:fs/promises';
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
 import { stripTypeScriptTypes } from 'node:module';
-import { http, tagOf, type HttpRequest } from '../src/http.ts';
+import { http, problem as refusal, type HttpRequest } from '../src/http.ts';
 import type { AppMap } from '../src/map.ts';
 import { asksLibretto, plain } from '../src/plain.ts';
 import type { JsonGroup, ReadAnswer, Server } from '../src/types.ts';
@@ -130,39 +130,60 @@ export function handler<Seat>(server: Server<Seat>, options: HandlerOptions<Seat
     response.end(JSON.stringify({ sentence, status, detail: sentence }));
   };
 
-  /** A scene's changes as a stream of events, until the reader goes or the scene can no longer be read. */
+  /**
+   * A scene's changes as a stream of events, until the reader goes or the scene can no longer be read. The first read
+   * is made before anything is written, so that a scene this seat cannot read is answered with its refusal's status,
+   * and a browser's own event-stream client, which reconnects whenever a stream ends, stops (bindings/http.md section 4).
+   */
   const stream = async (seat: Seat, request: HttpRequest, response: ServerResponse, gone: () => boolean): Promise<void> => {
     const of = binding.readOf(request);
     if (typeof of === 'string') return problem(response, 422, of);
-    response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
     // A reader that comes back says the last version it had, as the event stream's own header.
     const back = request.headers['last-event-id'];
-    let since = back !== undefined && back !== '' ? back : of.since;
+    const returning = back !== undefined && back !== '';
+    let since = returning ? back : of.since;
+    const readFrom = (from: string | undefined, wait: number): Promise<ReadAnswer & JsonGroup> => server.read(seat, {
+      address: of.address,
+      ...(from === undefined ? {} : { since: from }),
+      ...(wait > 0 ? { wait } : {}),
+      ...(of.part === undefined ? {} : { part: of.part }),
+      ...(of.last === undefined ? {} : { last: of.last }),
+    }) as Promise<ReadAnswer & JsonGroup>;
+
+    let answer = await readFrom(since, 0);
+    if (gone()) return;
+    if (typeof answer.version !== 'string' && typeof answer.moved !== 'string') {
+      const refused = refusal(answer);
+      response.writeHead(refused.status, refused.headers);
+      return void response.end(refused.body);
+    }
+    // A reader that comes back to a scene that has moved is told that this stream is over: `204` ends the event
+    // stream's reconnecting. A reader that first asks is told where the scene is, as the first event.
+    if (typeof answer.moved === 'string' && returning) {
+      response.writeHead(204, { 'cache-control': 'no-store' });
+      return void response.end();
+    }
+    response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', incremental: '?1' });
     let busy = false;
+    let first = true;
     while (!gone()) {
-      const started = Date.now();
-      const answer = await server.read(seat, {
-        address: of.address,
-        ...(since === undefined ? {} : { since }),
-        wait: longest,
-        ...(of.part === undefined ? {} : { part: of.part }),
-        ...(of.last === undefined ? {} : { last: of.last }),
-      }) as ReadAnswer & JsonGroup;
-      if (gone()) return;
       if (typeof answer.version !== 'string') {
-        // Another address, or a refusal: said once, and the stream ends.
+        // Another address, or a refusal, such as a seat that may no longer read the scene: said once, and the stream ends.
         response.end(`event: ${typeof answer.moved === 'string' ? 'moved' : 'refused'}\ndata: ${JSON.stringify(answer)}\n\n`);
         return;
       }
       const changed = answer.tree !== undefined || (Array.isArray(answer.changes) && answer.changes.length > 0) || (answer.busy === true) !== busy;
       busy = answer.busy === true;
       since = answer.version;
-      if (changed) response.write(`id: ${answer.version}\ndata: ${JSON.stringify(answer)}\n\n`);
-      else {
-        response.write(': still here\n\n');
-        // A server that holds no read answers at once: the stream then looks again each second, and no faster.
-        if (Date.now() - started < 1000) await pause(1000);
-      }
+      if (changed || first) response.write(`id: ${answer.version}\ndata: ${JSON.stringify(answer)}\n\n`);
+      else response.write(': still here\n\n');
+      first = false;
+      const started = Date.now();
+      answer = await readFrom(since, longest);
+      if (gone()) return;
+      // A server that holds no read answers at once: the stream then looks again each second, and no faster.
+      const quiet = typeof answer.version === 'string' && answer.tree === undefined && Array.isArray(answer.changes) && answer.changes.length === 0 && (answer.busy === true) === busy;
+      if (quiet && Date.now() - started < 1000) await pause(1000);
     }
   };
 

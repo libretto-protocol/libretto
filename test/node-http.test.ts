@@ -67,7 +67,7 @@ function fetchOver(socket: string, path: string, headers: { readonly [name: stri
 
 test('over a Unix domain socket a scene is read, and followed as a stream that a reader takes up again where it left off', async () => {
   const state = { count: 0 };
-  const app: App<string> = () => ({ tree: { count: state.count } });
+  const app: App<string> = address => address === '/old' ? { moved: '/' } : address === '/' ? { tree: { count: state.count } } : { refused: 'There is nothing there.', code: 'gone' };
   const clock = handClock();
   const server = serve(app, { after: clock.after });
   const dir = mkdtempSync(join(tmpdir(), 'libretto-'));
@@ -103,6 +103,15 @@ test('over a Unix domain socket a scene is read, and followed as a stream that a
     assert.equal(third.data.since, second.id);
     assert.deepEqual(third.data.changes, [{ path: ['count'], set: 2 }]);
     resumed.close();
+
+    // A scene that cannot be read is answered with its refusal's status, so a browser's own client stops reconnecting.
+    const refused = await raw(socket, '/nowhere', { ...seat, accept: 'text/event-stream' });
+    assert.deepEqual([refused.status, refused.type, (JSON.parse(refused.body) as JsonGroup).code], [404, 'application/problem+json', 'gone']);
+    // A reader that first asks for a scene that moved is told where; one that comes back to it is told the stream is over.
+    const moved = await raw(socket, '/old', { ...seat, accept: 'text/event-stream' });
+    assert.deepEqual([moved.status, moved.body], [200, 'event: moved\ndata: {"moved":"/"}\n\n']);
+    const returning = await raw(socket, '/old', { ...seat, accept: 'text/event-stream', 'last-event-id': second.id as string });
+    assert.deepEqual([returning.status, returning.body], [204, '']);
   } finally {
     await new Promise(resolve => { node.closeAllConnections(); node.close(resolve); });
     rmSync(dir, { recursive: true, force: true });

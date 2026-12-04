@@ -541,8 +541,11 @@ export function mount(root: HTMLElement, options: FaceOptions): Face {
           continue;
         }
         const before = reader.tree;
+        const started = Date.now();
         await reader.read({ wait: 25 });
         if (mine === generation && reader.tree !== before) draw();
+        // A server that holds no read answers at once: look again each second, and no faster (bindings/http.md section 2).
+        else if (Date.now() - started < 1000) await new Promise(resolve => setTimeout(resolve, 1000));
       } catch {
         await new Promise(resolve => setTimeout(resolve, 2000));
       }

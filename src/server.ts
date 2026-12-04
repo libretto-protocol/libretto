@@ -156,7 +156,12 @@ export function serve<Seat>(app: App<Seat>, options: ServeOptions<Seat> = {}): S
     return made.ok ? { tree: made.value.tree, said: viewed(of, made.value) } : undefined;
   };
 
-  const answerRead = (looked: Looked, request: ReadRequest): ReadAnswer => {
+  /**
+   * `was` is the tree at the reader's `since`, where a held read took it when it started: other changes while it is
+   * held may push that tree out of what is remembered, and a reader of one part whose part did not change would then
+   * be answered whole.
+   */
+  const answerRead = (looked: Looked, request: ReadRequest, kept?: JsonGroup): ReadAnswer => {
     if (!('tree' in looked)) return looked;
     const problem = viewProblem(request);
     if (problem !== undefined) return { sentence: problem, code: 'invalid' };
@@ -167,7 +172,7 @@ export function serve<Seat>(app: App<Seat>, options: ServeOptions<Seat> = {}): S
     const { since } = request;
     if (since === undefined) return whole;
     if (since === looked.version) return { version: looked.version, since, changes: [], ...now.said, ...busy };
-    const was = recall(request.address, since);
+    const was = kept ?? recall(request.address, since);
     const before = was === undefined ? undefined : shown(was, request);
     if (before === undefined) return whole;
     const changes = difference(before.tree, now.tree, options.rows === false ? { rows: false } : {});
@@ -195,8 +200,9 @@ export function serve<Seat>(app: App<Seat>, options: ServeOptions<Seat> = {}): S
 
   const read = async (seat: Seat, request: ReadRequest): Promise<ReadAnswer> => {
     const turn = turns;
+    const kept = typeof request.since === 'string' ? recall(request.address, request.since) : undefined;
     const first = await look(seat, request.address);
-    const answer = answerRead(first, request);
+    const answer = answerRead(first, request, kept);
     const seconds = holdFor(request);
     if (after === undefined || seconds <= 0 || !holds(first, request, answer)) return answer;
     return new Promise<ReadAnswer>((resolve, reject) => {
@@ -220,7 +226,7 @@ export function serve<Seat>(app: App<Seat>, options: ServeOptions<Seat> = {}): S
         look(seat, request.address).then(looked => {
           looking = false;
           if (over) return;
-          const answer = answerRead(looked, request);
+          const answer = answerRead(looked, request, kept);
           if (timeUp || !holds(looked, request, answer)) end(() => resolve(answer));
           else if (again) {
             again = false;

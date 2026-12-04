@@ -233,6 +233,8 @@ A version is a non-empty string. It names one state of one scene as one seat see
 
 A server MUST NOT give one version to two different states of a scene as one seat sees it, ever, a restart included. So a server that keeps nothing makes a version from the state itself, or from a revision the app keeps for good, and never from a count it could lose. A state that comes back MAY have the version it had.
 
+So a version need not tell the order of states. Where a scene goes from A to B and back to A, a server that makes versions from the state gives the second A the first one's version. A reader loses nothing by it, since what it holds is the scene as it is. An act whose `at` (6.2) names that version is taken as chosen on the scene as it is now, though the seat chose it before B: a server that has to tell the two apart makes versions that do not recur.
+
 Every answer that gives a tree or a difference says which version it brings the reader to.
 
 ### 5.2 Differences
@@ -349,6 +351,7 @@ Rules:
 - `wait` may be a fraction. A read with `settled` and no `wait` is held for as long as the server allows.
 - A refused read is the answer that has a `sentence` and none of `tree`, `changes` and `moved`.
 - Two addresses are the same scene only where they are the same string.
+- Each scene is read on its own. A seat that follows several scenes is given no promise that the versions it holds of them are of one moment: one may show what another does not show yet.
 
 A server need keep nothing for a reader between requests. What it does keep only makes its answers smaller: a reader that has lost everything reads the address whole and is where it was, and a server that has lost everything answers the next read whole.
 
@@ -388,10 +391,11 @@ Rules:
 - An act at an address whose read would answer `moved` is refused with the code `gone`, and the refusal MAY carry `moved`.
 - Where the whole tree is smaller than the changes, `changes` is one `set` at the empty path.
 - Where the answer carries `changes`, applying them brings the seat from `at` to `version`. Where it does not, the seat still holds the tree at the version it had, and reads from there.
+- A seat applies an act's `changes` only where their `since` is the version it holds. A seat that read again while the act was under way, as a held read does, may hold another version by then; it drops the changes and reads from the version it holds.
 - A server MUST refuse an action that is off, with the action's `off` sentence.
 - A server MUST refuse an action whose `input` does not fit its schema, and SHOULD say which arguments and why (`issues`, 6.3).
 - A server MAY refuse an action whose `at` is not the scene's version now, where what the seat chose on has changed. Which changes count is the server's judgment.
-- **A key.** A seat whose answer was lost does not know whether its act was taken. It sends the same act again with the same `key`. A server that keeps keys answers it with the answer it gave the first time, and does not do the action again. It refuses with the code `invalid` an act whose `key` it keeps for another act of that seat, one with another address, path or input. How long a server keeps a key is its own choice, and a server that keeps none does an act each time it is sent. A binding MAY say how a server tells a seat that it keeps keys, and for how long.
+- **A key.** A seat whose answer was lost does not know whether its act was taken. It sends the same act again with the same `key`. A server that keeps keys answers it with the answer it gave the first time, and does not do the action again. An act sent again while the first is still being done is answered once the first is, with the same answer. It refuses with the code `invalid` an act whose `key` it keeps for another act of that seat, one with another address, path or input. How long a server keeps a key is its own choice, and a server that keeps none does an act each time it is sent. A binding MAY say how a server tells a seat that it keeps keys, and for how long.
 
 ### 6.3 Refusals
 
@@ -437,6 +441,8 @@ It is the one sign a seat needs to wait for an outcome without knowing the app. 
 Busy is work under way now. A scene is not busy while it waits for a time (a turn's sixty seconds, a clock, a game's world stepping) or for a seat to act, though it will change when that comes. Otherwise `settled` would wait out every timed turn.
 
 A server SHOULD say `busy` wherever it knows of such work. Its absence is not a promise that nothing will change.
+
+`busy` ending does not move the version, since it is not part of the tree. So a read that waits for a change (6.1, `wait`) is not answered when the work ends and changes nothing; only a read with `settled`, or a binding's stream, says so. A seat SHOULD NOT take what a busy scene does not show yet as absent: a reply that has not come, or a row that is not there yet, may be on its way. A model above all waits with `settled` before it acts on what is missing.
 
 ### 6.5 Check
 

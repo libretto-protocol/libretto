@@ -37,11 +37,23 @@ test('a GET reads the scene, with its version as the entity tag, from a version 
   assert.equal(first.headers['content-type'], 'application/json');
   const version = body(first).version as string;
   assert.equal(first.headers.etag, `"${version}"`);
+  // A scene is one seat's: a whole tree is kept only for it, and asked again before it is used.
+  assert.equal(first.headers['cache-control'], 'private, no-cache');
+  assert.equal(first.headers.vary, 'Accept, Libretto-Since, Libretto-Part, Libretto-Last, Prefer');
+  const unchanged = await binding.handle('ada', get('/', { 'if-none-match': first.headers.etag as string }));
+  assert.deepEqual([unchanged.status, unchanged.body], [304, '']);
 
   state.count = 3;
-  const next = body(await binding.handle('ada', get('/', { 'libretto-since': version })));
+  assert.equal((await binding.handle('ada', get('/', { 'if-none-match': first.headers.etag as string }))).status, 200);
+  const difference = await binding.handle('ada', get('/', { 'libretto-since': version }));
+  // A difference is not the representation its tag names, so no cache keeps it.
+  assert.equal(difference.headers['cache-control'], 'no-store');
+  const next = body(difference);
   assert.equal(next.since, version);
   assert.deepEqual(next.changes, [{ path: ['count'], set: 3 }]);
+  const held = await binding.handle('ada', get('/', { prefer: 'wait=0' }));
+  assert.equal(held.headers['preference-applied'], 'wait=0');
+  assert.equal(held.headers['cache-control'], 'no-store');
 
   assert.deepEqual(body(await binding.handle('ada', get('/', { 'libretto-part': '["note"]' }))).tree, { note: 'start' });
   // The app's own query is the address's, untouched.
@@ -151,7 +163,11 @@ test('the reader\'s half asks the three requests over the binding and gives back
   assert.equal(acted.taken, true);
   assert.deepEqual(acted.taken && acted.changes, [{ path: ['count'], set: 2 }]);
   assert.equal(sent[1]?.headers['libretto-at'], first.version);
-  assert.equal(sent[1]?.headers['idempotency-key'], 'k1');
+  assert.equal(sent[1]?.headers['idempotency-key'], '"k1"');
+  assert.equal(state.count, 2);
+  // The key, sent in quotes, is read as the same key: the act sent again is not done again.
+  const again = await binding.handle('ada', post('/', { path: ['add'], input: { by: 2 } }, { 'idempotency-key': '"k1"' }));
+  assert.equal(again.status, 200);
   assert.equal(state.count, 2);
 
   const next = await seated.read({ address: '/', since: first.version, wait: 0, settled: true });

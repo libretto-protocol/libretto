@@ -126,8 +126,10 @@ export class Session {
           await this.edges.pause(500);
           continue;
         }
-        await this.reader.read({ wait: 25 });
+        const seen = await this.reader.read({ wait: 25 });
         if (mine === this.generation) this.refresh();
+        // A server that holds no read answers at once with nothing changed: look again after a pause (bindings/http.md section 2).
+        if (seen.changes !== undefined && seen.changes.length === 0 && !seen.reread) await this.edges.pause(1000);
       } catch (error) {
         this.edges.say(this.style('refusal', `The server could not be read: ${error instanceof Error ? error.message : String(error)}`));
         await this.edges.pause(2000);

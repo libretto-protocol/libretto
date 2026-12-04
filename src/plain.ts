@@ -10,7 +10,7 @@
  * addresses: a reader that knows Libretto asks for `application/vnd.libretto+json` and is answered as section 1 to 7
  * of the binding say. It knows no transport: a request and a response are plain values.
  */
-import { problem, tagOf, unmatched, type HttpRequest, type HttpResponse } from './http.ts';
+import { KEPT_FOR_THE_SEAT, noneMatchFails, plainTagOf, problem, unmatched, type HttpRequest, type HttpResponse } from './http.ts';
 import { matchPath, plainOf, stepsOfKey, type AppMap, type MappedAction, type MappedScene } from './map.ts';
 import type { ActAnswer, Json, JsonGroup, Path, ReadAnswer, Server } from './types.ts';
 
@@ -77,7 +77,12 @@ export function plain<Seat>(server: Server<Seat>, map: AppMap, info: { readonly 
     if (!Object.keys(map.scenes).some(template => matchPath(template, path) !== undefined)) return problem({ sentence: `There is no scene at ${path}.`, code: 'gone' });
     const answer = await server.read(seat, { address: request.target }) as ReadAnswer & JsonGroup;
     if (typeof answer.moved === 'string') return { status: 303, headers: { location: answer.moved }, body: '' };
-    if (isObject(answer.tree)) return json(200, plainOf(answer.tree), typeof answer.version === 'string' ? { etag: tagOf(answer.version) } : {});
+    if (isObject(answer.tree)) {
+      // The plain form has a tag of its own, and is kept only for its seat, as Libretto's own form is.
+      const caching = { vary: 'Accept', 'cache-control': KEPT_FOR_THE_SEAT, ...(typeof answer.version === 'string' ? { etag: plainTagOf(answer.version) } : {}) };
+      if (caching.etag !== undefined && noneMatchFails(request.headers['if-none-match'], caching.etag)) return { status: 304, headers: caching, body: '' };
+      return json(200, plainOf(answer.tree), caching);
+    }
     return problem(answer);
   };
 
@@ -97,8 +102,8 @@ export function plain<Seat>(server: Server<Seat>, map: AppMap, info: { readonly 
       for (const [name, value] of Object.entries(params)) if (each.rows.indexOf(name) < 0) sceneParams[name] = value;
       const address = `${each.template.replace(/\{(\w+)\}/g, (_whole, name: string) => encodeURIComponent(sceneParams[name] ?? ''))}${query === undefined ? '' : `?${query}`}`;
       // A program that read the scene may say `If-Match` with the entity tag it was given, as with any resource.
-      const refused = await unmatched(server, seat, address, request.headers['if-match']);
-      if (refused !== undefined) return problem(refused);
+      const matched = await unmatched(server, seat, address, request.headers['if-match']);
+      if (matched !== undefined && 'refused' in matched) return problem(matched.refused);
       const answer = await server.act(seat, { address, path: pathOf(each.key, each.rows.map(name => params[name] as string)), input: body }) as ActAnswer & JsonGroup;
       if (answer.taken !== true) return problem(answer);
       if (typeof answer.moved === 'string') return answer.value === undefined ? { status: 201, headers: { location: answer.moved }, body: '' } : json(201, answer.value as Json, { location: answer.moved });

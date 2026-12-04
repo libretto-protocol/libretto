@@ -16,6 +16,9 @@ test('a difference says each change in the smallest kind that fits it', () => {
     [{ r: [row('a'), row('b'), row('c')] }, { r: [row('a'), row('c')] }, [{ path: ['r', 'b'], remove: true }]],
     [{ r: [row('a'), row('b'), row('c')] }, { r: [row('c'), row('a'), row('b')] }, [{ path: ['r', 'c'], move: true, before: 'a' }]],
     [{ r: [row('a'), row('b')] }, { r: [row('a'), row('b', { n: 1 })] }, [{ path: ['r', 'b', 'n'], set: 1 }]],
+    // a row that moved and changed in one difference, and a row put in front of a long list, which sends none of the rest
+    [{ r: [row('a'), row('b'), row('c')] }, { r: [row('c', { n: 1 }), row('a'), row('b')] }, [{ path: ['r', 'c'], move: true, before: 'a' }, { path: ['r', 'c', 'n'], set: 1 }]],
+    [{ r: ['a', 'b', 'c', 'd', 'e'].map(id => row(id)) }, { r: ['n', 'a', 'b', 'c', 'd', 'e'].map(id => row(id)) }, [{ path: ['r'], insert: [row('n')], before: 'a' }]],
     // any other list, by position: grown at the end, grown in the middle, shrunk, changed in place
     [{ l: WORDS.slice(0, 6) }, { l: WORDS.slice(0, 7) }, [{ path: ['l'], insert: [WORDS[6] as string] }]],
     [{ l: WORDS.slice(0, 6) }, { l: [...WORDS.slice(0, 3), 'new', ...WORDS.slice(3, 6)] }, [{ path: ['l'], insert: ['new'], before: 3 }]],

@@ -13,7 +13,9 @@ test('a scene is a GET of its address in the plain form, and an action a POST to
 
   const read = await api.handle('ada', get('/items'));
   assert.equal(read.status, 200);
-  assert.match(read.headers.etag as string, /^".+"$/);
+  // The plain form is another representation of the scene, with a tag of its own.
+  assert.match(read.headers.etag as string, /^"plain:.+"$/);
+  assert.equal((await api.handle('ada', { ...get('/items'), headers: { 'if-none-match': read.headers.etag as string } })).status, 304);
   assert.deepEqual(json(read).items, [{ id: 'a', name: 'Apple' }, { id: 'b', name: 'Bread' }]);
   assert.deepEqual(await api.handle('ada', get('/')), { status: 303, headers: { location: '/items' }, body: '' });
   assert.equal((await api.handle('ada', get('/nowhere'))).status, 404);
@@ -26,6 +28,13 @@ test('a scene is a GET of its address in the plain form, and an action a POST to
   assert.deepEqual(await api.handle('ada', post('/items/open')), { status: 201, headers: { location: '/items/new' }, body: '' });
   assert.equal((await api.handle('ada', post('/items/b/rename', '{"name":"Rye"}'))).status, 204);
   assert.equal(state.items[0]?.name, 'Rye');
+
+  // `If-Match` with the plain form's tag holds while the scene is at that version, and is refused once it is not.
+  const tag = (await api.handle('ada', get('/items/b'))).headers.etag as string;
+  assert.equal((await api.handle('ada', { ...post('/items/b/rename', '{"name":"Spelt"}'), headers: { 'if-match': tag } })).status, 204);
+  const late = await api.handle('ada', { ...post('/items/b/rename', '{"name":"Oat"}'), headers: { 'if-match': tag } });
+  assert.deepEqual([late.status, json(late).code], [412, 'stale']);
+  assert.equal(state.items[0]?.name, 'Spelt');
 
   const refusals: Array<[HttpRequest, number, string]> = [
     [post('/items/close'), 409, 'off'],

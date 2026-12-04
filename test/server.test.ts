@@ -232,7 +232,8 @@ test('a read of a view from a version is answered that view\'s changes, and noth
 test('a read that waits on a view is held while only the rest of the scene changes', async () => {
   const { state, app } = desk();
   const clock = handClock();
-  const server = serve(app, { after: clock.after });
+  // One tree remembered: the change elsewhere would push out the tree at `since`, which the held read keeps itself.
+  const server = serve(app, { after: clock.after, keep: 1 });
   const seat = server.seat('ada');
   const asked = { address: '/', part: ['desk'], last: 2 };
   const first = await seat.read(asked) as Whole;
@@ -248,6 +249,7 @@ test('a read that waits on a view is held while only the rest of the scene chang
   state.lines.push('l4');
   server.changed();
   await held;
+  assert.ok(answer !== undefined && 'changes' in answer, 'answered a difference, not the whole view');
   const applied = apply(first.tree, (answer as unknown as Difference).changes);
   assert.ok(applied.ok);
   assert.deepEqual(applied.value, { desk: { $: 'talk', lines: [line('l3'), line('l4')] } });
