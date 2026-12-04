@@ -159,7 +159,7 @@ The server remembers nothing of either between two messages. The tools and their
 
 Adopted on 4 December 2026, on the author's instruction to adopt what the draft's writer was confident of. Each can be reopened.
 
-1. **The fixed tools are the binding,** and tools made from actions are an option for pinned scenes. The protocol settles it: a list of tools may not follow a connection, so it cannot follow the scene a model has open. Hosts point the same way: two interfaces that models are called through fix the list for a whole conversation, and one host reads it again only when a person asks. Before the protocol's revision was read, the fixed tools were meant as the fallback.
+1. **The fixed tools are the binding,** and tools made from actions are an option for an app that declares a map (section 6). The protocol settles it: a list of tools may not follow a connection, so it cannot follow the scene a model has open. Hosts point the same way: two interfaces that models are called through fix the list for a whole conversation, and one host reads it again only when a person asks. Before the protocol's revision was read, the fixed tools were meant as the fallback.
 2. **They are `read`, `act`, `destroy` and `check`,** where "open, read, act" was first agreed. With no session there is no scene held open for a caller, so opening a scene is reading its address. `destroy` is how `effect` reaches a host's hints when one tool carries every action. `check` is there so that all three requests travel.
 3. **A tool's name,** for a tool made from an action: ASCII letters, digits, `_` and `-`, at most 40 characters, and a suffix of six characters where the name lost something or would meet another. No dot, though the protocol allows one: one model provider's interface refuses it. Forty characters, because hosts put the server's name in front and one host cuts the whole at 63.
 4. **A model reads the state in a tool's answer,** and nowhere else for now. The protocol's resources are for a host to offer a person. Few hosts let a model read one by itself, and the largest family of hosts does not follow a resource's changes.
@@ -170,7 +170,7 @@ Adopted on 4 December 2026, on the author's instruction to adopt what the draft'
 9. **An action that is off is listed unchanged as a tool,** and refused when called. In the tree it stands with its sentence, as always.
 10. **A tool made from an action has the whole answer of an act as its output schema,** with the action's `output` describing `value` inside it, where the action's `output` alone was first agreed. The protocol requires a tool's structured answer to fit its output schema, and an answer must also say `taken`, `version`, `busy` and `moved`.
 
-**What this found for the description of the whole app** (open question B2), as evidence and not as a plan: a host that wants a tool for every action can be given one only for pinned scenes, and not for an empty list or for rows that differ. Everything else goes through `act`, which works in every host that was looked at.
+**What this found for the description of the whole app** (open question B2), as evidence and not as a plan: a host that wants a tool for every action can be given one only from a description known ahead, and not from the tree, which shows no empty list's actions. This is why the map was made (bindings/http.md section 8); without one, everything goes through `act`, which works in every host that was looked at.
 
 ## 10. What was read, and what was not checked
 
