@@ -38,7 +38,7 @@ const isAction = (node: Json | undefined): node is JsonGroup => isObject(node) &
 const isRows = (list: readonly Json[]): boolean => list.length > 0 && list.every(item => isObject(item) && !isAction(item) && typeof get(item, 'id') === 'string');
 
 /** A short mark made from a text, the same each time: six letters and digits. */
-function mark(text: string): string {
+export function mark(text: string): string {
   let hash = 2166136261;
   for (let index = 0; index < text.length; index++) {
     hash ^= text.charCodeAt(index);
@@ -48,7 +48,7 @@ function mark(text: string): string {
 }
 
 /** A tool's name from an action's keys: each kept where it fits the rule, and marked where anything was lost. */
-function nameOf(keys: readonly string[], rule: ToolRule): string {
+export function nameOf(keys: readonly string[], rule: ToolRule): string {
   const joined = keys.join(rule.dot ? '.' : '_');
   const plain = keys.map(key => key.replace(/[^A-Za-z0-9_-]/g, '_')).join(rule.dot ? '.' : '_');
   const lost = plain !== joined || plain.length > rule.longest;

@@ -8,7 +8,7 @@
  * waits has something to wait for. The shop's state lasts as long as the process.
  */
 import { mcp, serve, type After, type SimpleServer } from '../src/index.ts';
-import { openShop, type Seat } from '../examples/shop/shop.ts';
+import { SHOP_MAP, openShop, type Seat } from '../examples/shop/shop.ts';
 import { serveStdio } from './stdio.ts';
 
 const seat: Seat = process.argv[2] === 'clerk' ? 'clerk' : 'reader';
@@ -18,8 +18,10 @@ const after: After = (milliseconds, run) => {
   return () => clearTimeout(timer);
 };
 const shop = openShop(() => server.changed());
-const server: SimpleServer<Seat> = serve(shop.app, { after });
+const server: SimpleServer<Seat> = serve(shop.app, { after, checked: true, map: SHOP_MAP });
 const binding = mcp(server, {
+  // From the map, each action of every scene is also a tool of its own.
+  map: SHOP_MAP,
   name: 'libretto-shop',
   version: '0.1.0',
   title: 'A small shop',

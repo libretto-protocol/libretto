@@ -4,7 +4,7 @@ Working draft. 4 December 2026. For [spec.md](../spec.md), working draft, versio
 
 This document says how the three requests of spec section 6 travel over the Model Context Protocol, so that a model in any host reads a scene and acts in it. It is written against that protocol's revision 2026-07-28, the latest released on the day above, and a server that follows it also answers a client of an earlier revision (section 8). Section 10 lists what was read of that protocol and what was not checked.
 
-The reference library has sections 2 to 5, 7 and 8 as its entry `libretto/mcp`, and carries the protocol over a process's input and output with `libretto/node/stdio`. Section 6 is not built.
+The reference library has the whole binding as its entry `libretto/mcp`, and carries the protocol over a process's input and output with `libretto/node/stdio`.
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as RFC 2119 defines them.
 
@@ -16,7 +16,7 @@ Three facts about the protocol decide most of this binding.
 - **A list of tools is the server's, not a conversation's.** The list a server answers "MAY change over time" but "MUST NOT vary per-connection or as a side effect of other requests on the connection". It "MAY vary by the authorization presented on the request". So the tools cannot follow the scene one model has open. They can follow who the caller is, and what the app holds now.
 - **A model is given a turn only by an answer.** A notification reaches the host, not the model. What wakes a model is the answer to a call it made.
 
-So the binding is made of a few fixed tools that carry the three requests as they are. Tools made from a scene's actions are a second, optional form, for scenes whose address is known when the server is set up (section 6).
+So the binding is made of a few fixed tools that carry the three requests as they are. Tools made from a scene's actions are a second, optional form, for an app that declares a map of its scenes (section 6).
 
 ## 2. The fixed tools
 
@@ -115,45 +115,26 @@ A host caps what one answer may hold (section 10), so the binding reads less tha
 - A server has a `last` that it uses where a model gives none, chosen at set-up, 30 where nothing is chosen. So a long list reaches a model by its last rows, with `cut` saying how many it has (spec 6.6). A model that wants more gives a larger `last`. An act that gives `at` is answered with changes between the same views.
 - A server has a greatest size of answer, chosen at set-up, 40,000 characters where nothing is chosen. A read whose answer would pass it is refused with the code `large`, and the sentence names what the scene holds at its top, with the size of each, so that the model reads one of them by `part`. An act whose changes would pass it is answered without them: the action was taken, and the model reads again.
 
-## 6. A scene's actions as tools
+## 6. A scene's actions as tools, from the app's map
 
-This form is optional, and a server that has it also has the four tools of section 2. The reference library does not have it yet.
+This form is optional, and a server that has it also has the four tools of section 2.
 
-A server MAY be set up with the addresses of scenes whose actions it offers as tools of their own: an app's first scene, or one that is always there. Such a scene is **pinned**. A tool made from an action gives a host what `act` cannot: the action's own arguments as the tool's schema, its own description, and its own hints.
-
-The list of tools is then the four of section 2 and the tools of every pinned scene, as the caller's seat sees those scenes now. It changes when a pinned scene changes, for every caller in that seat alike, and never with what one caller has done or read.
+A server whose app declares a map (bindings/http.md section 8) offers each action of every scene in the map as a tool of its own. A tool made from an action gives a host what `act` cannot: the action's own arguments as the tool's schema, its own description, and its own hints. The list is made from the map alone, so it is the same for every caller and at every listing, as the protocol asks; it changes only when the app's map does.
 
 **An action is a tool.**
 
 | The tool's | comes from |
 | --- | --- |
-| `title` | the action's `title` |
-| `description` | the action's `description` |
-| `inputSchema` | the action's `input`, or an object schema that takes no properties where it has none |
-| `outputSchema` | the answer of an act, with `value` described by the action's `output` |
+| `name` | the template's words and the action's keys, joined by `_`: `orders_add` for `add` at `/orders/{number}` |
+| `title`, `description` | the action's; "It cannot be undone." is added where its `effect` is `destroy` |
+| `inputSchema` | the action's `input`, with an argument before its own for each `{name}` of the scene's template, and `_id`, `_id2` for each row on the way |
 | `annotations` | `effect` `read`: `readOnlyHint: true`. `destroy`: `destructiveHint: true`. Absent: `destructiveHint: false`. |
 
-The tool's answer is the answer of an act (section 3). A model may give `at` beside the action's own arguments: the tool's schema has it under the name `_at`, which no argument has, since an argument's name is a name (spec 3.4).
+An argument of the template or a row that meets one of the action's own takes a `_` in front. The tool's answer is the answer of an act (section 3). A call is an act at the address the template's values make, at the path its rows' `id`s make.
 
-**An action in a row is one tool for its list.** The row's `id` is an argument, `_id`. The tool is made from the rows that are there:
+**A tool's name** keeps each word where it is made of ASCII letters, digits, `_` and `-`, and is cut at 40 characters. Where a word was changed or the name was cut, or where two tools, or one of the four of section 2, would have one name, it ends in `_` and six characters made from the template and the action's key, the same at every listing. The action's true name stays its path.
 
-- Where every row that has the action gives it the same `input`, `output` and `effect`, there is one tool with them, and its description is the first such row's.
-- Where rows differ in any of the three, no tool is made for that action. It is taken through `act`.
-- Where the list is empty, there is no tool. The action is taken through `act` once a row is there.
-
-A row inside a row adds one more argument, `_id2`, and so on.
-
-**A tool's name** is made from the action's path, without its rows' `id`s, behind a short name the set-up gives the pinned scene:
-
-- Each key is kept where it is made of ASCII letters, digits, `_` and `-`. Every other character becomes `_`.
-- The keys are joined by `_`, and the name is cut at 40 characters.
-- Where a key was changed or the name was cut, or where two tools of the server would have one name, the name ends in `_` and six characters made from the scene's address and the path, so that it is the same at every listing.
-
-The name is only a handle. The action's true name is its path, and the tool's `_meta` carries the address and the path under the key `libretto/action`.
-
-**An action that is off** is listed like any other, with nothing about `off` in its description. Calling it is refused with its sentence. So a list of tools does not change each time an action goes off and comes back, which would empty a host's cache of the list at every turn of a talk.
-
-**When the list changes,** a server that declared so sends the protocol's notification to whoever listens for it. A host that does not listen sees the new list when it next asks.
+**An action that is off** is listed like any other, and calling it is refused with its sentence. **An action a seat does not have** (the shop's `ship` for a customer) is listed too, since the list is the same for every caller, and calling it is refused with the code `gone`.
 
 ## 7. Who the seat is
 

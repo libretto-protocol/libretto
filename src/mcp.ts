@@ -11,6 +11,8 @@
  */
 import { MARK, memberOf } from './apply.ts';
 import { actionAt, at } from './path.ts';
+import { fillTemplate, stepsOfKey, type AppMap, type MappedAction } from './map.ts';
+import { mark, nameOf } from './tools.ts';
 import type { ActAnswer, CheckAnswer, Json, JsonGroup, Path, ReadAnswer, Server } from './types.ts';
 
 export type McpOptions = {
@@ -31,6 +33,11 @@ export type McpOptions = {
   readonly most?: number;
   /** `true`: the app reaches outside itself, which the tools' hints then say. */
   readonly openWorld?: boolean;
+  /**
+   * The app's map (map.ts). With it, every action of every scene is also a tool of its own, its scene's template's
+   * values and its rows' `id`s among its arguments (bindings/mcp.md section 6). The list is the same for every caller.
+   */
+  readonly map?: AppMap;
 };
 
 /** A tool as that protocol lists it. */
@@ -246,7 +253,62 @@ export function mcp<Seat>(server: Server<Seat>, options: McpOptions): McpBinding
     return result(answer, answer.ok !== true);
   };
 
+  // A tool for each action of the map: its name from the template's words and the action's keys, and its arguments the
+  // template's values, the rows' ids, and the action's own.
+  const mapped = new Map<string, { readonly template: string; readonly key: string; readonly params: readonly string[]; readonly rows: readonly string[]; readonly own: readonly string[]; readonly action: MappedAction }>();
+  for (const [template, scene] of Object.entries(options.map?.scenes ?? {})) {
+    for (const [key, action] of Object.entries(scene.actions ?? {})) {
+      const words = [...template.split('/').filter(part => part !== '' && !/^\{\w+\}$/.test(part)), ...stepsOfKey(key).filter((step): step is string => step !== null)];
+      let name = nameOf(words, { longest: 40, dot: false });
+      if (mapped.has(name) || ['read', 'act', 'destroy', 'check'].indexOf(name) >= 0) name = `${name.slice(0, 33)}_${mark(`${template}\u0000${key}`)}`;
+      const own = isObject(action.input) && isObject(action.input.properties) ? Object.keys(action.input.properties) : [];
+      const taken = new Set(own);
+      const free = (wanted: string): string => { let given = wanted; while (taken.has(given)) given = `_${given}`; taken.add(given); return given; };
+      const params = (template.match(/\{(\w+)\}/g) ?? []).map(part => free(part.slice(1, -1)));
+      const rows = stepsOfKey(key).filter(step => step === null).map((_step, index) => free(index === 0 ? '_id' : `_id${index + 1}`));
+      mapped.set(name, { template, key, params, rows, own, action });
+      const sceneParams = (template.match(/\{(\w+)\}/g) ?? []).map(part => part.slice(1, -1));
+      const properties: { [name: string]: Json } = {};
+      params.forEach((param, index) => { properties[param] = { ...(scene.params?.[sceneParams[index] as string] ?? { type: 'string' }), description: `The ${sceneParams[index] as string} in the scene's address, ${template}.` }; });
+      rows.forEach(row => { properties[row] = { type: 'string', description: 'The id of a row.' }; });
+      const ownSchema = isObject(action.input) ? action.input : {};
+      const ownRequired = Array.isArray(ownSchema.required) ? ownSchema.required as Json[] : [];
+      tools.push({
+        name,
+        title: action.title ?? `${key} on ${template}`,
+        description: `${action.description ?? `The action ${key} of the scene at ${template}.`}${action.effect === 'destroy' ? ' It cannot be undone.' : ''} The answer says whether it was taken; read the scene to see what it caused.`,
+        inputSchema: { ...ownSchema, type: 'object', properties: { ...properties, ...(isObject(ownSchema.properties) ? ownSchema.properties : {}) }, required: [...params, ...rows, ...ownRequired] },
+        annotations: action.effect === 'read' ? { readOnlyHint: true, openWorldHint: open } : { readOnlyHint: false, destructiveHint: action.effect === 'destroy', openWorldHint: open },
+      });
+    }
+  }
+
+  /** A call of a tool made from the map, as an act at its scene. */
+  const callMapped = async (seat: Seat, tool: typeof mapped extends Map<string, infer T> ? T : never, given: JsonGroup): Promise<McpResult> => {
+    const values: { [name: string]: string } = {};
+    const sceneParams = (tool.template.match(/\{(\w+)\}/g) ?? []).map(part => part.slice(1, -1));
+    for (let index = 0; index < tool.params.length; index++) {
+      const value = given[tool.params[index] as string];
+      if (typeof value !== 'string' && typeof value !== 'number') return refuse({ taken: false, ...refusalOf(`Give "${tool.params[index] as string}": the ${sceneParams[index] as string} of the scene's address, ${tool.template}.`, 'invalid') });
+      values[sceneParams[index] as string] = String(value);
+    }
+    const ids: string[] = [];
+    for (const row of tool.rows) {
+      const id = given[row];
+      if (typeof id !== 'string' || id === '') return refuse({ taken: false, ...refusalOf(`Give "${row}": the id of the row.`, 'invalid') });
+      ids.push(id);
+    }
+    let row = 0;
+    const path = stepsOfKey(tool.key).map(step => step === null ? ids[row++] as string : step);
+    const input: { [name: string]: Json } = {};
+    for (const name of Object.keys(given)) if (tool.params.indexOf(name) < 0 && tool.rows.indexOf(name) < 0) input[name] = given[name] as Json;
+    const answer = await server.act(seat, { address: fillTemplate(tool.template, values), path, input }) as ActAnswer & JsonGroup;
+    return result(answer, answer.taken !== true);
+  };
+
   const call = async (seat: Seat, name: string, given: unknown): Promise<McpResult | undefined> => {
+    const fromMap = mapped.get(name);
+    if (fromMap !== undefined) return callMapped(seat, fromMap, isObject(given) ? given : {});
     if (name !== 'read' && name !== 'act' && name !== 'destroy' && name !== 'check') return undefined;
     const args = given === undefined || given === null ? {} : given;
     const problem = isObject(args) ? misfit(name, args) : 'The arguments are an object.';
