@@ -52,13 +52,15 @@ The body is a JSON object:
 
 | The act's member | Travels as |
 | --- | --- |
-| `at` | `If-Match: "<version>"`, the entity tag the read gave |
+| `at` | `Libretto-At: <version>` |
 | `key` | `Idempotency-Key: <key>` |
-| `part`, `last` | `Libretto-Part`, `Libretto-Last`, as on a read, and only with `If-Match` |
+| `part`, `last` | `Libretto-Part`, `Libretto-Last`, as on a read, and only with `Libretto-At` |
 
 An act that was taken is answered `200`, with its version as the entity tag where it has one. A check that finds nothing is answered `200` with `{"ok": true}`.
 
-`If-Match` keeps its own name and not its whole meaning. In HTTP a server refuses a request whose tag does not match. Here the tag is `at`, and a server refuses a mismatch only where what the seat chose on has changed (spec 6.2), with `412`.
+**`at` is not `If-Match`.** What `at` refuses is the server's judgment (spec 6.2): a scene may have changed since the seat read it and the action still be the one the seat meant, as when a reply is being written while a person presses a button. HTTP gives `If-Match` no such room: a server that finds the tag does not match MUST NOT perform the method (RFC 9110, 13.1.1). So `at` has a header of its own, and a refusal for it is `412`, as for any precondition a request states.
+
+`If-Match` keeps the meaning HTTP gives it. A request that says it is refused with `412` and the code `stale` unless the scene, as this seat reads it, is at that version now (`*` holds for any scene that is there). This is for a program that wants the strict rule, the plain API's callers among them (section 8). A server built on the three requests reads the scene and then acts, as two steps, so a change between the two is not caught by `If-Match` alone; a server with a lock of its own can do better. An earlier draft of this binding sent `at` as `If-Match`, and was wrong to.
 
 A server that keeps keys (spec 6.2) answers an act sent again with the same `Idempotency-Key` with the answer it gave, and does nothing more. How long it keeps them is its own.
 
@@ -83,7 +85,7 @@ A refusal is a problem document (RFC 9457): `Content-Type: application/problem+j
 | `off` | `409 Conflict` |
 | `invalid` | `422 Unprocessable Content` |
 | `gone` | `404 Not Found` |
-| `stale` | `412 Precondition Failed` |
+| `stale` | `412 Precondition Failed` (what `Libretto-At` or `If-Match` named no longer holds) |
 | `forbidden` | `403 Forbidden` |
 | any other | `422 Unprocessable Content` |
 
@@ -146,7 +148,7 @@ A link keeps where it leads, as a URL, and not only an id: a program follows it 
 | `POST /orders/42/add` | An act of `add`: its arguments are the body, a JSON object. `200` with what it gave, `204` where it gave nothing, `201` with `Location` where it took the caller elsewhere. |
 | `POST /orders/42/items/b7/remove` | An act in a row: the row's `id` is one step of the path, where its key has `[]`. |
 
-A refusal is a problem document with the statuses of section 5. A path that is no scene and no action is `404`.
+A refusal is a problem document with the statuses of section 5. A path that is no scene and no action is `404`. An act that says `If-Match` with the entity tag a `GET` gave is done only where the scene is still at that version, and is refused with `412` otherwise (section 3).
 
 ### 8.4 Two forms at one address
 
@@ -173,4 +175,4 @@ A face in a browser that holds a read and reads the same address again asks the 
 
 ## 10. What was tried
 
-On 4 December 2026, the example shop over a Unix domain socket and over a port on this computer, by hand with `curl`: a request with no seat, a read with its entity tag, an act with `If-Match` and an `Idempotency-Key` sent twice and done once, a part, a refused act of each kind, a check, another address, a scene that is not there, a method the binding does not take, and a stream that carried a reply word by word to its end. An act with an older `If-Match` was taken, which is right for the example's server, which refuses nothing as stale. Since then the binding, the server's keys, the stream over a socket with its resumption, and the transport over input and output have tests, which passed on 4 December 2026.
+On 4 December 2026, the example shop over a Unix domain socket and over a port on this computer, by hand with `curl`: a request with no seat, a read with its entity tag, an act with the version it was chosen on (then sent as `If-Match`, now as `Libretto-At`) and an `Idempotency-Key` sent twice and done once, a part, a refused act of each kind, a check, another address, a scene that is not there, a method the binding does not take, and a stream that carried a reply word by word to its end. An act with an older `If-Match` was taken, which is right for the example's server, which refuses nothing as stale. Since then the binding, the server's keys, the stream over a socket with its resumption, and the transport over input and output have tests, which passed on 4 December 2026.

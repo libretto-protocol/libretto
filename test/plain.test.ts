@@ -61,7 +61,7 @@ test('the OpenAPI document has every scene and every action, with their paramete
   const add = paths['/items/add']?.post as JsonGroup & { responses: JsonGroup };
   assert.deepEqual((add.requestBody as JsonGroup).content, { 'application/json': { schema: MAP.scenes['/items']?.actions?.add?.input } });
   assert.equal((add.requestBody as JsonGroup).required, true);
-  assert.deepEqual(Object.keys(add.responses).sort(), ['200', '201', '403', '404', '409', '422']);
+  assert.deepEqual(Object.keys(add.responses).sort(), ['200', '201', '403', '404', '409', '412', '422']);
   const remove = paths['/items/items/{itemsId}/remove']?.post as JsonGroup & { responses: JsonGroup };
   assert.deepEqual((remove.parameters as JsonGroup[]).map(each => each.name), ['itemsId']);
   assert.equal(remove['x-effect'], 'destroy');

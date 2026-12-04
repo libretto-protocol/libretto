@@ -10,7 +10,7 @@
  * addresses: a reader that knows Libretto asks for `application/vnd.libretto+json` and is answered as section 1 to 7
  * of the binding say. It knows no transport: a request and a response are plain values.
  */
-import { problem, tagOf, type HttpRequest, type HttpResponse } from './http.ts';
+import { problem, tagOf, unmatched, type HttpRequest, type HttpResponse } from './http.ts';
 import { matchPath, plainOf, stepsOfKey, type AppMap, type MappedAction, type MappedScene } from './map.ts';
 import type { ActAnswer, Json, JsonGroup, Path, ReadAnswer, Server } from './types.ts';
 
@@ -96,6 +96,9 @@ export function plain<Seat>(server: Server<Seat>, map: AppMap, info: { readonly 
       const sceneParams: { [name: string]: string } = {};
       for (const [name, value] of Object.entries(params)) if (each.rows.indexOf(name) < 0) sceneParams[name] = value;
       const address = `${each.template.replace(/\{(\w+)\}/g, (_whole, name: string) => encodeURIComponent(sceneParams[name] ?? ''))}${query === undefined ? '' : `?${query}`}`;
+      // A program that read the scene may say `If-Match` with the entity tag it was given, as with any resource.
+      const refused = await unmatched(server, seat, address, request.headers['if-match']);
+      if (refused !== undefined) return problem(refused);
       const answer = await server.act(seat, { address, path: pathOf(each.key, each.rows.map(name => params[name] as string)), input: body }) as ActAnswer & JsonGroup;
       if (answer.taken !== true) return problem(answer);
       if (typeof answer.moved === 'string') return answer.value === undefined ? { status: 201, headers: { location: answer.moved }, body: '' } : json(201, answer.value as Json, { location: answer.moved });
@@ -168,6 +171,7 @@ function openapi(map: AppMap, routes: ReadonlyArray<{ readonly template: string;
           403: refusal('This caller may not do it.'),
           404: refusal('Nothing can be done here now: the scene or the row is not there.'),
           409: refusal('It cannot be done now. `sentence` says why.'),
+          412: refusal('The request said `If-Match`, and the scene is no longer at that version. Nothing was done.'),
           422: refusal('The arguments do not fit. `issues` says which and why.'),
         },
         ...(action.effect === undefined ? {} : { 'x-effect': action.effect }),

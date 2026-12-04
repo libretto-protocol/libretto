@@ -79,6 +79,30 @@ export function versionOfTag(tag: string | undefined): string | undefined {
   }
 }
 
+/**
+ * Whether an `If-Match` header holds for a scene whose version now is `version` (RFC 9110, 13.1.1): `*` holds for any
+ * scene that is there, and a list of entity tags holds where one of them is the version's, compared strongly, so a
+ * weak tag never holds.
+ */
+export function ifMatchHolds(header: string, version: string | undefined): boolean {
+  if (version === undefined) return false;
+  if (header.trim() === '*') return true;
+  return (header.match(/(?:W\/)?"(?:[^"\\]|\\.)*"/g) ?? []).some(tag => !tag.startsWith('W/') && versionOfTag(tag) === version);
+}
+
+/**
+ * The refusal of an act whose `If-Match` does not hold, or undefined where it holds or none was given. HTTP says the
+ * method is then not performed, whatever the app would have judged: the scene is read as the seat, and its version
+ * compared. The act that follows is another request to the server, so a change between the two is not caught here;
+ * the version goes with the act as `at` as well, where the server's own judgment still applies.
+ */
+export async function unmatched<Seat>(server: Server<Seat>, seat: Seat, address: string, header: string | undefined): Promise<JsonGroup | undefined> {
+  if (header === undefined) return undefined;
+  const now = await server.read(seat, { address }) as ReadAnswer & JsonGroup;
+  if (ifMatchHolds(header, typeof now.version === 'string' ? now.version : undefined)) return undefined;
+  return { taken: false, sentence: 'The scene is not at the version this request names.', code: 'stale' };
+}
+
 /** The preferences of a `Prefer` header (RFC 7240): each token, and its value where it has one. */
 function preferences(header: string | undefined): Map<string, string> {
   const found = new Map<string, string>();
@@ -166,7 +190,12 @@ export function http<Seat>(server: Server<Seat>, options: HttpOptions = {}): Htt
       const answer = await server.check(seat, { address, path: body.path, ...(body.input === undefined ? {} : { input: body.input }) }) as CheckAnswer & JsonGroup;
       return answer.ok === true ? json(200, answer) : problem(answer);
     }
-    const at = versionOfTag(request.headers['if-match']);
+    // `at`, the version the seat chose on, has a header of its own: what it refuses is the server's judgment (spec 6.2).
+    // `If-Match` keeps HTTP's meaning, and is refused here wherever the scene is not at that version.
+    const refused = await unmatched(server, seat, address, request.headers['if-match']);
+    if (refused !== undefined) return problem(refused);
+    const given = request.headers['libretto-at']?.trim();
+    const at = given !== undefined && given !== '' ? given : versionOfTag(request.headers['if-match']);
     const key = request.headers['idempotency-key'];
     const answer = await server.act(seat, {
       address,
@@ -238,7 +267,7 @@ export function httpSeated(send: (request: HttpRequest) => Promise<HttpResponse>
         headers: {
           ...headers,
           'content-type': 'application/json',
-          ...(request.at === undefined ? {} : { 'if-match': tagOf(request.at), ...view(request.part, request.last) }),
+          ...(request.at === undefined ? {} : { 'libretto-at': request.at, ...view(request.part, request.last) }),
           ...(request.key === undefined ? {} : { 'idempotency-key': request.key }),
         },
         body: JSON.stringify({ path: request.path, ...(request.input === undefined ? {} : { input: request.input }) }),

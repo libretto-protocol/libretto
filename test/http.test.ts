@@ -57,7 +57,7 @@ test('a GET reads the scene, with its version as the entity tag, from a version 
   assert.equal(head.body, '');
 });
 
-test('a POST acts, with If-Match as the version it chose on, and with Libretto-Request: check it only checks', async () => {
+test('a POST acts, with Libretto-At as the version it chose on, and with Libretto-Request: check it only checks', async () => {
   const { state, app } = desk();
   const binding = http(serve(app));
   const version = body(await binding.handle('ada', get('/'))).version as string;
@@ -67,7 +67,7 @@ test('a POST acts, with If-Match as the version it chose on, and with Libretto-R
   assert.deepEqual(body(checked), { ok: true });
   assert.equal(state.count, 0);
 
-  const acted = await binding.handle('ada', post('/', { path: ['add'], input: { by: 2 } }, { 'if-match': `"${version}"` }));
+  const acted = await binding.handle('ada', post('/', { path: ['add'], input: { by: 2 } }, { 'libretto-at': version }));
   assert.equal(acted.status, 200);
   const answer = body(acted);
   assert.equal(answer.taken, true);
@@ -75,6 +75,15 @@ test('a POST acts, with If-Match as the version it chose on, and with Libretto-R
   assert.deepEqual(answer.changes, [{ path: ['count'], set: 2 }]);
   assert.equal(acted.headers.etag, `"${answer.version as string}"`);
   assert.equal(state.count, 2);
+
+  // If-Match keeps HTTP's meaning: an act is not done unless the scene is at that version now.
+  const late = await binding.handle('ada', post('/', { path: ['add'], input: { by: 2 } }, { 'if-match': `"${version}"` }));
+  assert.equal(late.status, 412);
+  assert.equal(body(late).code, 'stale');
+  assert.equal(state.count, 2);
+  const timely = await binding.handle('ada', post('/', { path: ['add'], input: { by: 2 } }, { 'if-match': acted.headers.etag as string }));
+  assert.equal(timely.status, 200);
+  assert.equal(state.count, 4);
 });
 
 test('each refusal is a problem document with its status, and a method the binding does not take is a 405', async () => {
@@ -86,7 +95,7 @@ test('each refusal is a problem document with its status, and a method the bindi
     ['invalid', binding.handle('ada', post('/', { path: ['add'], input: { by: 0 } })), 422, 'The arguments do not fit. by: This must be at least 1.'],
     ['gone', binding.handle('ada', get('/nowhere')), 404, 'There is nothing there.'],
     ['forbidden', binding.handle('stranger', get('/')), 403, 'This is not for you.'],
-    ['stale', binding.handle('ada', post('/', { path: ['add'], input: { by: 1 } }, { 'if-match': `"${version}"` })), 412, 'The scene has changed since it was read.'],
+    ['stale', binding.handle('ada', post('/', { path: ['add'], input: { by: 1 } }, { 'libretto-at': version })), 412, 'The scene has changed since it was read.'],
     ['broken', binding.handle('ada', post('/', { path: ['fail'] })), 422, 'It did not work.'],
   ];
   for (const [code, pending, status, sentence] of rows) {
@@ -141,7 +150,7 @@ test('the reader\'s half asks the three requests over the binding and gives back
   const acted = await seated.act({ address: '/', path: ['add'], input: { by: 2 }, at: first.version, key: 'k1' });
   assert.equal(acted.taken, true);
   assert.deepEqual(acted.taken && acted.changes, [{ path: ['count'], set: 2 }]);
-  assert.equal(sent[1]?.headers['if-match'], `"${first.version}"`);
+  assert.equal(sent[1]?.headers['libretto-at'], first.version);
   assert.equal(sent[1]?.headers['idempotency-key'], 'k1');
   assert.equal(state.count, 2);
 
