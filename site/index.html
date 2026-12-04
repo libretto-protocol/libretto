@@ -18,8 +18,9 @@
     <a href="#doors">Every door</a>
     <a href="#earlier">Earlier work</a>
     <a href="#alternatives">Alternatives</a>
-    <a href="#open">Open questions</a>
+    <a href="#status">Status</a>
     <a href="library.html">The library</a>
+    <a href="../spec.md">The specification</a>
   </nav>
   <span class="status">Working draft · version 0</span>
 </div>
@@ -27,17 +28,16 @@
 <!-- The opening: the claim, and the one example everything else refers to. -->
 <section class="row hero">
   <div class="prose">
-    <div class="kicker">An explainer</div>
-    <h1>One scene to rule them all, and in the JSON bind them.</h1>
+    <h1>One scene to rule them all</h1>
+    <p class="tagline">and in the JSON bind them.</p>
     <p class="lead">An app has had two doors: an interface for people and an API for programs, written apart and drifting apart. Models are a third reader, and the protocols built for them repeat the drift. Libretto is a proposal to describe each scene of an app once, as what is so and what can be done, and to make every door from that one description.</p>
     <p>The problem is not new. A view's state apart from its drawing, one model drawn for people and served to machines, state that carries the actions available now: each has been proposed over the last quarter of a century, from the Presentation Model and Naked Objects to Fielding's hypermedia and the hypermedia formats that followed, and in the last two years again, for models. This proposal builds on that work (<a href="#earlier">earlier work</a>) and tries to add to it what 2026 asks for: one description read alike by people, models and programs (<a href="#new">what seems new</a>).</p>
     <p>A person reads the description through a face that draws it. A model reads it and answers with an action. A program reads it and calls one. None of them is given more than the others, and what one can do, the others can do.</p>
     <p class="note">This is a working draft for people who work on standards, published with running code. "Libretto" is a working name. A libretto is the words of an opera, apart from any staging of them.</p>
     <div class="cta">
       <a class="primary" href="showcase.html">See every door, live</a>
-      <a href="../spec.md">Read the specification</a>
       <a href="library.html">The library</a>
-      <a href="#open">What is not settled</a>
+      <a href="../spec.md">The specification</a>
     </div>
   </div>
   <div class="side"><div class="stick">
@@ -203,20 +203,20 @@
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>A server is three functions</span><span>TypeScript</span></div>
-<pre>interface Server&lt;Seat&gt; {
-  read(seat, {
+<pre><span class="kw">interface</span> Server&lt;Seat&gt; {
+  <span class="fn">read</span>(seat, {
     address,
     since?,
     wait?,
     settled?
   })
-  act(seat, {
+  <span class="fn">act</span>(seat, {
     address,
     path,
     input?,
     at?
   })
-  check(seat, {
+  <span class="fn">check</span>(seat, {
     address,
     path,
     input?
@@ -341,19 +341,19 @@
     <div class="block">
       <div class="label"><span>The app: the scene now, nothing more</span><span>TypeScript</span></div>
 <pre><span class="c">// The app says only what the scene is now, as a whole.</span>
-const app = (address, seat) =&gt; ({
-  tree: {
-    items: todos.map(todo =&gt; ({
-      id: todo.id,
-      text: todo.text,
-      done: action({ description: 'Marks it done.' },
-        () =&gt; { todo.done = true; }),
+<span class="kw">const</span> app = (address, seat) =&gt; ({
+  <span class="k">tree</span>: {
+    <span class="k">items</span>: todos.<span class="fn">map</span>(todo =&gt; ({
+      <span class="k">id</span>: todo.id,
+      <span class="k">text</span>: todo.text,
+      <span class="k">done</span>: <span class="fn">action</span>({ <span class="k">description</span>: <span class="s">'Marks it done.'</span> },
+        () =&gt; { todo.done = <span class="kw">true</span>; }),
     })),
   },
 });
 
 <span class="c">// The library does the rest: versions, differences, waits.</span>
-const server = serve(app);</pre>
+<span class="kw">const</span> server = <span class="fn">serve</span>(app);</pre>
     </div>
     <div class="block">
       <div class="label"><span>A reader that holds a version</span><span>HTTP</span></div>
@@ -449,14 +449,14 @@ Prefer: wait=25
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>A presenter</span><span>TypeScript</span></div>
-<pre>present(<span class="s">'/orders/{number}'</span>, ({ node, act, draw }) =&gt;
-  receipt({
-    items: node.items,
-    total: node.order.total,
+<pre><span class="fn">present</span>(<span class="s">'/orders/{number}'</span>, ({ node, act, draw }) =&gt;
+  <span class="fn">receipt</span>({
+    <span class="k">items</span>: node.items,
+    <span class="k">total</span>: node.order.total,
     <span class="c">// the only way to change anything: an action of the tree</span>
-    onRemove: item =&gt; act([<span class="s">'items'</span>, item.id, <span class="s">'remove'</span>]),
+    <span class="k">onRemove</span>: item =&gt; <span class="fn">act</span>([<span class="s">'items'</span>, item.id, <span class="s">'remove'</span>]),
     <span class="c">// what it does not draw, the face draws</span>
-    desk: draw(<span class="s">'desk'</span>, node.desk, [<span class="s">'desk'</span>]),
+    <span class="k">desk</span>: <span class="fn">draw</span>(<span class="s">'desk'</span>, node.desk, [<span class="s">'desk'</span>]),
   }));</pre>
     </div>
     <div class="block">
@@ -512,17 +512,17 @@ read
     </div>
     <div class="block">
       <div class="label"><span>The page offers its scene to an agent</span><span>WebMCP</span></div>
-<pre>document.modelContext.registerTool({
-  name: 'items.remove',
-  description: 'Takes this item out of the order.',
-  inputSchema: {
-    properties: {
-      _id: {
-        type: 'string'
+<pre>document.modelContext.<span class="fn">registerTool</span>({
+  <span class="k">name</span>: <span class="s">'items.remove'</span>,
+  <span class="k">description</span>: <span class="s">'Takes this item out of the order.'</span>,
+  <span class="k">inputSchema</span>: {
+    <span class="k">properties</span>: {
+      <span class="k">_id</span>: {
+        <span class="kw">type</span>: <span class="s">'string'</span>
       }
     }
   },
-  execute: ({ _id }) =&gt; act(['items', _id, 'remove']),
+  <span class="k">execute</span>: ({ _id }) =&gt; <span class="fn">act</span>([<span class="s">'items'</span>, _id, <span class="s">'remove'</span>]),
 }, {
   signal   <span class="c">// aborted when the scene no longer has it</span>
 });</pre>
@@ -781,21 +781,13 @@ Playwright MCP   github.com/microsoft/playwright-mcp</pre>
   </div></div>
 </section>
 
-<!-- Open questions. -->
-<section class="row" id="open">
+<!-- Status. -->
+<section class="row" id="status">
   <div class="prose">
-    <div class="kicker">10 · Open questions</div>
-    <h2>What is not settled</h2>
-    <ul>
-      <li><strong>The floor in a talk:</strong> whose turn it is and who is next, as state inside the talk.</li>
-      <li><strong>Who is here:</strong> to be shown as a named part, a list of the people in a scene, with no new request; noticing that someone has gone stays the server's.</li>
-      <li><strong>An answer of nothing:</strong> a reader saying it has read a version and does nothing, for a server that steps only when its readers have answered, as a test's clock does.</li>
-      <li><strong>A scene's words:</strong> titles, formats and translations for state belong in a schema of the state, never beside each value. A map carries one; how a reader without a map is given it is open.</li>
-      <li><strong>The name, and a media type.</strong> "Libretto" is a working name, already used by an unrelated project.</li>
-    </ul>
-    <h3>Status</h3>
+    <div class="kicker">10 · Status</div>
+    <h2>Status</h2>
     <p>A working draft, version 0, with three bindings written as drafts, a reference library with no dependency, written to run in a browser, in Node and in a bare JavaScript engine and so far tried in the first two, and one example app. Nothing is stable.</p>
-    <p><a href="../spec.md">The specification</a> · <a href="../bindings/http.md">HTTP</a> · <a href="../bindings/mcp.md">The Model Context Protocol</a> · <a href="../bindings/webmcp.md">WebMCP</a> · <a href="../open-questions.md">Every decision, and what is open</a> · <a href="showcase.html">The showcase</a></p>
+    <p><a href="../spec.md">The specification</a> · <a href="../bindings/http.md">HTTP</a> · <a href="../bindings/mcp.md">The Model Context Protocol</a> · <a href="../bindings/webmcp.md">WebMCP</a> · <a href="showcase.html">The showcase</a></p>
   </div>
   <div class="side"><div class="stick">
     <div class="block">

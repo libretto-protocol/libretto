@@ -16,6 +16,7 @@
     <a href="#start">The library</a>
     <a href="#reference">Every entry</a>
     <a href="showcase.html">Every door, live</a>
+    <a href="../spec.md">The specification</a>
   </nav>
   <span class="status">Working draft · version 0</span>
 </div>
@@ -32,28 +33,28 @@
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>The whole of an app, and its server</span><span>TypeScript</span></div>
-<pre>import { action, serve } from 'libretto';
-import { serveHttp } from 'libretto/node/http';
+<pre><span class="kw">import</span> { action, serve } <span class="kw">from</span> <span class="s">'libretto'</span>;
+<span class="kw">import</span> { serveHttp } <span class="kw">from</span> <span class="s">'libretto/node/http'</span>;
 
-let count = 0;
+<span class="kw">let</span> count = <span class="n">0</span>;
 
 <span class="c">// The app: what a seat sees at an address, now.</span>
-const app = () =&gt; ({
-  tree: {
+<span class="kw">const</span> app = () =&gt; ({
+  <span class="k">tree</span>: {
     count,
-    add: action({ description: 'Adds one.' }, () =&gt; {
-      count += 1;
+    <span class="k">add</span>: <span class="fn">action</span>({ <span class="k">description</span>: <span class="s">'Adds one.'</span> }, () =&gt; {
+      count += <span class="n">1</span>;
     }),
   },
 });
 
 <span class="c">// Versions, differences and waits: the library's.</span>
-const server = serve(app);
+<span class="kw">const</span> server = <span class="fn">serve</span>(app);
 
 <span class="c">// A browser face, a terminal's server and an API.</span>
-await serveHttp(server, {
-  port: 8789,
-  seat: () =&gt; 'me',
+<span class="kw">await</span> <span class="fn">serveHttp</span>(server, {
+  <span class="k">port</span>: <span class="n">8789</span>,
+  <span class="k">seat</span>: () =&gt; <span class="s">'me'</span>,
 });</pre>
     </div>
   </div></div>
@@ -73,41 +74,41 @@ await serveHttp(server, {
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>A scene with rows, a link and a talk</span><span>TypeScript</span></div>
-<pre>import { action, link, talk } from 'libretto';
+<pre><span class="kw">import</span> { action, link, talk } <span class="kw">from</span> <span class="s">'libretto'</span>;
 
-const tree = {
-  order: {
-    number: 42,
-    total: '38.00 EUR',
+<span class="kw">const</span> tree = {
+  <span class="k">order</span>: {
+    <span class="k">number</span>: <span class="n">42</span>,
+    <span class="k">total</span>: <span class="s">'38.00 EUR'</span>,
   },
-  customer: link('/customers/7', {
-    name: 'A. Reader',
+  <span class="k">customer</span>: <span class="fn">link</span>(<span class="s">'/customers/7'</span>, {
+    <span class="k">name</span>: <span class="s">'A. Reader'</span>,
   }),
-  items: order.items.map(item =&gt; ({
-    id: item.id,
-    name: item.name,
-    remove: action({
-      description: 'Takes this item out.',
-      off: paid ? 'The order is paid.' : undefined,
-    }, () =&gt; remove(item)),
+  <span class="k">items</span>: order.items.<span class="fn">map</span>(item =&gt; ({
+    <span class="k">id</span>: item.id,
+    <span class="k">name</span>: item.name,
+    <span class="k">remove</span>: <span class="fn">action</span>({
+      <span class="k">description</span>: <span class="s">'Takes this item out.'</span>,
+      <span class="k">off</span>: paid ? <span class="s">'The order is paid.'</span> : <span class="kw">undefined</span>,
+    }, () =&gt; <span class="fn">remove</span>(item)),
   })),
   <span class="c">// only the customer pays: absent for anyone else</span>
-  pay: seat === 'customer' ? action({
-    description: 'Pays for the order.',
-    effect: 'destroy',
-  }, () =&gt; pay()) : undefined,
-  desk: talk({
-    lines: lines,
-    say: action({
-      description: 'Asks the desk.',
-      input: {
-        type: 'object',
-        properties: {
-          line: { type: 'string' },
+  <span class="k">pay</span>: seat === <span class="s">'customer'</span> ? <span class="fn">action</span>({
+    <span class="k">description</span>: <span class="s">'Pays for the order.'</span>,
+    <span class="k">effect</span>: <span class="s">'destroy'</span>,
+  }, () =&gt; <span class="fn">pay</span>()) : <span class="kw">undefined</span>,
+  <span class="k">desk</span>: <span class="fn">talk</span>({
+    <span class="k">lines</span>: lines,
+    <span class="k">say</span>: <span class="fn">action</span>({
+      <span class="k">description</span>: <span class="s">'Asks the desk.'</span>,
+      <span class="k">input</span>: {
+        <span class="kw">type</span>: <span class="s">'object'</span>,
+        <span class="k">properties</span>: {
+          <span class="k">line</span>: { <span class="kw">type</span>: <span class="s">'string'</span> },
         },
-        required: ['line'],
+        <span class="k">required</span>: [<span class="s">'line'</span>],
       },
-    }, input =&gt; ask(input.line)),
+    }, input =&gt; <span class="fn">ask</span>(input.line)),
   }),
 };</pre>
     </div>
@@ -129,23 +130,23 @@ const tree = {
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>Outcomes</span><span>TypeScript</span></div>
-<pre>action({ title: 'Add an item', input: ADD }, input =&gt; {
-  if (!sold(input.name)) {
-    return {
-      refused: `The shop does not sell ${input.name}.`,
-      code: 'unknown',
+<pre><span class="fn">action</span>({ <span class="k">title</span>: <span class="s">'Add an item'</span>, <span class="k">input</span>: ADD }, input =&gt; {
+  <span class="kw">if</span> (!<span class="fn">sold</span>(input.name)) {
+    <span class="kw">return</span> {
+      <span class="k">refused</span>: <span class="s">`The shop does not sell ${input.name}.`</span>,
+      <span class="k">code</span>: <span class="s">'unknown'</span>,
     };
   }
-  const id = addItem(input);
-  return {
-    value: { id },
+  <span class="kw">const</span> id = <span class="fn">addItem</span>(input);
+  <span class="kw">return</span> {
+    <span class="k">value</span>: { id },
   };
 });
 
-action({ description: 'Starts an order.' }, () =&gt; {
-  const number = startOrder();
-  return {
-    moved: `/orders/${number}`,
+<span class="fn">action</span>({ <span class="k">description</span>: <span class="s">'Starts an order.'</span> }, () =&gt; {
+  <span class="kw">const</span> number = <span class="fn">startOrder</span>();
+  <span class="kw">return</span> {
+    <span class="k">moved</span>: <span class="s">`/orders/${number}`</span>,
   };
 });</pre>
     </div>
@@ -170,36 +171,36 @@ action({ description: 'Starts an order.' }, () =&gt; {
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>An app of several scenes</span><span>TypeScript</span></div>
-<pre>import { serve, type App } from 'libretto';
+<pre><span class="kw">import</span> { serve, <span class="kw">type</span> App } <span class="kw">from</span> <span class="s">'libretto'</span>;
 
-type Seat = 'customer' | 'clerk';
+<span class="kw">type</span> Seat = <span class="s">'customer'</span> | <span class="s">'clerk'</span>;
 
-const app: App&lt;Seat&gt; = (address, seat) =&gt; {
-  if (address === '/') {
-    return { moved: '/orders' };
+<span class="kw">const</span> <span class="k">app</span>: App&lt;Seat&gt; = (address, seat) =&gt; {
+  <span class="kw">if</span> (address === <span class="s">'/'</span>) {
+    <span class="kw">return</span> { <span class="k">moved</span>: <span class="s">'/orders'</span> };
   }
-  const order = findOrder(address);
-  if (order === undefined) {
-    return {
-      refused: 'There is no such order.',
-      code: 'gone',
+  <span class="kw">const</span> order = <span class="fn">findOrder</span>(address);
+  <span class="kw">if</span> (order === <span class="kw">undefined</span>) {
+    <span class="kw">return</span> {
+      <span class="k">refused</span>: <span class="s">'There is no such order.'</span>,
+      <span class="k">code</span>: <span class="s">'gone'</span>,
     };
   }
-  return {
-    tree: orderScene(order, seat),
-    busy: order.replying,
+  <span class="kw">return</span> {
+    <span class="k">tree</span>: <span class="fn">orderScene</span>(order, seat),
+    <span class="k">busy</span>: order.replying,
   };
 };
 
-const server = serve(app, {
-  after: (ms, run) =&gt; {
-    const timer = setTimeout(run, ms);
-    return () =&gt; clearTimeout(timer);
+<span class="kw">const</span> server = <span class="fn">serve</span>(app, {
+  <span class="k">after</span>: (ms, run) =&gt; {
+    <span class="kw">const</span> timer = <span class="fn">setTimeout</span>(run, ms);
+    <span class="kw">return</span> () =&gt; <span class="fn">clearTimeout</span>(timer);
   },
 });
 
 <span class="c">// a word of a reply was written</span>
-server.changed();</pre>
+server.<span class="fn">changed</span>();</pre>
     </div>
   </div></div>
 </section>
@@ -213,31 +214,31 @@ server.changed();</pre>
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>Declared once, used twice</span><span>TypeScript</span></div>
-<pre>import { action, LINK, type AppMap } from 'libretto';
+<pre><span class="kw">import</span> { action, LINK, <span class="kw">type</span> AppMap } <span class="kw">from</span> <span class="s">'libretto'</span>;
 
-const PAY = {
-  description: 'Pays for the order.',
-  effect: 'destroy',
+<span class="kw">const</span> PAY = {
+  <span class="k">description</span>: <span class="s">'Pays for the order.'</span>,
+  <span class="k">effect</span>: <span class="s">'destroy'</span>,
 };
 
-export const MAP: AppMap = {
-  title: 'A small shop',
-  scenes: {
-    '/orders/{number}': {
-      params: {
-        number: { type: 'integer' },
+<span class="kw">export</span> <span class="kw">const</span> <span class="k">MAP</span>: AppMap = {
+  <span class="k">title</span>: <span class="s">'A small shop'</span>,
+  <span class="k">scenes</span>: {
+    <span class="s">'/orders/{number}'</span>: {
+      <span class="k">params</span>: {
+        <span class="k">number</span>: { <span class="kw">type</span>: <span class="s">'integer'</span> },
       },
-      state: { … },
-      actions: {
-        pay: PAY,
-        'items[].remove': REMOVE,
+      <span class="k">state</span>: { … },
+      <span class="k">actions</span>: {
+        <span class="k">pay</span>: PAY,
+        <span class="s">'items[].remove'</span>: REMOVE,
       },
     },
   },
 };
 
 <span class="c">// in the scene's tree</span>
-pay: action({ ...PAY, off }, () =&gt; pay()),</pre>
+<span class="k">pay</span>: <span class="fn">action</span>({ ...PAY, off }, () =&gt; <span class="fn">pay</span>()),</pre>
     </div>
   </div></div>
 </section>
@@ -255,27 +256,27 @@ pay: action({ ...PAY, off }, () =&gt; pay()),</pre>
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>HTTP, with a face and a plain API</span><span>TypeScript</span></div>
-<pre>import { serveHttp } from 'libretto/node/http';
+<pre><span class="kw">import</span> { serveHttp } <span class="kw">from</span> <span class="s">'libretto/node/http'</span>;
 
-await serveHttp(server, {
-  port: 8787,
-  seat: headers =&gt; seatOf(headers.authorization),
-  presenters: 'examples/shop/presenters.ts',
-  map: MAP,
+<span class="kw">await</span> <span class="fn">serveHttp</span>(server, {
+  <span class="k">port</span>: <span class="n">8787</span>,
+  <span class="k">seat</span>: headers =&gt; <span class="fn">seatOf</span>(headers.authorization),
+  <span class="k">presenters</span>: <span class="s">'examples/shop/presenters.ts'</span>,
+  <span class="k">map</span>: MAP,
 });</pre>
     </div>
     <div class="block">
       <div class="label"><span>A model's host</span><span>TypeScript</span></div>
-<pre>import { mcp } from 'libretto';
-import { serveStdio } from 'libretto/node/stdio';
+<pre><span class="kw">import</span> { mcp } <span class="kw">from</span> <span class="s">'libretto'</span>;
+<span class="kw">import</span> { serveStdio } <span class="kw">from</span> <span class="s">'libretto/node/stdio'</span>;
 
-const binding = mcp(server, {
-  name: 'shop',
-  version: '1.0.0',
-  map: MAP,
+<span class="kw">const</span> binding = <span class="fn">mcp</span>(server, {
+  <span class="k">name</span>: <span class="s">'shop'</span>,
+  <span class="k">version</span>: <span class="s">'1.0.0'</span>,
+  <span class="k">map</span>: MAP,
 });
 
-await serveStdio(message =&gt; binding.handle('customer', message));</pre>
+<span class="kw">await</span> <span class="fn">serveStdio</span>(message =&gt; binding.<span class="fn">handle</span>(<span class="s">'customer'</span>, message));</pre>
     </div>
   </div></div>
 </section>
@@ -295,18 +296,18 @@ await serveStdio(message =&gt; binding.handle('customer', message));</pre>
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>The three functions</span><span>TypeScript</span></div>
-<pre>import type { Server } from 'libretto';
-import { difference, toJson, versionOf } from 'libretto';
+<pre><span class="kw">import</span> <span class="kw">type</span> { Server } <span class="kw">from</span> <span class="s">'libretto'</span>;
+<span class="kw">import</span> { difference, toJson, versionOf } <span class="kw">from</span> <span class="s">'libretto'</span>;
 
-const server: Server&lt;Seat&gt; = {
-  async read(seat, { address, since, wait, settled }) { … },
-  async act(seat, { address, path, input, at, key }) { … },
-  async check(seat, { address, path, input }) { … },
+<span class="kw">const</span> <span class="k">server</span>: Server&lt;Seat&gt; = {
+  <span class="kw">async</span> <span class="fn">read</span>(seat, { address, since, wait, settled }) { … },
+  <span class="kw">async</span> <span class="fn">act</span>(seat, { address, path, input, at, key }) { … },
+  <span class="kw">async</span> <span class="fn">check</span>(seat, { address, path, input }) { … },
 };
 
 <span class="c">// its three functions, asked as one seat</span>
-const problems = await conform(asOneSeat(server), {
-  start: ['/'],
+<span class="kw">const</span> problems = <span class="kw">await</span> <span class="fn">conform</span>(<span class="fn">asOneSeat</span>(server), {
+  <span class="k">start</span>: [<span class="s">'/'</span>],
 });</pre>
     </div>
   </div></div>
@@ -322,34 +323,34 @@ const problems = await conform(asOneSeat(server), {
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>A reader over HTTP</span><span>TypeScript</span></div>
-<pre>import { Reader, httpSeated } from 'libretto';
+<pre><span class="kw">import</span> { Reader, httpSeated } <span class="kw">from</span> <span class="s">'libretto'</span>;
 
-const send = async request =&gt; {
-  const response = await fetch(request.target, {
-    method: request.method,
-    headers: request.headers,
-    body: request.body,
-    cache: 'no-store',
+<span class="kw">const</span> send = <span class="kw">async</span> request =&gt; {
+  <span class="kw">const</span> response = <span class="kw">await</span> <span class="fn">fetch</span>(request.target, {
+    <span class="k">method</span>: request.method,
+    <span class="k">headers</span>: request.headers,
+    <span class="k">body</span>: request.body,
+    <span class="k">cache</span>: <span class="s">'no-store'</span>,
   });
-  return {
-    status: response.status,
-    headers: {},
-    body: await response.text(),
+  <span class="kw">return</span> {
+    <span class="k">status</span>: response.status,
+    <span class="k">headers</span>: {},
+    <span class="k">body</span>: <span class="kw">await</span> response.<span class="fn">text</span>(),
   };
 };
 
-const reader = new Reader(
-  httpSeated(send, { authorization: `Bearer ${token}` }),
-  '/orders/42',
+<span class="kw">const</span> reader = <span class="kw">new</span> <span class="fn">Reader</span>(
+  <span class="fn">httpSeated</span>(send, { <span class="k">authorization</span>: <span class="s">`Bearer ${token}`</span> }),
+  <span class="s">'/orders/42'</span>,
 );
 
-await reader.read();
-await reader.act(['items', 'b7', 'remove']);
+<span class="kw">await</span> reader.<span class="fn">read</span>();
+<span class="kw">await</span> reader.<span class="fn">act</span>([<span class="s">'items'</span>, <span class="s">'b7'</span>, <span class="s">'remove'</span>]);
 
 <span class="c">// follow it</span>
-for (;;) {
-  const seen = await reader.read({ wait: 25 });
-  draw(reader.tree, seen.changes);
+<span class="kw">for</span> (;;) {
+  <span class="kw">const</span> seen = <span class="kw">await</span> reader.<span class="fn">read</span>({ <span class="k">wait</span>: <span class="n">25</span> });
+  <span class="fn">draw</span>(reader.tree, seen.changes);
 }</pre>
     </div>
   </div></div>
@@ -365,21 +366,21 @@ for (;;) {
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>A face, with a presenter</span><span>TypeScript</span></div>
-<pre>import { mount, h } from 'libretto/web/face';
+<pre><span class="kw">import</span> { mount, h } <span class="kw">from</span> <span class="s">'libretto/web/face'</span>;
 
-mount(document.getElementById('app'), {
-  seated: reader,
-  address: '/orders/42',
-  presenters: {
-    '/orders/{number}': ({ node, act, draw }) =&gt;
-      h('div', { class: 'receipt' },
-        h('strong', {}, node.order.total),
-        ...node.items.map(item =&gt;
-          button('Remove', () =&gt;
-            act(['items', item.id, 'remove']))),
-        draw('desk', node.desk, ['desk'])),
+<span class="fn">mount</span>(document.<span class="fn">getElementById</span>(<span class="s">'app'</span>), {
+  <span class="k">seated</span>: reader,
+  <span class="k">address</span>: <span class="s">'/orders/42'</span>,
+  <span class="k">presenters</span>: {
+    <span class="s">'/orders/{number}'</span>: ({ node, act, draw }) =&gt;
+      <span class="fn">h</span>(<span class="s">'div'</span>, { <span class="kw">class</span>: <span class="s">'receipt'</span> },
+        <span class="fn">h</span>(<span class="s">'strong'</span>, {}, node.order.total),
+        ...node.items.<span class="fn">map</span>(item =&gt;
+          <span class="fn">button</span>(<span class="s">'Remove'</span>, () =&gt;
+            <span class="fn">act</span>([<span class="s">'items'</span>, item.id, <span class="s">'remove'</span>]))),
+        <span class="fn">draw</span>(<span class="s">'desk'</span>, node.desk, [<span class="s">'desk'</span>])),
   },
-  agent: true,   <span class="c">// offer the scene through WebMCP too</span>
+  <span class="k">agent</span>: <span class="kw">true</span>,   <span class="c">// offer the scene through WebMCP too</span>
 });</pre>
     </div>
   </div></div>
@@ -419,7 +420,7 @@ node examples/todo/server.ts
 node examples/shop/http.ts
 
 <span class="c"># a terminal on either</span>
-node node/terminal.ts http:<span class="c">//127.0.0.1:8789</span></pre>
+node node/terminal.ts http://127.0.0.1:8789</pre>
     </div>
   </div></div>
 </section>
