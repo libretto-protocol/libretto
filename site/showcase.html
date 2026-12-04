@@ -36,7 +36,9 @@
     <p class="muted">Drawn from the tree alone. Nothing here knows it is a shop.</p>
     <div id="face" class="frame"></div>
     <div class="code-label">The code for this door</div>
-    <pre class="code">mount(element, {
+    <pre class="code">import { mount } from 'libretto/web/face';
+
+mount(element, {
   seated: server.seat('customer'),
   address: '/orders/42',
   agent: true,   // and offer it through WebMCP
@@ -47,7 +49,9 @@
     <p class="muted">The shop draws an order its own way. It can do only what the tree offers; the desk is handed back to the face.</p>
     <div id="presenter" class="frame"></div>
     <div class="code-label">The code for this door</div>
-    <pre class="code">present('/orders/{number}', ({ node, act, draw }) =&gt;
+    <pre class="code">import { present } from 'libretto/web/present';
+
+present('/orders/{number}', ({ node, act, draw }) =&gt;
   receipt(node, {
     onRemove: item =&gt; act(['items', item.id, 'remove']),
     desk: draw('desk', node.desk, ['desk']),
@@ -58,7 +62,9 @@
     <p class="muted">The same session as the real terminal's. Try <code>/add Strainer</code>, <code>/items.remove 1</code>, <code>/desk</code>, <code>:help</code>.</p>
     <div id="terminal" class="frame"></div>
     <div class="code-label">The code for this door</div>
-    <pre class="code">mountTerminal(element, server.seat('customer'), '/orders/42');
+    <pre class="code">import { mountTerminal } from 'libretto/web/terminal';
+
+mountTerminal(element, server.seat('customer'), '/orders/42');
 
 // or, in a real terminal
 // node node/terminal.ts http://127.0.0.1:8787 /orders/42 --token customer</pre>
@@ -68,7 +74,10 @@
     <p class="muted">Made from the shop's map. A program needs to know nothing of Libretto: <code>GET /orders/42</code>, <code>POST /orders/42/add</code>. <a href="api.html" target="_blank" rel="noopener">Open it in Swagger UI ↗</a></p>
     <div id="api" class="frame"></div>
     <div class="code-label">The code for this door</div>
-    <pre class="code">const api = plain(server, SHOP_MAP);
+    <pre class="code">import { plain } from 'libretto/plain';
+import { serveHttp } from 'libretto/node/http';
+
+const api = plain(server, SHOP_MAP);
 
 await api.handle('customer', {
   method: 'POST',
@@ -84,7 +93,10 @@ await serveHttp(server, { port: 8787, seat, map: SHOP_MAP });</pre>
     <p class="muted">The messages a model's host sends. Locally, a real host starts the same app with <code>node examples/shop/stdio.ts</code>.</p>
     <div id="model" class="frame"></div>
     <div class="code-label">The code for this door</div>
-    <pre class="code">const binding = mcp(server, {
+    <pre class="code">import { mcp } from 'libretto/mcp';
+import { serveStdio } from 'libretto/node/stdio';
+
+const binding = mcp(server, {
   name: 'libretto-shop',
   version: '0.1.0',
   map: SHOP_MAP,
