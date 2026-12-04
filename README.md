@@ -61,7 +61,7 @@ Each part is an entry of its own and imports only what it uses. Two entries need
 | `libretto/terminal` | A face for a terminal, as plain code: a tree printed as lines a person reads, what changed since, and a typed line read as what it asks for. |
 | `libretto/tools` | A scene's actions as tools, one rule for every binding that offers a list of tools: names, a row's `id` as an argument, and a call back to a path. |
 | `libretto/map` | An app's map: every scene it can show, with what each holds and offers; the plain form of a tree; and a check that a tree fits its map. |
-| `libretto/plain` | The plain web API made from a map, for programs that know nothing of Libretto, and its OpenAPI document. |
+| `libretto/plain` | The plain web API made from a map, for programs that know nothing of Libretto, and its OpenAPI document. On Node, `serveHttp` also serves Swagger UI for it at `/.libretto/api`. |
 | `libretto/session` | The terminal face's session: what is printed and what a typed line does, shared by the real terminal and the one drawn in a page. |
 | `libretto/node/stdio` | The Model Context Protocol over a process's input and output, one message a line. The only entry that needs Node. |
 | `libretto/conformance` | A suite that drives any server through its three functions and says where it departs from the spec. |

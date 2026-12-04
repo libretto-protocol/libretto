@@ -156,7 +156,7 @@ An action's URL lies under its scene's address. Where an app has a scene at one 
 
 ### 8.5 The OpenAPI document
 
-The server offers the API's OpenAPI document (3.1) at `/.libretto/openapi.json`: a `GET` for each scene, with its parameters and its state's schema; a `POST` for each action, with its arguments' schema, its value's schema, its refusals by status, and `x-effect` where it has an effect. It is made from the map and from nothing else.
+The server offers the API's OpenAPI document (3.1) at `/.libretto/openapi.json`, and the reference library also serves Swagger UI for it at `/.libretto/api`: a `GET` for each scene, with its parameters and its state's schema; a `POST` for each action, with its arguments' schema, its value's schema, its refusals by status, and `x-effect` where it has an effect. It is made from the map and from nothing else.
 
 ## 8a. The face for a browser
 
