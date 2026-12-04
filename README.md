@@ -29,7 +29,7 @@ Not here yet: a face that draws a tree for a person, and an explainer.
 node node/site.ts
 ```
 
-Then open http://127.0.0.1:8788.
+Then open http://127.0.0.1:8788: the explainer ([site/index.html](site/index.html)), written for people who work on standards, its prose beside its code, with the showcase a link away.
 
 ## The library
 

@@ -152,5 +152,5 @@ Nothing is waiting now. Two things are to be chosen before anything is published
 - **WebMCP, still to do:** a try in a browser that has it (Chrome's origin trial needs a token), the draft's own sentences for its hints, and tests of the page's side, which needs a browser.
 - **Of the binding for the Model Context Protocol, still to do:** the protocol over HTTP with its headers and authorization, and trials in more hosts than the one that was tried once (its section 10).
 - **A reference library,** written from the spec's text alone, with one small app that is not Vili's, and then Vili's two example games. Vili means to take it as a dependency in place of its own code, and what that asks of the library is in [library-requirements.md](library-requirements.md).
-- **An explainer** for readers who work on standards, published with the running example.
+- **The explainer** is written ([site/index.html](site/index.html)), its earlier work checked at the sources on 4 December 2026; it waits for the author's reading, the public name, and a place to publish.
 - **A media type,** once the name is settled.

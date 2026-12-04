@@ -1,5 +1,5 @@
 /**
- * The site served for working on it: the showcase at `/`, and the library's source, the faces, the examples and the
+ * The site served for working on it: the explainer at `/`, the showcase beside it, and the library's source, the faces, the examples and the
  * site's own files by their place in this package, a TypeScript file with its types stripped as it is served, or as
  * it is written where `?raw` is asked. It serves no app: the showcase runs its app in the page.
  *
@@ -11,19 +11,20 @@ import { stripTypeScriptTypes } from 'node:module';
 
 const PACKAGE = new URL('../', import.meta.url);
 const port = Number(process.argv[2] ?? '8788');
-const TYPES: { readonly [extension: string]: string } = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', ts: 'text/javascript; charset=utf-8', json: 'application/json', svg: 'image/svg+xml' };
+const TYPES: { readonly [extension: string]: string } = { md: 'text/plain; charset=utf-8', html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', ts: 'text/javascript; charset=utf-8', json: 'application/json', svg: 'image/svg+xml' };
 
 createServer((request, response) => {
   void (async () => {
     const [path, query] = (request.url ?? '/').split('?') as [string, string | undefined];
-    // The showcase is at its own place, so that what it names beside itself is found there.
+    // The explainer is at its own place, so that what it names beside itself is found there.
     if (path === '/') {
-      response.writeHead(302, { location: '/site/showcase.html' });
+      response.writeHead(302, { location: '/site/index.html' });
       return response.end();
     }
     const wanted = path.slice(1);
     // Only these folders, and never a step up.
-    const match = /^(src|web|examples|site)\/([a-z0-9-]+\/)*[a-z0-9-]+\.(html|css|ts|json|svg)$/.exec(wanted);
+    // The specification and the bindings are read as they are written.
+    const match = /^(src|web|examples|site)\/([a-z0-9-]+\/)*[a-z0-9-]+\.(html|css|ts|json|svg)$/.exec(wanted) ?? /^(bindings\/)?[a-z0-9-]+\.(md)$/.exec(wanted);
     if (match === null) {
       response.writeHead(404, { 'content-type': 'text/plain' });
       return response.end('Not here.');
@@ -35,7 +36,7 @@ createServer((request, response) => {
       response.writeHead(404, { 'content-type': 'text/plain' });
       return response.end('Not here.');
     }
-    const extension = match[3] as string;
+    const extension = wanted.slice(wanted.lastIndexOf('.') + 1);
     const raw = query === 'raw';
     response.writeHead(200, { 'content-type': raw ? 'text/plain; charset=utf-8' : TYPES[extension] ?? 'text/plain', 'cache-control': 'no-cache' });
     response.end(extension === 'ts' && !raw ? stripTypeScriptTypes(text) : text);

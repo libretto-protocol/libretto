@@ -1,0 +1,82 @@
+/* The explainer: prose on the left, code on the right, section by section, as API documentation is laid out. */
+:root {
+  --page: #fbfbf9;
+  --ink: #1d1d1b;
+  --soft: #5d5d58;
+  --rule: #e4e3de;
+  --accent: #2f5fd0;
+  --code-bg: #15171c;
+  --code-ink: #dfe3ea;
+  --code-soft: #8b93a3;
+  --code-key: #9cc4ff;
+  --code-string: #b9e39b;
+  --code-mark: #f2b26b;
+  --code-rule: #262a33;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #121211;
+    --ink: #e9e9e6;
+    --soft: #a2a29b;
+    --rule: #2c2c28;
+    --accent: #8db0f5;
+    --code-bg: #0b0c0f;
+    --code-rule: #1f222a;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.65 Charter, "Iowan Old Style", Georgia, serif; }
+a { color: var(--accent); }
+code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+:not(pre) > code { font-size: .86em; background: color-mix(in srgb, var(--rule) 60%, transparent); padding: .05em .35em; border-radius: 4px; }
+.bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 18px; align-items: center; padding: 12px 24px; background: color-mix(in srgb, var(--page) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--rule); font: 14px system-ui, sans-serif; }
+.bar strong { font-size: 16px; }
+.bar nav { display: flex; gap: 16px; flex-wrap: wrap; }
+.bar a { text-decoration: none; color: var(--soft); }
+.bar a:hover { color: var(--accent); }
+.bar .status { margin-left: auto; color: var(--soft); }
+
+.row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-bottom: 1px solid var(--rule); }
+.prose { padding: 40px 48px; max-width: 760px; justify-self: end; width: 100%; }
+.side { background: var(--code-bg); color: var(--code-ink); padding: 40px 32px; }
+.side .stick { position: sticky; top: 72px; display: grid; gap: 18px; }
+.prose h1 { font: 700 40px/1.15 system-ui, sans-serif; letter-spacing: -.02em; margin: 0 0 16px; }
+.prose h2 { font: 700 24px/1.25 system-ui, sans-serif; margin: 0 0 14px; letter-spacing: -.01em; }
+.prose h3 { font: 600 17px/1.3 system-ui, sans-serif; margin: 26px 0 8px; }
+.prose p, .prose li { margin: 0 0 14px; }
+.prose ul, .prose ol { padding-left: 22px; margin: 0 0 14px; }
+.lead { font-size: 20px; color: var(--soft); }
+.kicker { font: 600 12px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .1em; color: var(--accent); margin-bottom: 8px; }
+.claim { border-left: 3px solid var(--accent); padding: 4px 0 4px 16px; margin: 20px 0; font-size: 18px; }
+.note { font-size: 14px; color: var(--soft); }
+table.compare { width: 100%; border-collapse: collapse; font: 14px/1.45 system-ui, sans-serif; margin: 8px 0 16px; }
+table.compare th, table.compare td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+table.compare th { color: var(--soft); font-weight: 600; }
+.refs { font-size: 14px; }
+.refs li { margin-bottom: 8px; }
+
+.block { border: 1px solid var(--code-rule); border-radius: 8px; overflow: hidden; }
+.block .label { display: flex; justify-content: space-between; padding: 6px 12px; font: 12px system-ui, sans-serif; color: var(--code-soft); border-bottom: 1px solid var(--code-rule); }
+.block pre { margin: 0; padding: 14px 14px; font-size: 13px; line-height: 1.55; overflow-x: auto; white-space: pre; }
+.side p { font: 13px/1.5 system-ui, sans-serif; color: var(--code-soft); margin: 0; }
+.k { color: var(--code-key); }
+.s { color: var(--code-string); }
+.m { color: var(--code-mark); }
+.c { color: var(--code-soft); }
+
+.hero .prose { padding-top: 72px; padding-bottom: 64px; }
+.cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; font: 15px system-ui, sans-serif; }
+.cta a { padding: 9px 16px; border-radius: 8px; border: 1px solid var(--accent); text-decoration: none; }
+.cta a.primary { background: var(--accent); color: var(--page); }
+
+@media (max-width: 980px) {
+  .row { grid-template-columns: minmax(0, 1fr); }
+  .prose { padding: 28px 16px; justify-self: stretch; max-width: none; }
+  .side { padding: 20px 16px 28px; }
+  .side .stick { position: static; }
+  .prose h1 { font-size: 32px; }
+  .bar { padding: 10px 16px; }
+  .bar nav { display: none; }
+}
