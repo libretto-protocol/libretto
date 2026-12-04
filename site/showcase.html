@@ -21,7 +21,14 @@
   </nav>
   <span class="status">Working draft · version 0</span>
 </header>
-<p class="intro muted">One app, the example shop, running in this page. Every door reads the same app: do something through one, and watch the log and the other doors. Choose a door; its code is under it.</p>
+<div class="intro">
+  <p class="muted">One app, the example shop, running in this page. Every door reads the same app: do something through one, and watch the log and the other doors. Each door's code is beside it.</p>
+  <button type="button" class="show-app" aria-expanded="false" aria-controls="app-code">Show the app's code</button>
+  <div id="app-code" class="app-code" hidden>
+    <div class="code-label"><code>examples/shop/app.ts</code>: the app, its map, and what each action does. The page runs this very file.</div>
+    <pre class="code" data-source="../examples/shop/app.ts"></pre>
+  </div>
+</div>
 
 <main class="doors">
   <div class="tabs" role="tablist" aria-label="Doors">
@@ -34,49 +41,66 @@
     <button role="tab" id="tab-react" aria-controls="door-react" aria-selected="false" data-door="react">React</button>
   </div>
   <section class="door" role="tabpanel" id="door-face" aria-labelledby="tab-face">
-    <h2>A person, through the browser face</h2>
-    <p class="muted">Drawn from the tree alone. Nothing here knows it is a shop.</p>
-    <div id="face" class="frame"></div>
-    <div class="code-label">The code for this door</div>
-    <pre class="code">import { mount } from 'libretto/web/face';
+    <div class="door-main">
+      <h2>A person, through the browser face</h2>
+      <p class="muted">Drawn from the tree alone. Nothing here knows it is a shop.</p>
+      <div id="face" class="frame"></div>
+      </div>
+    <div class="door-code">
+      <div class="code-label">The code for this door</div>
+      <pre class="code">import { mount } from 'libretto/web/face';
 
 mount(element, {
   seated: server.seat('customer'),
   address: '/orders/42',
   agent: true,   // and offer it through WebMCP
 });</pre>
+    </div>
   </section>
   <section class="door" role="tabpanel" id="door-presenter" aria-labelledby="tab-presenter" hidden>
-    <h2>A person, through the app's own presenter</h2>
-    <p class="muted">The shop draws an order its own way. It can do only what the tree offers; the desk is handed back to the face.</p>
-    <div id="presenter" class="frame"></div>
-    <div class="code-label">The code for this door</div>
-    <pre class="code">import { present } from 'libretto/web/present';
+    <div class="door-main">
+      <h2>A person, through the app's own presenter</h2>
+      <p class="muted">The shop draws an order its own way. It can do only what the tree offers; the desk is handed back to the face.</p>
+      <div id="presenter" class="frame"></div>
+      </div>
+    <div class="door-code">
+      <div class="code-label">The code for this door</div>
+      <pre class="code">import { present } from 'libretto/web/present';
 
 present('/orders/{number}', ({ node, act, draw }) =&gt;
   receipt(node, {
-    onRemove: item =&gt; act(['items', item.id, 'remove']),
-    desk: draw('desk', node.desk, ['desk']),
+      onRemove: item =&gt; act(['items', item.id, 'remove']),
+      desk: draw('desk', node.desk, ['desk']),
   }));</pre>
+      <div class="code-label"><code>examples/shop/presenters.ts</code>, the presenter in full</div>
+      <pre class="code" data-source="../examples/shop/presenters.ts"></pre>
+    </div>
   </section>
   <section class="door" role="tabpanel" id="door-terminal" aria-labelledby="tab-terminal" hidden>
-    <h2>A person, at a terminal</h2>
-    <p class="muted">The same session as the real terminal's. Try <code>/add Strainer</code>, <code>/items.remove 1</code>, <code>/desk</code>, <code>:help</code>.</p>
-    <div id="terminal" class="frame"></div>
-    <div class="code-label">The code for this door</div>
-    <pre class="code">import { mountTerminal } from 'libretto/web/terminal';
+    <div class="door-main">
+      <h2>A person, at a terminal</h2>
+      <p class="muted">The same session as the real terminal's. Try <code>/add Strainer</code>, <code>/items.remove 1</code>, <code>/desk</code>, <code>:help</code>.</p>
+      <div id="terminal" class="frame"></div>
+      </div>
+    <div class="door-code">
+      <div class="code-label">The code for this door</div>
+      <pre class="code">import { mountTerminal } from 'libretto/web/terminal';
 
 mountTerminal(element, server.seat('customer'), '/orders/42');
 
 // or, in a real terminal
 // node node/terminal.ts http://127.0.0.1:8787 /orders/42 --token customer</pre>
+    </div>
   </section>
   <section class="door" role="tabpanel" id="door-api" aria-labelledby="tab-api" hidden>
-    <h2>A program, through the plain web API</h2>
-    <p class="muted">Made from the shop's map. A program needs to know nothing of Libretto: <code>GET /orders/42</code>, <code>POST /orders/42/add</code>. <a href="api.html" target="_blank" rel="noopener">Open it in Swagger UI ↗</a></p>
-    <div id="api" class="frame"></div>
-    <div class="code-label">The code for this door</div>
-    <pre class="code">import { createServer } from 'node:http';
+    <div class="door-main">
+      <h2>A program, through the plain web API</h2>
+      <p class="muted">Made from the shop's map. A program needs to know nothing of Libretto: <code>GET /orders/42</code>, <code>POST /orders/42/add</code>. <a href="api.html" target="_blank" rel="noopener">Open it in Swagger UI ↗</a></p>
+      <div id="api" class="frame"></div>
+      </div>
+    <div class="door-code">
+      <div class="code-label">The code for this door</div>
+      <pre class="code">import { createServer } from 'node:http';
 import { plain } from 'libretto/plain';
 import { handler } from 'libretto/http';
 
@@ -90,13 +114,17 @@ await api.handle('customer', {
 
 // or over the network, on Node's own server
 createServer(handler(server, { seat, map: SHOP_MAP })).listen(8787);</pre>
+    </div>
   </section>
   <section class="door" role="tabpanel" id="door-model" aria-labelledby="tab-model" hidden>
-    <h2>A model, through the Model Context Protocol</h2>
-    <p class="muted">The messages a model's host sends. Locally, a real host starts the same app with <code>node examples/shop/stdio.ts</code>.</p>
-    <div id="model" class="frame"></div>
-    <div class="code-label">The code for this door</div>
-    <pre class="code">import { mcp } from 'libretto/mcp';
+    <div class="door-main">
+      <h2>A model, through the Model Context Protocol</h2>
+      <p class="muted">The messages a model's host sends. Locally, a real host starts the same app with <code>node examples/shop/stdio.ts</code>.</p>
+      <div id="model" class="frame"></div>
+      </div>
+    <div class="door-code">
+      <div class="code-label">The code for this door</div>
+      <pre class="code">import { mcp } from 'libretto/mcp';
 import { serveStdio } from 'libretto/stdio';
 
 const binding = mcp(server, {
@@ -106,61 +134,59 @@ const binding = mcp(server, {
 });
 
 await serveStdio(message =&gt; binding.handle('customer', message));</pre>
+    </div>
   </section>
   <section class="door" role="tabpanel" id="door-webmcp" aria-labelledby="tab-webmcp" hidden>
-    <h2>An agent in the browser, through WebMCP</h2>
-    <p class="muted">The face offers the scene it shows as tools, and takes them back as the scene changes.</p>
-    <div id="webmcp" class="frame"></div>
-    <div class="code-label">The code for this door</div>
-    <pre class="code">mount(element, {
+    <div class="door-main">
+      <h2>An agent in the browser, through WebMCP</h2>
+      <p class="muted">The face offers the scene it shows as tools, and takes them back as the scene changes.</p>
+      <div id="webmcp" class="frame"></div>
+      </div>
+    <div class="door-code">
+      <div class="code-label">The code for this door</div>
+      <pre class="code">mount(element, {
   seated,
   address: '/orders/42',
   agent: true,
 });
 // each of the scene's actions is a tool, registered
 // with document.modelContext and taken back as it goes</pre>
+    </div>
   </section>
   <section class="door" role="tabpanel" id="door-react" aria-labelledby="tab-react" hidden>
-    <h2>A person, through the app's own React client</h2>
-    <p class="muted">Written as a React team writes a client: its own components, look and routes, and the scenes for what to show and what can be done. A button is off with the server's sentence, a form is checked by the server, and the page follows what other doors do. <a href="../examples/react/README.md">Its README</a>.</p>
-    <div id="react" class="frame"></div>
-    <div class="code-label">The code for this door</div>
-    <pre class="code">import { useScene } from './libretto';
+    <div class="door-main">
+      <h2>A person, through the app's own React client</h2>
+      <p class="muted">Written as a React team writes a client: its own components, look and routes, and the scenes for what to show and what can be done. A button is off with the server's sentence, a form is checked by the server, and the page follows what other doors do. <a href="../examples/react/README.md">Its README</a>.</p>
+      <div id="react" class="frame"></div>
+      </div>
+    <div class="door-code">
+      <div class="code-label">The code for this door</div>
+      <pre class="code">import { useScene } from './libretto';
 
 function Order({ number }) {
   const { tree, act } = useScene(`/orders/${number}`);
   if (tree === undefined) return null;
   return (
-    &lt;&gt;
-      &lt;h1&gt;Order {tree.order.number}&lt;/h1&gt;
-      {tree.items.map(item =&gt; (
-        &lt;Row key={item.id} item={item}
-          onRemove={() =&gt; act(['items', item.id, 'remove'])} /&gt;
-      ))}
-      &lt;button disabled={tree.pay.off !== undefined}
-        title={tree.pay.off}
-        onClick={() =&gt; act(['pay'])}&gt;
-        Pay {tree.order.total}
-      &lt;/button&gt;
-    &lt;/&gt;
+      &lt;&gt;
+        &lt;h1&gt;Order {tree.order.number}&lt;/h1&gt;
+        {tree.items.map(item =&gt; (
+          &lt;Row key={item.id} item={item}
+            onRemove={() =&gt; act(['items', item.id, 'remove'])} /&gt;
+        ))}
+        &lt;button disabled={tree.pay.off !== undefined}
+          title={tree.pay.off}
+          onClick={() =&gt; act(['pay'])}&gt;
+          Pay {tree.order.total}
+        &lt;/button&gt;
+      &lt;/&gt;
   );
 }</pre>
+    </div>
   </section>
 
   <section class="door wide">
     <h2>What was done, through which door</h2>
     <ol id="log" class="log"></ol>
-  </section>
-
-  <section class="door wide">
-    <h2>The app's source</h2>
-    <p class="muted">The page runs these very files, so what is shown is what runs; reload to see an edit.</p>
-    <div class="tabs" role="tablist" aria-label="Source files">
-      <button role="tab" id="tab-app" aria-controls="src-app" aria-selected="true" data-door="src-app" data-group="source"><code>app.ts</code> the app, its map, what each action does</button>
-      <button role="tab" id="tab-presenters" aria-controls="src-presenters" aria-selected="false" data-door="src-presenters" data-group="source"><code>presenters.ts</code> the shop's own presenter</button>
-    </div>
-    <pre class="code source" id="src-app" role="tabpanel" aria-labelledby="tab-app" data-source="../examples/shop/app.ts"></pre>
-    <pre class="code source" id="src-presenters" role="tabpanel" aria-labelledby="tab-presenters" data-source="../examples/shop/presenters.ts" hidden></pre>
   </section>
 </main>
 </body>

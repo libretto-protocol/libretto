@@ -207,6 +207,17 @@ for (const element of document.querySelectorAll<HTMLElement>('[data-source]')) {
 // The code beside each door.
 for (const element of document.querySelectorAll<HTMLElement>('pre.code:not([data-source])')) show(element, element.textContent ?? '');
 
+// The app's own code, shown and hidden at the top of the page.
+{
+  const button = document.querySelector<HTMLButtonElement>('.show-app') as HTMLButtonElement;
+  const panel = document.getElementById('app-code') as HTMLElement;
+  button.addEventListener('click', () => {
+    panel.hidden = !panel.hidden;
+    button.setAttribute('aria-expanded', String(!panel.hidden));
+    button.textContent = panel.hidden ? 'Show the app\'s code' : 'Hide the app\'s code';
+  });
+}
+
 // Tabs: the chosen one's panel is shown and the others are hidden, still running. The doors' choice is kept in the address.
 for (const list of document.querySelectorAll<HTMLElement>('[role="tablist"]')) {
   const tabs = [...list.querySelectorAll<HTMLElement>('[role="tab"]')];
