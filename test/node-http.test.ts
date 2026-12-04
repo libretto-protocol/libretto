@@ -103,3 +103,57 @@ test('over a Unix domain socket a scene is read, and followed as a stream that a
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+/** One request over a socket, its body as text. */
+function raw(socket: string, path: string, headers: { readonly [name: string]: string }): Promise<{ status: number; type: string; body: string }> {
+  return new Promise((resolve, reject) => {
+    const asked = request({ socketPath: socket, path, headers }, response => {
+      let text = '';
+      response.setEncoding('utf8');
+      response.on('data', (chunk: string) => { text += chunk; });
+      response.on('end', () => resolve({ status: response.statusCode ?? 0, type: String(response.headers['content-type'] ?? ''), body: text }));
+    });
+    asked.on('error', reject);
+    asked.end();
+  });
+}
+
+test('a browser that asks for a page is given the face at a scene\'s address, with its own files, and nothing else of the disk', async () => {
+  const app: App<string> = () => ({ tree: { count: 0 } });
+  const server = serve(app);
+  const dir = mkdtempSync(join(tmpdir(), 'libretto-'));
+  const seat = (headers: { readonly [name: string]: string | undefined }): string | undefined => headers.authorization === 'Bearer ada' ? 'ada' : undefined;
+  const node = await serveHttp(server, { socket: join(dir, 's'), seat });
+  const bare = await serveHttp(server, { socket: join(dir, 'b'), seat, face: false });
+  try {
+    const socket = join(dir, 's');
+    // The page needs no seat, since it holds nothing of the scene; the JSON at the same address still does.
+    const page = await raw(socket, '/orders/42', { accept: 'text/html,application/xhtml+xml' });
+    assert.equal(page.status, 200);
+    assert.match(page.type, /^text\/html/);
+    assert.match(page.body, /<script type="module" src="\/\.libretto\/web\/face\.ts"><\/script>/);
+    const json = await raw(socket, '/', { accept: 'application/json', authorization: 'Bearer ada' });
+    assert.equal(json.status, 200);
+    assert.deepEqual((JSON.parse(json.body) as JsonGroup).tree, { count: 0 });
+
+    const script = await raw(socket, '/.libretto/src/apply.ts', {});
+    assert.equal(script.status, 200);
+    assert.match(script.type, /^text\/javascript/);
+    assert.match(script.body, /export function apply\(/);
+    assert.doesNotMatch(script.body, /import type|: JsonGroup|readonly Change\[\]/);
+    assert.match((await raw(socket, '/.libretto/web/face.css', {})).type, /^text\/css/);
+
+    for (const path of ['/.libretto/../package.json', '/.libretto/src/../package.json', '/.libretto/test/helpers.ts', '/.libretto/src/nothing.ts', '/.libretto/node/http.ts']) assert.equal((await raw(socket, path, {})).status, 404, path);
+
+    // With the face off, a browser is answered as any reader, and the face's files are not there.
+    assert.equal((await raw(join(dir, 'b'), '/', { accept: 'text/html' })).status, 401);
+    // The prefix is then an address like any other, answered by the app and never by a file.
+    const asScene = await raw(join(dir, 'b'), '/.libretto/src/apply.ts', { authorization: 'Bearer ada' });
+    assert.match(asScene.type, /^application\/json/);
+    assert.deepEqual((JSON.parse(asScene.body) as JsonGroup).tree, { count: 0 });
+  } finally {
+    await new Promise(resolve => { node.closeAllConnections(); node.close(resolve); });
+    await new Promise(resolve => { bare.closeAllConnections(); bare.close(resolve); });
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
