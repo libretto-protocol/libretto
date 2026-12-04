@@ -258,18 +258,33 @@ server.<span class="fn">changed</span>();</pre>
     <div class="block">
       <div class="label"><span>HTTP, with a face and a plain API</span><span>TypeScript</span></div>
 <pre><span class="kw">import</span> { createServer } <span class="kw">from</span> <span class="s">'node:http'</span>;
+<span class="kw">import</span> { serve } <span class="kw">from</span> <span class="s">'libretto'</span>;
 <span class="kw">import</span> { handler } <span class="kw">from</span> <span class="s">'libretto/http'</span>;
+<span class="c">// the app and its map, from the sections above</span>
+<span class="kw">import</span> { app, MAP } <span class="kw">from</span> <span class="s">'./shop.ts'</span>;
+
+<span class="c">// the library's server for it: versions, differences, waits</span>
+<span class="kw">const</span> server = <span class="fn">serve</span>(app);
+
+<span class="c">// who a request comes from: a real app checks a credential</span>
+<span class="kw">const</span> seat = headers =&gt;
+  headers.authorization === <span class="s">'Bearer clerk'</span> ? <span class="s">'clerk'</span> : <span class="s">'customer'</span>;
 
 <span class="fn">createServer</span>(<span class="fn">handler</span>(server, {
-  <span class="k">seat</span>: headers =&gt; <span class="fn">seatOf</span>(headers.authorization),
+  seat,
   <span class="k">presenters</span>: <span class="s">'examples/shop/presenters.ts'</span>,
   <span class="k">map</span>: MAP,
 })).<span class="fn">listen</span>(<span class="n">8787</span>);</pre>
     </div>
     <div class="block">
       <div class="label"><span>A model's host</span><span>TypeScript</span></div>
-<pre><span class="kw">import</span> { mcp } <span class="kw">from</span> <span class="s">'libretto'</span>;
+<pre><span class="kw">import</span> { mcp, serve } <span class="kw">from</span> <span class="s">'libretto'</span>;
 <span class="kw">import</span> { serveStdio } <span class="kw">from</span> <span class="s">'libretto/stdio'</span>;
+<span class="c">// the app and its map, from the sections above</span>
+<span class="kw">import</span> { app, MAP } <span class="kw">from</span> <span class="s">'./shop.ts'</span>;
+
+<span class="c">// the library's server for it: versions, differences, waits</span>
+<span class="kw">const</span> server = <span class="fn">serve</span>(app);
 
 <span class="kw">const</span> binding = <span class="fn">mcp</span>(server, {
   <span class="k">name</span>: <span class="s">'shop'</span>,
@@ -298,7 +313,7 @@ server.<span class="fn">changed</span>();</pre>
     <div class="block">
       <div class="label"><span>The three functions</span><span>TypeScript</span></div>
 <pre><span class="kw">import</span> <span class="kw">type</span> { Server } <span class="kw">from</span> <span class="s">'libretto'</span>;
-<span class="kw">import</span> { difference, toJson, versionOf } <span class="kw">from</span> <span class="s">'libretto'</span>;
+<span class="kw">import</span> { conform, difference, toJson, versionOf } <span class="kw">from</span> <span class="s">'libretto'</span>;
 
 <span class="kw">const</span> <span class="k">server</span>: Server&lt;Seat&gt; = {
   <span class="kw">async</span> <span class="fn">read</span>(seat, { address, since, wait, settled }) { … },
@@ -307,7 +322,11 @@ server.<span class="fn">changed</span>();</pre>
 };
 
 <span class="c">// its three functions, asked as one seat</span>
-<span class="kw">const</span> problems = <span class="kw">await</span> <span class="fn">conform</span>(<span class="fn">asOneSeat</span>(server), {
+<span class="kw">const</span> problems = <span class="kw">await</span> <span class="fn">conform</span>({
+  <span class="fn">read</span>: request =&gt; server.<span class="fn">read</span>(<span class="s">'me'</span>, request),
+  <span class="fn">act</span>: request =&gt; server.<span class="fn">act</span>(<span class="s">'me'</span>, request),
+  <span class="fn">check</span>: request =&gt; server.<span class="fn">check</span>(<span class="s">'me'</span>, request),
+}, {
   <span class="k">start</span>: [<span class="s">'/'</span>],
 });</pre>
     </div>
@@ -369,8 +388,14 @@ server.<span class="fn">changed</span>();</pre>
       <div class="label"><span>A face, with a presenter</span><span>TypeScript</span></div>
 <pre><span class="kw">import</span> { mount, h } <span class="kw">from</span> <span class="s">'libretto/web/face'</span>;
 
+<span class="kw">const</span> button = (label, onClick) =&gt; {
+  <span class="kw">const</span> element = <span class="fn">h</span>(<span class="s">'button'</span>, {}, label);
+  element.onclick = onClick;
+  <span class="kw">return</span> element;
+};
+
 <span class="fn">mount</span>(document.<span class="fn">getElementById</span>(<span class="s">'app'</span>), {
-  <span class="k">seated</span>: reader,
+  <span class="k">seated</span>: reader,   <span class="c">// the reader above</span>
   <span class="k">address</span>: <span class="s">'/orders/42'</span>,
   <span class="k">presenters</span>: {
     <span class="s">'/orders/{number}'</span>: ({ node, act, draw }) =&gt;
