@@ -251,3 +251,35 @@ test('a read that waits on a view is held while only the rest of the scene chang
   assert.ok(applied.ok);
   assert.deepEqual(applied.value, { desk: { $: 'talk', lines: [line('l3'), line('l4')] } });
 });
+
+test('an act sent again with its key is answered as it was and done once, and a refusal before doing anything is not kept', async () => {
+  const state = { count: 0, open: false };
+  const app: App<string> = () => ({
+    tree: {
+      count: state.count,
+      add: action({ description: 'Adds one.', off: state.open ? undefined : 'It is closed.' }, () => { state.count += 1; }),
+      reset: action({ description: 'Resets.' }, () => { state.count = 0; }),
+    },
+  });
+  const server = serve(app);
+
+  // Refused while off: the key is not kept, so the same act once it is on is done.
+  const closed = await server.act('ada', { address: '/', path: ['add'], key: 'k1' });
+  assert.equal(closed.taken, false);
+  state.open = true;
+  const first = await server.act('ada', { address: '/', path: ['add'], key: 'k1' });
+  const again = await server.act('ada', { address: '/', path: ['add'], key: 'k1' });
+  assert.equal(first.taken, true);
+  assert.deepEqual(again, first);
+  assert.equal(state.count, 1);
+
+  // The same key for another action is refused, and another seat may use the same key.
+  assert.deepEqual(await server.act('ada', { address: '/', path: ['reset'], key: 'k1' }), { taken: false, sentence: 'This key was sent with another action.', code: 'invalid' });
+  assert.equal((await server.act('bea', { address: '/', path: ['add'], key: 'k1' })).taken, true);
+  assert.equal(state.count, 2);
+
+  // Without a key an act is done each time it is sent.
+  await server.act('ada', { address: '/', path: ['add'] });
+  await server.act('ada', { address: '/', path: ['add'] });
+  assert.equal(state.count, 4);
+});
