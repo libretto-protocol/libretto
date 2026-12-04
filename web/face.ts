@@ -13,6 +13,7 @@ import { httpSeated, type HttpRequest, type HttpResponse } from '../src/http.ts'
 import { get, isList, isObject, keysOf, partName } from '../src/json.ts';
 import { Reader } from '../src/reader.ts';
 import type { ActAnswer, Json, JsonGroup, Path } from '../src/types.ts';
+import { offer } from './webmcp.ts';
 
 type Draft = { [argument: string]: string | boolean | string[] };
 type Said = { readonly sentence?: string; readonly issues?: { readonly [argument: string]: string }; readonly good?: string };
@@ -405,7 +406,32 @@ function draw(): void {
     }
   }
   [...root.querySelectorAll('.lines')].forEach((element, index) => { if (scrolls[index] !== false) element.scrollTop = element.scrollHeight; });
+  offer(agentPage, refused !== undefined || unknownSeat);
 }
+
+/** The page as an agent in the browser reaches it through WebMCP: what it shows, and the same acts a person makes. */
+const agentPage = {
+  address: () => reader.address,
+  tree: () => reader.tree,
+  version: () => reader.version,
+  act: async (path: Path, input: JsonGroup, destroy: boolean): Promise<Json> => {
+    if (destroy && !confirm('An agent asks to do something that cannot be undone. Let it?')) return { taken: false, sentence: 'The person at the page said no.', code: 'declined' };
+    const answer = await reader.act(path, input);
+    if (answer.taken && answer.moved !== undefined) {
+      history.pushState({}, '', answer.moved);
+      generation++;
+      await load();
+    } else {
+      if (answer.taken && (reader.tree === undefined || answer.changes === undefined)) await reader.read();
+      draw();
+    }
+    return answer as unknown as Json;
+  },
+  open: async (address: string): Promise<Json> => {
+    await go(address);
+    return refused !== undefined ? { sentence: refused } : { address: reader.address, version: reader.version ?? null, tree: reader.tree ?? null };
+  },
+};
 
 function askSeat(): void {
   const given = prompt('Your token for this app (sent as Authorization: Bearer). Leave it empty to forget it.', tokenOf() ?? '');

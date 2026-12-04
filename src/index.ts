@@ -17,5 +17,6 @@ export { Reader, type Seen } from './reader.ts';
 export { overText } from './text.ts';
 export { http, httpSeated, tagOf, versionOfTag, type HttpBinding, type HttpOptions, type HttpRequest, type HttpResponse, type ReadOf } from './http.ts';
 export { ask, changedText, commandLines, commands, helpText, pageText, sections, talkLines, talkText, words, wrap, type Asked, type Command, type Style, type StyleKind } from './terminal.ts';
+export { callOf, toolsOf, type ToolOf, type ToolRule } from './tools.ts';
 export { REVISIONS, mcp, type McpBinding, type McpOptions, type McpResult, type McpTool } from './mcp.ts';
 export { conform, type ConformOptions } from './conformance.ts';

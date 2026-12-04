@@ -593,11 +593,11 @@ A link is state. Opening it is a read of its address (6.1) and changes nothing. 
 
 ## 8. Bindings
 
-A binding says how the requests of section 6 travel over one transport. Each is a document of its own. Three are intended, and two are written, as working drafts: [bindings/http.md](bindings/http.md) and [bindings/mcp.md](bindings/mcp.md).
+A binding says how the requests of section 6 travel over one transport. Each is a document of its own. Three are intended, and all three are written, as working drafts: [bindings/http.md](bindings/http.md), [bindings/mcp.md](bindings/mcp.md) and [bindings/webmcp.md](bindings/webmcp.md).
 
 - **HTTP:** an address is a resource. A read is a `GET`, an act is a `POST`, and a refusal maps to a problem document (RFC 9457). A scene's changes may be followed as an event stream. An app that declares its routes may also be offered as a plain web API with an OpenAPI document; that form is not written.
 - **The Model Context Protocol:** four tools that are the same in every app carry the three requests, and a scene's state is what a tool answers. A scene whose address is known ahead may also offer its actions as tools of their own, each with its `input` as the tool's schema, an action in a row being one tool for its list.
-- **WebMCP:** a page registers the open scene's actions as its tools, and takes them back as the scene changes.
+- **WebMCP:** a page registers the open scene's actions as its tools, and takes them back as the scene changes, beside three that are always there: read the scene, open another, and act by a path.
 
 A description of everything an app could ever show (its addresses, each scene's state as a schema, each action's signature) would let a binding offer a fixed list of tools and a generated API document. It is not part of version 0.
 

@@ -14,9 +14,10 @@ The design comes from Vili, a platform of apps, in whose engine it was worked ou
 - [library-requirements.md](library-requirements.md): what the first adopter needs of the library.
 
 - [bindings/http.md](bindings/http.md): how the requests travel over HTTP, over a port or a Unix domain socket, with a live stream of a scene's changes.
+- [bindings/webmcp.md](bindings/webmcp.md): how a page that shows a scene offers its actions as tools to an agent in the browser.
 - [bindings/mcp.md](bindings/mcp.md): how the requests travel over the Model Context Protocol, so that a model reads a scene and acts in it.
 
-Not here yet: the plain web API made from an app's declared routes, the binding for WebMCP, a face that draws a tree for a person, and an explainer.
+Not here yet: the plain web API made from an app's declared routes, a face that draws a tree for a person, and an explainer.
 
 "Libretto" is a working name, and no licence has been chosen. Both are settled before anything is published.
 
@@ -48,6 +49,7 @@ Each part is an entry of its own and imports only what it uses. Two entries need
 | `libretto/http` | The binding for HTTP, for readers that know Libretto: a request and a response as plain values, and the reader's half, `httpSeated`. It knows no transport. |
 | `libretto/node/http` | HTTP on Node, over a port or a Unix domain socket, with the live stream. Needs Node. |
 | `libretto/terminal` | A face for a terminal, as plain code: a tree printed as lines a person reads, what changed since, and a typed line read as what it asks for. |
+| `libretto/tools` | A scene's actions as tools, one rule for every binding that offers a list of tools: names, a row's `id` as an argument, and a call back to a path. |
 | `libretto/node/stdio` | The Model Context Protocol over a process's input and output, one message a line. The only entry that needs Node. |
 | `libretto/conformance` | A suite that drives any server through its three functions and says where it departs from the spec. |
 
@@ -110,6 +112,8 @@ A page is printed whole when it opens, and after that only what changed, as it c
 The HTTP server on Node gives a browser that asks for a page the browser face, at the scene's own address; the face then reads that same address as JSON. So `http://127.0.0.1:8787/orders/42` opened in a browser is the order, drawn for a person from the tree alone: plain values as pairs, a list of plain rows as a table with its row actions, an action as a button or a form drawn from its `input`, a talk as a conversation whose reply grows word by word. A form is checked with the server as it is typed (spec 6.5); an action that is off is shown disabled with its sentence; an action that cannot be undone asks first; a link moves the page's URL, so back and forward work. While the page is open, a read is always held, and the page is drawn again as the scene changes, with what a person has typed kept.
 
 It needs no build and no framework. The face (`web/face.ts`, `web/face.css`) and the library's source it imports are served under `/.libretto/`, their types stripped by Node as they are served. That prefix is the face's while it is served, and `serveHttp(server, { face: false })` serves no face. The face asks for a token where the server asks who the person is, and keeps it in the browser.
+
+In a browser that has WebMCP, the face also offers the scene it shows to an agent in the browser, as tools (bindings/webmcp.md): `read`, `open`, `act`, and one for each action, registered and taken back as the scene changes.
 
 ## Working on it
 

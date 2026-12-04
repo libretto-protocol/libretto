@@ -1,0 +1,60 @@
+# Libretto over WebMCP
+
+Working draft. 4 December 2026. For [spec.md](../spec.md), working draft, version 0.
+
+WebMCP lets a web page offer tools to an agent in the browser: a model that acts in the page beside the person, or for them. This document says how a page that shows a Libretto scene offers it. It is written against the WebMCP draft of the W3C Web Machine Learning Community Group dated 3 December 2026, which is not a standard and is changing; Chrome offers it as an origin trial. Section 6 says what was read of it.
+
+The reference library has this binding in its browser face (`web/webmcp.ts`), which offers the scene it shows wherever the browser has WebMCP, and does nothing where it has not.
+
+## 1. What is different here
+
+Over the Model Context Protocol a list of tools may not follow one caller's scene, so that binding offers fixed tools (bindings/mcp.md). Over WebMCP the page is the agent's place: it shows one scene to one person, and its tools are registered and taken back by the page as it goes. So here a scene's actions are offered as tools of their own, and the list follows the scene.
+
+## 2. The tools
+
+**Three are always there:**
+
+| Tool | What it does |
+| --- | --- |
+| `read` | Answers the scene the page shows: `{"address", "version", "tree"}`. |
+| `open` | Opens another scene in the page, as a link does, and answers it as `read` does. |
+| `act` | Takes an action by its path and its arguments, for an action that has no tool of its own (section 3). |
+
+**And one for each action of the scene,** made as bindings/mcp.md section 6 says for a pinned scene, by one rule the library holds (`libretto/tools`):
+
+- An action is a tool: its `title`, its `description`, its `input` as the tool's schema.
+- An action in a row is one tool for its list. The row's `id` is an argument, `_id`, and `_id2`, `_id3` for lists inside it.
+- Where the rows that hold an action differ in its `input` or its `effect`, it has no tool, and is taken with `act`. An empty list's actions have no tool, since no row shows them.
+- A tool's name is the action's keys joined by `.`, which WebMCP allows. A key with any character a name may not have, or a name longer than 128, is written with those characters as `_` and a mark of six characters made from the whole path, the same at every registration. Two actions whose names came out alike are told apart by such a mark.
+- An action that is off keeps its tool, and calling it is refused with the action's sentence. So a list of tools does not change each time an action goes off and comes back.
+
+## 3. A tool's answer
+
+A tool answers the protocol's own answer as a value: an act's answer, a refusal included. A refusal is a value and not a rejection, so that the agent reads the app's sentence and its issues by argument. A tool rejects only where the page itself failed.
+
+What an act changed is drawn on the page as it is for the person's own acts: the agent and the person see the same scene.
+
+## 4. Hints
+
+WebMCP's hints differ from the Model Context Protocol's. The draft names four: `readOnlyHint`, `untrustedContentHint`, `consequentialHint` and `debugging`.
+
+| | Hints |
+| --- | --- |
+| `read`, `open` | `readOnlyHint`, and `untrustedContentHint`: a scene holds what other people wrote in it, a talk's lines above all, and an agent is told that it is not the page's own word. |
+| an action whose `effect` is `read` | `readOnlyHint` |
+| an action whose `effect` is `destroy` | `consequentialHint` |
+| `act`, which may take any action | `consequentialHint` |
+
+The draft's own sentence for each hint was not read whole (section 6); this mapping is the writer's reading of the names, to be checked against it.
+
+## 5. The person at the page
+
+The page asks the person before an agent's call takes an action whose `effect` is `destroy`, as it asks before the person's own. Where the person says no, the call is answered with a refusal, code `declined`. This is the face's choice, not the protocol's: a page with no person at it would not ask.
+
+## 6. What was read, and what was tried
+
+Read on 4 December 2026, through a tool that fetches a page and reports on it: the draft's interface (`document.modelContext`; `registerTool` with a tool's `name`, `title`, `description`, `inputSchema`, `outputSchema`, `execute` and `annotations`, and an `AbortSignal` that takes the tool back; `getTools`; `executeTool`; `waitForToolsUntil`), its rule for a name (1 to 128 of ASCII letters, digits, `_`, `-` and `.`), that a name registered twice is refused, that `execute` is given the arguments and an options object with a signal and may answer a promise of any value that JSON can carry, and the names of its four hints. About half of the draft's text was read; the rest, its section on security among it, was not.
+
+Tried on 4 December 2026, in a browser without WebMCP, with a stand-in for `document.modelContext` put into the page that follows the rules above: the three tools and the scene's own, taken back and registered again as the page moved between scenes and as an item list emptied and filled; an action started from a tool that moved the page; a refusal of the app's, a refusal by argument, a missing and an unknown row `id`, all answered as values; an action that cannot be undone declined by the person; an action by its path through `act`; and a refused scene, after which only the three tools were left. **No browser with WebMCP was tried.** Chrome's origin trial needs a token for the page's origin, which was not taken.
+
+Found while trying, and fixed: while the page read a scene again whole, between two trees, every action's tool was taken back for a moment and registered again, and an agent's call in that moment found no tool. The tools now stay as they were until the next tree.
