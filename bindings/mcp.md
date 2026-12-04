@@ -4,7 +4,7 @@ Working draft. 4 December 2026. For [spec.md](../spec.md), working draft, versio
 
 This document says how the three requests of spec section 6 travel over the Model Context Protocol, so that a model in any host reads a scene and acts in it. It is written against that protocol's revision 2026-07-28, the latest released on the day above, and a server that follows it also answers a client of an earlier revision (section 8). Section 10 lists what was read of that protocol and what was not checked.
 
-The reference library has the whole binding as its entry `libretto/mcp`, and carries the protocol over a process's input and output with `libretto/node/stdio`.
+The reference library has the whole binding as its entry `libretto/mcp`, and carries the protocol over a process's input and output with `libretto/stdio`.
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as RFC 2119 defines them.
 

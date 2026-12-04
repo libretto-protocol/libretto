@@ -217,4 +217,5 @@ export function serveHttp<Seat>(server: Server<Seat>, options: HttpServeOptions<
   });
 }
 
-export { tagOf };
+// Under Node, `libretto/http` is this file: HTTP served, and the binding's own parts as well.
+export * from '../src/http.ts';

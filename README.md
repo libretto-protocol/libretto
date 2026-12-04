@@ -40,7 +40,7 @@ A tree has two forms.
 - **The written form** is the JSON of spec section 4, held as the values `JSON.parse` gives: a group is a plain object, a list is an array, an action or a named part is an object with the member `$`. Reading, paths and differences all work on this form, so a tree is never wrapped or converted, and the engine's own `JSON.parse` and `JSON.stringify` read and write it. A plain object does not keep the place of a key that reads as a whole number, and spec 3.2 gives that place no meaning.
 - **The built form** is what a server makes a tree from: an action and a named part are objects of their own kind, and a server attaches what an action does to the action.
 
-Each part is an entry of its own and imports only what it uses. Two entries need Node and are kept outside `src`, where nothing else imports them: `libretto/node/stdio` and `libretto/node/http`. The terminal face's program, `node/terminal.ts`, is there too, and the browser face, which needs the DOM, is in `web`.
+Each part is an entry of its own and imports only what it uses. Two entries need Node and are kept outside `src`, where nothing else imports them: `libretto/stdio`, and `libretto/http` as Node resolves it (any other runtime gets only the binding in `src/http.ts`). The terminal face's program, `node/terminal.ts`, is there too, and the browser face, which needs the DOM, is in `web`.
 
 | Entry | What it holds |
 | --- | --- |
@@ -56,14 +56,13 @@ Each part is an entry of its own and imports only what it uses. Two entries need
 | `libretto/view` | A view: one part of a scene, and long lists by their last rows (spec 6.6). |
 | `libretto/text` | The three requests carried as JSON text, as a binding carries them. |
 | `libretto/mcp` | The binding for the Model Context Protocol: four tools on a server's three functions, taking and answering that protocol's messages as JSON values. It knows no transport. |
-| `libretto/http` | The binding for HTTP, for readers that know Libretto: a request and a response as plain values, and the reader's half, `httpSeated`. It knows no transport. |
-| `libretto/node/http` | HTTP on Node, over a port or a Unix domain socket, with the live stream. Needs Node. |
+| `libretto/http` | The binding for HTTP, for readers that know Libretto: a request and a response as plain values, and the reader's half, `httpSeated`. It knows no transport. Under Node the same entry also serves it (`serveHttp`): over a port or a Unix domain socket, with the live stream. |
 | `libretto/terminal` | A face for a terminal, as plain code: a tree printed as lines a person reads, what changed since, and a typed line read as what it asks for. |
 | `libretto/tools` | A scene's actions as tools, one rule for every binding that offers a list of tools: names, a row's `id` as an argument, and a call back to a path. |
 | `libretto/map` | An app's map: every scene it can show, with what each holds and offers; the plain form of a tree; and a check that a tree fits its map. |
 | `libretto/plain` | The plain web API made from a map, for programs that know nothing of Libretto, and its OpenAPI document. On Node, `serveHttp` also serves Swagger UI for it at `/.libretto/api`. |
 | `libretto/session` | The terminal face's session: what is printed and what a typed line does, shared by the real terminal and the one drawn in a page. |
-| `libretto/node/stdio` | The Model Context Protocol over a process's input and output, one message a line. The only entry that needs Node. |
+| `libretto/stdio` | The Model Context Protocol over a process's input and output, one message a line. The only entry that needs Node. |
 | `libretto/conformance` | A suite that drives any server through its three functions and says where it departs from the spec. |
 
 A server is three functions, each called as one seat: read, act and check. The reader and every binding are built on those three. An engine that has its own versions and waits writes the three itself and uses the other parts. An app that has nothing of its own gives one function to `serve`:
