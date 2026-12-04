@@ -1,6 +1,8 @@
 /* The site's one header: the same on every page, in the same place, with the same links. Its ends line up with the explainer's columns: the name with the prose, the status with the code. */
 .site-bar { position: sticky; top: 0; z-index: 10; display: flex; gap: 22px; align-items: center; padding: 12px max(32px, calc((100% - 1280px) / 2 + 32px)) 12px max(44px, calc((100% - 1280px) / 2 + 44px)); background: color-mix(in srgb, #121211 94%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid #2c2c28; font: 16px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; }
 .site-bar .home { font-weight: 700; font-size: 18px; color: #e9e9e6; text-decoration: none; }
+/* The page one is on is blue, and a link under the pointer the same blue: the name too, on the home page. */
+.site-bar .home:hover, .site-bar .home[aria-current="page"] { color: #8db0f5; }
 .site-bar nav { display: flex; gap: 18px; flex-wrap: wrap; }
 .site-bar nav a { color: #a2a29b; text-decoration: none; }
 .site-bar nav a:hover, .site-bar nav a[aria-current="page"] { color: #8db0f5; }
@@ -9,7 +11,7 @@
   .site-bar { background: color-mix(in srgb, #fbfbf9 94%, transparent); border-bottom-color: #e4e3de; }
   .site-bar .home { color: #1d1d1b; }
   .site-bar nav a, .site-bar .status { color: #5d5d58; }
-  .site-bar nav a:hover, .site-bar nav a[aria-current="page"] { color: #2f5fd0; }
+  .site-bar nav a:hover, .site-bar nav a[aria-current="page"], .site-bar .home:hover, .site-bar .home[aria-current="page"] { color: #2f5fd0; }
 }
 @media (max-width: 980px) {
   .site-bar { padding: 10px 16px; gap: 14px; }

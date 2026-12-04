@@ -1,0 +1,34 @@
+/* The specification and the documents beside it: a list of them and their contents on the left, the text on the right, in the explainer's look. */
+body { background: var(--page); }
+.doc { display: grid; grid-template-columns: 280px minmax(0, 760px); justify-content: center; gap: 56px; padding: 40px 32px 96px; }
+.toc { position: sticky; top: 72px; align-self: start; max-height: calc(100vh - 96px); overflow: auto; font: 16px/1.4 system-ui, sans-serif; display: grid; gap: 20px; }
+.toc a { display: block; color: var(--soft); text-decoration: none; padding: 3px 0; }
+.toc a:hover, .toc a[aria-current="page"] { color: var(--accent); }
+.toc .docs { display: grid; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
+.toc .docs a[aria-current="page"] { font-weight: 600; }
+.toc .level-3 { padding-left: 16px; }
+
+.text { min-width: 0; font: 18px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.text h1 { font: 700 40px/1.15 system-ui, sans-serif; letter-spacing: -.02em; margin: 0 0 20px; }
+.text h2 { font: 700 27px/1.25 system-ui, sans-serif; margin: 48px 0 14px; padding-top: 24px; border-top: 1px solid var(--rule); letter-spacing: -.01em; }
+.text h3 { font: 600 20px/1.3 system-ui, sans-serif; margin: 32px 0 10px; }
+.text h4 { font: 600 18px/1.3 system-ui, sans-serif; margin: 24px 0 8px; }
+.text h2, .text h3, .text h4 { scroll-margin-top: 72px; }
+.text p, .text li { margin: 0 0 14px; }
+.text ul, .text ol { padding-left: 24px; margin: 0 0 14px; }
+.text li > ul, .text li > ol { margin: 8px 0 0; }
+.text .block { margin: 18px 0; background: var(--code-bg); color: var(--code-ink); }
+.text .block pre { font-size: 13px; }
+.text .table { overflow-x: auto; margin: 16px 0 20px; }
+.text table { width: 100%; border-collapse: collapse; font: 16px/1.45 system-ui, sans-serif; }
+.text th, .text td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.text th { color: var(--soft); font-weight: 600; }
+.text .source { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--rule); }
+
+@media (max-width: 980px) {
+  .doc { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 24px 16px 64px; }
+  .toc { position: static; max-height: none; }
+  .toc #toc { display: none; }
+  .toc .docs { margin-bottom: 24px; }
+  .text h1 { font-size: 32px; }
+}
