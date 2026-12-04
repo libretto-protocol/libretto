@@ -54,6 +54,15 @@ pre.code .kw { color: #c792ea; } pre.code .s { color: #b9e39b; } pre.code .n { c
 
 /* A door: what it shows on the left, its code on the right, three fifths to two as the explainer's columns are. */
 .door[role="tabpanel"] { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
+.door-pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
+.door-pair[hidden] { display: none; }
+.door.web { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.ladder { display: grid; gap: 8px; }
+.ladder p { margin: 0; }
+.tabs.switch { border: 0; gap: 0; width: max-content; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.tabs.switch [role="tab"] { border: 0; margin: 0; border-radius: 0; padding: 7px 14px; }
+.tabs.switch [role="tab"] + [role="tab"] { border-left: 1px solid var(--line); }
+.tabs.switch [role="tab"][aria-selected="true"] { background: var(--surface); color: var(--fg); }
 .door-main, .door-code { display: grid; gap: 6px; min-width: 0; align-content: start; }
 .door-code { position: sticky; top: 64px; }
 .door-code .code-label { margin-top: 0; }
@@ -62,6 +71,7 @@ pre.code .kw { color: #c792ea; } pre.code .s { color: #b9e39b; } pre.code .n { c
 #door-presenter .door-code pre.code[data-source] { max-height: 60vh; }
 @media (max-width: 980px) {
   .door[role="tabpanel"] { grid-template-columns: minmax(0, 1fr); }
+  .door-pair { grid-template-columns: minmax(0, 1fr); }
   .door-code { position: static; }
   .intro, .doors { padding-left: 16px; padding-right: 16px; }
 }

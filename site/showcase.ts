@@ -72,7 +72,7 @@ function exchange(sent: string, received: string, good: boolean): HTMLElement {
 
 // A program: the plain web API from the map, and its OpenAPI document.
 {
-  const api = plain(logged('API'), SHOP_MAP, { title: 'A small shop', version: '0.1.0' });
+  const api = plain(logged('REST'), SHOP_MAP, { title: 'A small shop', version: '0.1.0' });
   const root = document.getElementById('api') as HTMLElement;
   const paths = api.openapi.paths as { [path: string]: { [verb: string]: { summary?: string; requestBody?: { content: { 'application/json': { schema: JsonGroup } } } } } };
   const operations = Object.entries(paths).flatMap(([path, verbs]) => Object.entries(verbs).map(([verb, operation]) => ({ path, verb: verb.toUpperCase(), operation })));
@@ -118,7 +118,7 @@ function exchange(sent: string, received: string, good: boolean): HTMLElement {
 
 // A model: the Model Context Protocol, its messages as a host sends them.
 {
-  const binding = mcp(logged('Model'), { name: 'libretto-shop', version: '0.1.0', map: SHOP_MAP });
+  const binding = mcp(logged('MCP'), { name: 'libretto-shop', version: '0.1.0', map: SHOP_MAP });
   const root = document.getElementById('model') as HTMLElement;
   const meta = { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {} };
   const choose = h('select', { 'aria-label': 'A tool' }, ...binding.tools.map(tool => h('option', { value: tool.name }, tool.name))) as HTMLSelectElement;
@@ -218,7 +218,10 @@ for (const element of document.querySelectorAll<HTMLElement>('pre.code:not([data
   });
 }
 
-// Tabs: the chosen one's panel is shown and the others are hidden, still running. The doors' choice is kept in the address.
+// Tabs: the chosen one's panel is shown and the others are hidden, still running. The choice is kept in the address:
+// a door (#terminal), or one of the three ways of the web door (#presenter), which chooses the web door too.
+const WAYS = ['face', 'presenter', 'react'];
+const kept = location.hash.slice(1);
 for (const list of document.querySelectorAll<HTMLElement>('[role="tablist"]')) {
   const tabs = [...list.querySelectorAll<HTMLElement>('[role="tab"]')];
   const choose = (tab: HTMLElement): void => {
@@ -233,7 +236,7 @@ for (const list of document.querySelectorAll<HTMLElement>('[role="tablist"]')) {
     const tab = (event.target as HTMLElement).closest<HTMLElement>('[role="tab"]');
     if (tab === null) return;
     choose(tab);
-    if (list.getAttribute('aria-label') === 'Doors') history.replaceState(null, '', `#${tab.dataset.door as string}`);
+    if (list.getAttribute('aria-label') === 'Doors' || list.getAttribute('aria-label') === 'Web') history.replaceState(null, '', `#${tab.dataset.door as string}`);
   });
   list.addEventListener('keydown', event => {
     const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
@@ -242,6 +245,7 @@ for (const list of document.querySelectorAll<HTMLElement>('[role="tablist"]')) {
     next.focus();
     next.click();
   });
-  const first = list.getAttribute('aria-label') === 'Doors' ? tabs.find(tab => tab.dataset.door === location.hash.slice(1)) : undefined;
+  const wanted = list.getAttribute('aria-label') === 'Doors' && WAYS.includes(kept) ? 'web' : kept;
+  const first = tabs.find(tab => tab.dataset.door === wanted);
   choose(first ?? tabs[0] as HTMLElement);
 }
