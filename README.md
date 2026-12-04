@@ -113,6 +113,8 @@ The HTTP server on Node gives a browser that asks for a page the browser face, a
 
 It needs no build and no framework. The face (`web/face.ts`, `web/face.css`) and the library's source it imports are served under `/.libretto/`, their types stripped by Node as they are served. That prefix is the face's while it is served, and `serveHttp(server, { face: false })` serves no face. The face asks for a token where the server asks who the person is, and keeps it in the browser.
 
+**Presenters.** An app may draw some scenes or parts its own way, as Vili's custom presenters do over its default one. A presenter is a function given a scene, by its address's template (`/orders/{number}`), or a named part, by its name, and it answers an element. It is given only the tree and `act`, `check`, `open` and `draw`, so whatever it lets a person do is an action of the tree, which every other door has too; `draw` hands any part back to the face. The shop draws an order as a receipt ([examples/shop/presenters.ts](examples/shop/presenters.ts)); `node node/shop-http.ts --plain` shows the face's own drawing instead. The face is a function, `mount(element, options)` in `web/face.ts`, so a page may hold several.
+
 In a browser that has WebMCP, the face also offers the scene it shows to an agent in the browser, as tools (bindings/webmcp.md): `read`, `open`, `act`, and one for each action, registered and taken back as the scene changes.
 
 ## Working on it

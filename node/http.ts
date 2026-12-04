@@ -24,6 +24,11 @@ export type HttpServeOptions<Seat> = {
   readonly most?: number;
   /** `false`: a browser that asks for a page is not given the face (web/face.ts). It is given it where this is not said. */
   readonly face?: boolean;
+  /**
+   * An app's presenters for the face: a module, by its path in this package (such as `examples/shop/presenters.ts`),
+   * loaded before the face, which registers each presenter with `present` (web/present.ts).
+   */
+  readonly presenters?: string;
 };
 
 /** Where the face's own files are served: a prefix no scene's address may have while the face is served. */
@@ -31,14 +36,14 @@ export const FACE_PREFIX = '/.libretto/';
 const PACKAGE = new URL('../', import.meta.url);
 
 /** The page a browser is given at a scene's address: it loads the face, which reads the same address as JSON. */
-const FACE_PAGE = `<!doctype html>
+const facePage = (presenters: string | undefined): string => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Libretto</title>
 <link rel="stylesheet" href="${FACE_PREFIX}web/face.css">
-<script type="module" src="${FACE_PREFIX}web/face.ts"></script>
+${presenters === undefined ? '' : `<script type="module" src="${FACE_PREFIX}${presenters}"></script>\n`}<script type="module" src="${FACE_PREFIX}web/page.ts"></script>
 </head>
 <body><main id="face"></main></body>
 </html>
@@ -46,7 +51,8 @@ const FACE_PAGE = `<!doctype html>
 
 /** One of the face's files: the face, its look, and the library's own source it imports, its types taken out. */
 async function faceFile(path: string): Promise<{ readonly type: string; readonly body: string } | undefined> {
-  const match = /^(src|web)\/([a-z-]+)\.(ts|css)$/.exec(path);
+  // The library's source, the face, and the examples, by their place in this package; never a step up.
+  const match = /^(src|web|examples)\/([a-z0-9-]+\/)*[a-z0-9-]+\.(ts|css)$/.exec(path);
   if (match === null) return undefined;
   let text: string;
   try {
@@ -54,7 +60,7 @@ async function faceFile(path: string): Promise<{ readonly type: string; readonly
   } catch {
     return undefined;
   }
-  return match[3] === 'css' ? { type: 'text/css; charset=utf-8', body: text } : { type: 'text/javascript; charset=utf-8', body: stripTypeScriptTypes(text) };
+  return path.endsWith('.css') ? { type: 'text/css; charset=utf-8', body: text } : { type: 'text/javascript; charset=utf-8', body: stripTypeScriptTypes(text) };
 }
 
 const headersOf = (request: IncomingMessage): { [name: string]: string | undefined } => {
@@ -140,7 +146,7 @@ export function serveHttp<Seat>(server: Server<Seat>, options: HttpServeOptions<
       // A browser that asks for a page is given the face, which then reads this same address as JSON, as its seat.
       if (options.face !== false && getting && (headers.accept ?? '').includes('text/html')) {
         response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', vary: 'Accept' });
-        return response.end(FACE_PAGE);
+        return response.end(facePage(options.presenters));
       }
       const seat = options.seat(headers);
       if (seat === undefined) return problem(response, 401, 'This request says no seat that the server knows.');

@@ -68,7 +68,7 @@ export function openShop(changed: () => void = () => {}): Shop {
         description: 'Adds an item to the order.',
         input: {
           type: 'object',
-          properties: { name: { type: 'string', minLength: 1 }, quantity: { type: 'integer', minimum: 1 } },
+          properties: { name: { type: 'string', oneOf: Object.keys(PRICES).map(product => ({ const: product, title: `${product}, ${money(PRICES[product] as number)}` })) }, quantity: { type: 'integer', minimum: 1 } },
           required: ['name'],
         },
         output: { type: 'object', properties: { id: { type: 'string' } } },

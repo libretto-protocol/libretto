@@ -16,5 +16,6 @@
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true
   },
-  "include": ["src", "examples", "measure"]
+  "include": ["src", "examples", "measure"],
+  "exclude": ["examples/**/presenters.ts"]
 }

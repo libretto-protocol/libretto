@@ -13,7 +13,7 @@ import { serve, type After, type SimpleServer } from '../src/index.ts';
 import { openShop, type Seat } from '../examples/shop/shop.ts';
 import { serveHttp } from './http.ts';
 
-const where = process.argv[2] ?? '8787';
+const where = process.argv.slice(2).find(word => !word.startsWith('--')) ?? '8787';
 const socket = /^\d+$/.test(where) ? undefined : where;
 
 const after: After = (milliseconds, run) => {
@@ -27,6 +27,8 @@ setInterval(() => { shop.writeWord(); }, 330);
 const SEATS: { readonly [token: string]: Seat } = { customer: 'reader', clerk: 'clerk' };
 await serveHttp(server, {
   seat: headers => SEATS[(headers.authorization ?? '').replace(/^Bearer\s+/i, '')],
+  // The shop draws an order its own way in the browser; `--plain` shows the face's own drawing.
+  ...(process.argv.includes('--plain') ? {} : { presenters: 'examples/shop/presenters.ts' }),
   ...(socket === undefined ? { port: Number(where) } : { socket }),
 });
 process.stderr.write(`The shop is open on ${socket ?? `http://127.0.0.1:${where}`}.\n`);
