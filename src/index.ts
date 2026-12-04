@@ -16,7 +16,7 @@ export { serve, type After, type App, type Checked, type Does, type Outcome, typ
 export { Reader, type Seen } from './reader.ts';
 export { overText } from './text.ts';
 export { http, httpSeated, problem, tagOf, versionOfTag, type HttpBinding, type HttpOptions, type HttpRequest, type HttpResponse, type ReadOf } from './http.ts';
-export { ask, changedText, commandLines, commands, helpText, pageText, sections, talkLines, talkText, words, wrap, type Asked, type Command, type Style, type StyleKind } from './terminal.ts';
+export { answerQuestion, ask, changedText, commandLines, commands, helpText, pageText, sections, talkLines, talkText, words, wrap, type Answered, type Asked, type Command, type QuestionEdges, type Style, type StyleKind } from './terminal.ts';
 export { LINK, fillTemplate, fitsMap, keyOfPath, matchPath, plainOf, sceneOf, stepsOfKey, type AppMap, type MappedAction, type MappedScene } from './map.ts';
 export { LIBRETTO_TYPE, asksLibretto, plain, type PlainBinding } from './plain.ts';
 export { callOf, toolsOf, type ToolOf, type ToolRule } from './tools.ts';

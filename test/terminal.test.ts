@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ask, changedText, pageText, talkLines, talkText, type Json, type JsonGroup } from '../src/index.ts';
+import { answerQuestion, ask, changedText, pageText, talkLines, talkText, type Answered, type Json, type JsonGroup } from '../src/index.ts';
 import { orderText } from './helpers.ts';
 
 /** The order of spec 4.4, with a talk, a choice and a yes or no added. */
@@ -108,4 +108,35 @@ test('a talk shows its said lines by who said them, and leaves out a line still 
   assert.match(text, /You cannot speak now: The desk is answering\. :back goes back\.$/);
   assert.doesNotMatch(text, /Half a/);
   assert.match(talkText('desk', { $: 'talk', lines: [], open: false }), /Nothing has been said yet\.\n\nThe talk has ended\./);
+});
+
+test('a question for the person is asked as lines read by its schema, and is answered, turned down or set aside', async () => {
+  const yesOrNo: JsonGroup = { type: 'object', properties: {} };
+  const form: JsonGroup = {
+    type: 'object',
+    properties: {
+      city: { type: 'string', title: 'City' },
+      speed: { type: 'string', oneOf: [{ const: 'slow', title: 'Slow' }, { const: 'fast', title: 'Fast' }] },
+      boxes: { type: 'integer', default: 1 },
+      gift: { type: 'boolean' },
+    },
+    required: ['city'],
+  };
+  // What is asked, the lines typed (undefined where the input has ended), and the answer.
+  const rows: Array<[string, JsonGroup, Array<string | undefined>, Answered]> = [
+    ['a yes', yesOrNo, ['y'], { action: 'accept', content: {} }],
+    ['a no', yesOrNo, ['n'], { action: 'decline' }],
+    ['the input ended', yesOrNo, [undefined], { action: 'cancel' }],
+    ['a form, with a choice by its number, a default and a yes', form, ['Izmir', '2', '', 'y'], { action: 'accept', content: { city: 'Izmir', speed: 'fast', boxes: 1, gift: true } }],
+    ['a form asked again where a line does not fit, and one thing left out', form, ['', 'Ankara', '9', 'slow', 'x', '3', ''], { action: 'accept', content: { city: 'Ankara', speed: 'slow', boxes: 3 } }],
+    ['a form turned down', form, [':no'], { action: 'decline' }],
+    ['a form set aside part way', form, ['Izmir', ':cancel'], { action: 'cancel' }],
+  ];
+  for (const [name, requestedSchema, typed, expected] of rows) {
+    const said: string[] = [];
+    const answered = await answerQuestion({ message: 'Where to?', requestedSchema }, { say: text => { said.push(text); }, line: async () => typed.shift() });
+    assert.deepEqual(answered, expected, name);
+    assert.match(said[0] as string, /Where to\?/, name);
+    assert.equal(typed.length, 0, name);
+  }
 });
