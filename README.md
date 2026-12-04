@@ -16,7 +16,7 @@ The design comes from Vili, a platform of apps, in whose engine it was worked ou
 - [bindings/http.md](bindings/http.md): how the requests travel over HTTP, over a port or a Unix domain socket, with a live stream of a scene's changes.
 - [bindings/mcp.md](bindings/mcp.md): how the requests travel over the Model Context Protocol, so that a model reads a scene and acts in it.
 
-Not here yet: the plain web API made from an app's declared routes, the binding for WebMCP, a face that draws a tree for a person, and an explainer.
+Not here yet: the plain web API made from an app's declared routes, the binding for WebMCP, a face for a browser, a face that draws a tree for a person, and an explainer.
 
 "Libretto" is a working name, and no licence has been chosen. Both are settled before anything is published.
 
@@ -29,7 +29,7 @@ A tree has two forms.
 - **The written form** is the JSON of spec section 4, held as the values `JSON.parse` gives: a group is a plain object, a list is an array, an action or a named part is an object with the member `$`. Reading, paths and differences all work on this form, so a tree is never wrapped or converted, and the engine's own `JSON.parse` and `JSON.stringify` read and write it. A plain object does not keep the place of a key that reads as a whole number, and spec 3.2 gives that place no meaning.
 - **The built form** is what a server makes a tree from: an action and a named part are objects of their own kind, and a server attaches what an action does to the action.
 
-Each part is an entry of its own and imports only what it uses. Two entries need Node and are kept outside `src`, where nothing else imports them: `libretto/node/stdio` and `libretto/node/http`.
+Each part is an entry of its own and imports only what it uses. Two entries need Node and are kept outside `src`, where nothing else imports them: `libretto/node/stdio` and `libretto/node/http`. The terminal face's program, `node/terminal.ts`, is there too.
 
 | Entry | What it holds |
 | --- | --- |
@@ -45,8 +45,9 @@ Each part is an entry of its own and imports only what it uses. Two entries need
 | `libretto/view` | A view: one part of a scene, and long lists by their last rows (spec 6.6). |
 | `libretto/text` | The three requests carried as JSON text, as a binding carries them. |
 | `libretto/mcp` | The binding for the Model Context Protocol: four tools on a server's three functions, taking and answering that protocol's messages as JSON values. It knows no transport. |
-| `libretto/http` | The binding for HTTP, for readers that know Libretto: a request and a response as plain values. It knows no transport. |
+| `libretto/http` | The binding for HTTP, for readers that know Libretto: a request and a response as plain values, and the reader's half, `httpSeated`. It knows no transport. |
 | `libretto/node/http` | HTTP on Node, over a port or a Unix domain socket, with the live stream. Needs Node. |
+| `libretto/terminal` | A face for a terminal, as plain code: a tree printed as lines a person reads, what changed since, and a typed line read as what it asks for. |
 | `libretto/node/stdio` | The Model Context Protocol over a process's input and output, one message a line. The only entry that needs Node. |
 | `libretto/conformance` | A suite that drives any server through its three functions and says where it departs from the spec. |
 
@@ -93,6 +94,16 @@ node node/shop-http.ts
 ```bash
 curl -H 'Authorization: Bearer customer' http://127.0.0.1:8787/orders/42
 ```
+
+## The terminal face
+
+A person reads any Libretto app in a terminal and acts in it by typing, from the tree alone: the face knows no app. Give it a server's HTTP address or a Unix domain socket's path, and an address to open.
+
+```bash
+node node/terminal.ts http://127.0.0.1:8787 /orders/42 --token customer
+```
+
+A page is printed whole when it opens, and after that only what changed, as it changes. A command is an action's name: `/add Strainer`, `/items.remove 2` (a row by its number or its `id`), `/add name="Tea, 250 g" quantity=2`. What cannot be done now is listed with why. `/desk` opens a talk, where a line with no `/` is said. An action that cannot be undone asks first. The face's own commands start with `:`: `:open`, `:back`, `:redraw`, `:help`, `:quit`. Lines piped in play as a script.
 
 ## Working on it
 

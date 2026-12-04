@@ -7,9 +7,11 @@
  * the wire, says which seat sent it, and writes the response. The stream of a scene's changes is the transport's,
  * since it needs a timer.
  *
+ * `httpSeated` is the reader's half: the three functions asked over HTTP.
+ *
  * A plain web API for programs that know nothing of Libretto, made from an app's declared routes, is not here.
  */
-import type { ActAnswer, CheckAnswer, Json, JsonGroup, Path, ReadAnswer, Server } from './types.ts';
+import type { ActAnswer, CheckAnswer, Json, JsonGroup, Path, ReadAnswer, Seated, Server } from './types.ts';
 
 /** A request as plain values. A header's name is in lower case. `target` is the path and query that were asked for. */
 export type HttpRequest = {
@@ -190,4 +192,65 @@ export function http<Seat>(server: Server<Seat>, options: HttpOptions = {}): Htt
   };
 
   return { handle, readOf };
+}
+
+/**
+ * The three functions of a server, asked over HTTP as a reader that knows Libretto: the other half of the binding.
+ * `send` carries one request and gives back its response, by whatever means the place it runs has. `headers` go with
+ * every request, such as the seat's credentials.
+ */
+export function httpSeated(send: (request: HttpRequest) => Promise<HttpResponse>, headers: { readonly [name: string]: string } = {}): Seated {
+  const answer = async (request: HttpRequest): Promise<JsonGroup> => {
+    const response = await send(request);
+    let body: unknown;
+    try {
+      body = JSON.parse(response.body);
+    } catch {
+      return { sentence: `The server answered ${response.status} with no answer of the protocol.`, code: 'broken' };
+    }
+    if (!isObject(body)) return { sentence: `The server answered ${response.status} with no answer of the protocol.`, code: 'broken' };
+    // A problem document's own members are the transport's, not the protocol's.
+    if (response.status >= 400) {
+      const { status: _status, detail: _detail, type: _type, title: _title, ...refusal } = body;
+      return typeof refusal.sentence === 'string' ? refusal : { sentence: typeof body.detail === 'string' ? body.detail : `The server answered ${response.status}.`, code: 'broken' };
+    }
+    return body;
+  };
+  const view = (part: Path | undefined, last: number | undefined): { [name: string]: string } => ({
+    ...(part === undefined ? {} : { 'libretto-part': JSON.stringify(part) }),
+    ...(last === undefined ? {} : { 'libretto-last': String(last) }),
+  });
+  return {
+    read: async request => {
+      const prefer = [request.settled === true ? 'settled' : undefined, request.wait === undefined ? undefined : `wait=${request.wait}`].filter(each => each !== undefined).join(', ');
+      return await answer({
+        method: 'GET',
+        target: request.address,
+        headers: { ...headers, ...(request.since === undefined ? {} : { 'libretto-since': request.since }), ...(prefer === '' ? {} : { prefer }), ...view(request.part, request.last) },
+      }) as ReadAnswer;
+    },
+    act: async request => {
+      const given = await answer({
+        method: 'POST',
+        target: request.address,
+        headers: {
+          ...headers,
+          'content-type': 'application/json',
+          ...(request.at === undefined ? {} : { 'if-match': tagOf(request.at), ...view(request.part, request.last) }),
+          ...(request.key === undefined ? {} : { 'idempotency-key': request.key }),
+        },
+        body: JSON.stringify({ path: request.path, ...(request.input === undefined ? {} : { input: request.input }) }),
+      });
+      return (given.taken === true ? given : { taken: false, ...given }) as ActAnswer;
+    },
+    check: async request => {
+      const given = await answer({
+        method: 'POST',
+        target: request.address,
+        headers: { ...headers, 'content-type': 'application/json', 'libretto-request': 'check' },
+        body: JSON.stringify({ path: request.path, ...(request.input === undefined ? {} : { input: request.input }) }),
+      });
+      return (given.ok === true ? given : { ok: false, ...given }) as CheckAnswer;
+    },
+  };
 }
