@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Libretto: every door</title>
+<link rel="stylesheet" href="../web/face.css">
+<link rel="stylesheet" href="site.css">
+<script type="module" src="showcase.ts"></script>
+</head>
+<body class="showcase">
+<header class="top">
+  <strong>Libretto</strong>
+  <span class="muted">One app, the example shop, running in this page. Every door below reads the same app: do something through one, and watch the others.</span>
+</header>
+
+<main class="doors">
+  <section class="door">
+    <h2>A person, through the browser face</h2>
+    <p class="muted">Drawn from the tree alone. Nothing here knows it is a shop.</p>
+    <div id="face" class="frame"></div>
+  </section>
+
+  <section class="door">
+    <h2>A person, through the app's own presenter</h2>
+    <p class="muted">The shop draws an order its own way. It can do only what the tree offers; the desk is handed back to the face.</p>
+    <div id="presenter" class="frame"></div>
+  </section>
+
+  <section class="door">
+    <h2>A person, at a terminal</h2>
+    <p class="muted">The same session as the real terminal's. Try <code>/add Strainer</code>, <code>/items.remove 1</code>, <code>/desk</code>, <code>:help</code>.</p>
+    <div id="terminal" class="frame"></div>
+  </section>
+
+  <section class="door">
+    <h2>A program, through the plain web API</h2>
+    <p class="muted">Made from the shop's map. A program needs to know nothing of Libretto: <code>GET /orders/42</code>, <code>POST /orders/42/add</code>.</p>
+    <div id="api" class="frame"></div>
+  </section>
+
+  <section class="door">
+    <h2>A model, through the Model Context Protocol</h2>
+    <p class="muted">The messages a model's host sends. Locally, a real host starts the same app with <code>node node/shop.ts</code>.</p>
+    <div id="model" class="frame"></div>
+  </section>
+
+  <section class="door">
+    <h2>An agent in the browser, through WebMCP</h2>
+    <p class="muted">The face offers the scene it shows as tools, and takes them back as the scene changes.</p>
+    <div id="webmcp" class="frame"></div>
+  </section>
+
+  <section class="door wide">
+    <h2>What was done, through which door</h2>
+    <ol id="log" class="log"></ol>
+  </section>
+
+  <section class="door wide">
+    <h2>The app's source</h2>
+    <details open><summary><code>examples/shop/shop.ts</code>: the app, its map, and what each action does</summary><pre class="source" data-source="../examples/shop/shop.ts"></pre></details>
+    <details><summary><code>examples/shop/presenters.ts</code>: the shop's own presenter</summary><pre class="source" data-source="../examples/shop/presenters.ts"></pre></details>
+  </section>
+</main>
+</body>
+</html>

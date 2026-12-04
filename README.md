@@ -21,6 +21,16 @@ Not here yet: a face that draws a tree for a person, and an explainer.
 
 "Libretto" is a working name, and no licence has been chosen. Both are settled before anything is published.
 
+## Every door, on one page
+
+[site/showcase.html](site/showcase.html) runs the example shop in the page itself and shows every door to it side by side: the browser face, the shop's own presenter, a terminal drawn in the page, the plain web API with its OpenAPI document, the Model Context Protocol's messages, and WebMCP (or a stand-in for it where the browser has none). Every door reads the same app, so what is done through one shows in all the others, and a log says what was done through which. Nothing in it is a server: the library's server, bindings and faces are plain code, and run in the page.
+
+```bash
+node node/site.ts
+```
+
+Then open http://127.0.0.1:8788.
+
 ## The library
 
 It is TypeScript with no dependency when it runs, and it uses nothing of Node and nothing of a browser, so it runs in both and in a bare JavaScript engine. It never makes code while it runs. Node 26 runs the source as it is, by stripping the types.
@@ -52,6 +62,7 @@ Each part is an entry of its own and imports only what it uses. Two entries need
 | `libretto/tools` | A scene's actions as tools, one rule for every binding that offers a list of tools: names, a row's `id` as an argument, and a call back to a path. |
 | `libretto/map` | An app's map: every scene it can show, with what each holds and offers; the plain form of a tree; and a check that a tree fits its map. |
 | `libretto/plain` | The plain web API made from a map, for programs that know nothing of Libretto, and its OpenAPI document. |
+| `libretto/session` | The terminal face's session: what is printed and what a typed line does, shared by the real terminal and the one drawn in a page. |
 | `libretto/node/stdio` | The Model Context Protocol over a process's input and output, one message a line. The only entry that needs Node. |
 | `libretto/conformance` | A suite that drives any server through its three functions and says where it departs from the spec. |
 

@@ -37,6 +37,7 @@
     "shop": "node node/shop.ts",
     "shop:http": "node node/shop-http.ts",
     "terminal": "node node/terminal.ts",
+    "site": "node node/site.ts",
     "test": "node --test --test-reporter=spec test/*.test.ts"
   },
   "devDependencies": {
