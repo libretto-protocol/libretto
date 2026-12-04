@@ -4,7 +4,7 @@ Working draft. 4 December 2026. For [spec.md](../spec.md), working draft, versio
 
 This document says how the three requests of spec section 6 travel over the Model Context Protocol, so that a model in any host reads a scene and acts in it. It is written against that protocol's revision 2026-07-28, the latest released on the day above, and a server that follows it also answers a client of an earlier revision (section 8). Section 10 lists what was read of that protocol and what was not checked.
 
-The reference library has sections 2 to 5, 7 and 8 as its entry `libretto/mcp`. Section 6 is not built.
+The reference library has sections 2 to 5, 7 and 8 as its entry `libretto/mcp`, and carries the protocol over a process's input and output with `libretto/node/stdio`. Section 6 is not built.
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as RFC 2119 defines them.
 
@@ -206,4 +206,4 @@ Not checked, or not found:
 - **No host was tried.** Everything about hosts is from their documents. The library's binding has been reached from a script only (`examples/shop/mcp.ts`), which sends the protocol's messages as text.
 - What several hosts do with a changed list, how long they let a call run and how much they take: their documents did not say, or could not be read on that day.
 - Which revision each host speaks.
-- The protocol's transports. The library takes and answers messages as JSON values, and carrying them over a process's input and output or over HTTP, with that protocol's headers and its authorization, is not written.
+- The protocol over HTTP, with its headers and its authorization, is not written. Over a process's input and output it is (`node/stdio.ts`), and was tried by hand with a few messages, not from a host.

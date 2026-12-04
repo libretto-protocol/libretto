@@ -28,7 +28,7 @@ A tree has two forms.
 - **The written form** is the JSON of spec section 4, held as the values `JSON.parse` gives: a group is a plain object, a list is an array, an action or a named part is an object with the member `$`. Reading, paths and differences all work on this form, so a tree is never wrapped or converted, and the engine's own `JSON.parse` and `JSON.stringify` read and write it. A plain object does not keep the place of a key that reads as a whole number, and spec 3.2 gives that place no meaning.
 - **The built form** is what a server makes a tree from: an action and a named part are objects of their own kind, and a server attaches what an action does to the action.
 
-Each part is an entry of its own and imports only what it uses.
+Each part is an entry of its own and imports only what it uses. One entry needs Node and is kept outside `src`, where nothing else imports it: `libretto/node/stdio`.
 
 | Entry | What it holds |
 | --- | --- |
@@ -44,6 +44,7 @@ Each part is an entry of its own and imports only what it uses.
 | `libretto/view` | A view: one part of a scene, and long lists by their last rows (spec 6.6). |
 | `libretto/text` | The three requests carried as JSON text, as a binding carries them. |
 | `libretto/mcp` | The binding for the Model Context Protocol: four tools on a server's three functions, taking and answering that protocol's messages as JSON values. It knows no transport. |
+| `libretto/node/stdio` | The Model Context Protocol over a process's input and output, one message a line. The only entry that needs Node. |
 | `libretto/conformance` | A suite that drives any server through its three functions and says where it departs from the spec. |
 
 A server is three functions, each called as one seat: read, act and check. The reader and every binding are built on those three. An engine that has its own versions and waits writes the three itself and uses the other parts. An app that has nothing of its own gives one function to `serve`:
@@ -72,6 +73,12 @@ A second script reaches the same shop through the binding for the Model Context 
 
 ```bash
 node examples/shop/mcp.ts
+```
+
+The shop also runs as a server of that protocol, for a real host to start as a program. It speaks over its input and output, one message a line, and serves one seat: the customer, or with `clerk` the shop.
+
+```bash
+node node/shop.ts
 ```
 
 ## Working on it

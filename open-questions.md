@@ -130,7 +130,7 @@ Nothing is waiting now. Two things are to be chosen before anything is published
 
 ## 5. Work to do
 
-- **The bindings** (spec 8): HTTP and WebMCP. Of the binding for the Model Context Protocol, still to do: its transports (a process's input and output, HTTP with that protocol's headers and authorization), a trial in a real host, tools made from a pinned scene's actions, and tests of the view and the binding.
+- **The bindings** (spec 8): HTTP and WebMCP. Of the binding for the Model Context Protocol, still to do: the protocol over HTTP with its headers and authorization, a trial in a real host, tools made from a pinned scene's actions, and a test of the transport over a process's input and output, which was tried by hand only.
 - **A reference library,** written from the spec's text alone, with one small app that is not Vili's, and then Vili's two example games. Vili means to take it as a dependency in place of its own code, and what that asks of the library is in [library-requirements.md](library-requirements.md).
 - **An explainer** for readers who work on standards, published with the running example.
 - **A media type,** once the name is settled.
