@@ -227,7 +227,8 @@ export function commandLines(tree: JsonGroup, style: Style = plain): string[] {
       what = `${typeof description === 'string' ? description : ''}${destroy ? ' It cannot be undone.' : ''}`.trim();
     }
     const off = command.off === undefined ? '' : ` ${style('dim', `(not now: ${command.off})`)}`;
-    return wrap(`  ${style('command', typed)}  ${what}${off}`, '      ');
+    // A command with its arguments is never broken across lines: its spaces are held together while the line is wrapped.
+    return wrap(`  ${style('command', typed.replace(/ /g, '\u00a0'))}  ${what}${off}`, '      ').replace(/\u00a0/g, ' ');
   });
 }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { action, http, serve, type App, type HttpRequest, type HttpResponse, type JsonGroup, type Outcome } from '../src/index.ts';
+import { action, http, httpSeated, serve, type App, type HttpRequest, type HttpResponse, type JsonGroup, type Outcome } from '../src/index.ts';
 
 /** A small app with one scene at `/`, a scene that moved, and actions for each refusal. */
 function desk(): { state: { count: number; note: string }; app: App<string> } {
@@ -125,4 +125,35 @@ test('a request whose headers or body are not the binding\'s is refused as inval
     assert.equal(body(response).sentence, sentence);
   }
   assert.equal(state.count, 0);
+});
+
+test('the reader\'s half asks the three requests over the binding and gives back the protocol\'s own answers', async () => {
+  const { state, app } = desk();
+  const binding = http(serve(app, { stale: () => true }));
+  const sent: HttpRequest[] = [];
+  const seated = httpSeated(request => { sent.push(request); return binding.handle(request.headers.authorization === 'Bearer ada' ? 'ada' : 'stranger', request); }, { authorization: 'Bearer ada' });
+
+  const first = await seated.read({ address: '/', part: ['count'], last: 5 });
+  assert.ok('tree' in first);
+  assert.deepEqual(first.tree, { count: 0 });
+  assert.deepEqual(sent[0]?.headers, { authorization: 'Bearer ada', 'libretto-part': '["count"]', 'libretto-last': '5' });
+
+  const acted = await seated.act({ address: '/', path: ['add'], input: { by: 2 }, at: first.version, key: 'k1' });
+  assert.equal(acted.taken, true);
+  assert.deepEqual(acted.taken && acted.changes, [{ path: ['count'], set: 2 }]);
+  assert.equal(sent[1]?.headers['if-match'], `"${first.version}"`);
+  assert.equal(sent[1]?.headers['idempotency-key'], 'k1');
+  assert.equal(state.count, 2);
+
+  const next = await seated.read({ address: '/', since: first.version, wait: 0, settled: true });
+  assert.equal(sent[2]?.headers.prefer, 'settled, wait=0');
+  assert.ok('since' in next);
+
+  // A refusal comes back as the protocol's answer, without the problem document's own members.
+  assert.deepEqual(await seated.act({ address: '/', path: ['stop'] }), { taken: false, sentence: 'It is not running.', code: 'off' });
+  assert.deepEqual(await seated.act({ address: '/', path: ['add'], input: { by: 1 }, at: first.version }), { taken: false, sentence: 'The scene has changed since it was read.', code: 'stale' });
+  assert.deepEqual(await seated.check({ address: '/', path: ['add'], input: { by: 0 } }), { ok: false, sentence: 'The arguments do not fit. by: This must be at least 1.', code: 'invalid', issues: { by: 'This must be at least 1.' } });
+  assert.deepEqual(await seated.check({ address: '/', path: ['add'], input: { by: 1 } }), { ok: true });
+  assert.deepEqual(await seated.read({ address: '/nowhere' }), { sentence: 'There is nothing there.', code: 'gone' });
+  assert.equal(state.count, 2);
 });

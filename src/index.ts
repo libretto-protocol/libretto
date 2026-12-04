@@ -15,6 +15,7 @@ export { asksView, view, viewProblem, viewed, type View } from './view.ts';
 export { serve, type After, type App, type Checked, type Does, type Outcome, type Scene, type ServeOptions, type SimpleServer, type StaleAsked, type Take } from './server.ts';
 export { Reader, type Seen } from './reader.ts';
 export { overText } from './text.ts';
-export { http, tagOf, versionOfTag, type HttpBinding, type HttpOptions, type HttpRequest, type HttpResponse, type ReadOf } from './http.ts';
+export { http, httpSeated, tagOf, versionOfTag, type HttpBinding, type HttpOptions, type HttpRequest, type HttpResponse, type ReadOf } from './http.ts';
+export { ask, changedText, commandLines, commands, helpText, pageText, sections, talkLines, talkText, words, wrap, type Asked, type Command, type Style, type StyleKind } from './terminal.ts';
 export { REVISIONS, mcp, type McpBinding, type McpOptions, type McpResult, type McpTool } from './mcp.ts';
 export { conform, type ConformOptions } from './conformance.ts';
