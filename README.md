@@ -29,7 +29,7 @@ Not here yet: a public name, a licence, and a place to publish.
 node node/site.ts
 ```
 
-Then open http://127.0.0.1:8788: the library's documentation is [site/library.html](site/library.html), server side and client side, each function beside an example; and the explainer ([site/index.html](site/index.html)), written for people who work on standards, its prose beside its code, with the showcase a link away.
+Then open http://127.0.0.1:8788: the library's documentation is [site/library.html](site/library.html), server side and client side, each function beside an example; and the explainer ([site/index.html](site/index.html)), written for people who work on standards, its prose beside its code, with the showcase a link away. Beside it, [site/compare.html](site/compare.html) sets Libretto against REST, GraphQL and the habits of today: what a scene adds, how much of a change it is, where it is the wrong tool, and how an app moves to it from where it is.
 
 ## The library
 

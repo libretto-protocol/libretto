@@ -152,6 +152,13 @@
     </ul>
     <p class="claim">A model is nearer to a person than to a program. A program is written ahead, by someone who read the documents. A model arrives at run time and decides what to do next, as a person does. That is why the description is of a scene: what a person would be shown, given to every reader.</p>
     <p>A person and a model do not read the same <em>lines</em>: a person reads a face drawn from the tree. They read the same tree and have the same actions, and that is what keeps them equal.</p>
+    <h3>What holding both changes</h3>
+    <ul>
+      <li><strong>Actions are found, not known ahead.</strong> A web API as most are written answers state alone. What can be done with it is in a document read beforehand, or in the client's code. A GraphQL schema lists every mutation there is, not the ones that apply to this order now. A scene carries its actions with the state they act on, as things stand, for this reader.</li>
+      <li><strong>One model, not two.</strong> Today a back end serves data, and each client builds a second model from it: which buttons there are, when each is enabled, what a form takes. In a scene that model is written once, where the rules are known.</li>
+      <li><strong>So one source serves every reader.</strong> A person's face, a model's tools and a program's API are three readings of that one model, which is why they cannot drift.</li>
+    </ul>
+    <p>This asks something of an app's authors: a scene is written where it can be served, and not composed again in each client. Much of the field is already moving that way, and a model, a reader that arrives knowing nothing of the app, is a new reason to. <a href="compare.html">Libretto beside REST and GraphQL</a> sets it against what is used today: where it differs, how an app moves to it from where it is, a page at a time, and where it is the wrong tool.</p>
   </div>
   <div class="side"><div class="stick">
     <div class="block">
@@ -623,7 +630,7 @@ POST /orders/42/pay
       <li><strong>A2UI</strong> (Google, December 2025) lets an agent send a declarative description of an interface, which the client draws from its own catalogue of components: a model making a face for a person.</li>
       <li><strong>AG-UI</strong> (CopilotKit, May 2025) is a stream of events between an agent and a front end: messages, tool calls, deltas of state.</li>
       <li><strong>WebMCP</strong> (first published August 2025; a W3C Web Machine Learning Community Group draft) lets a page register tools beside its interface. The author keeps the two in step by hand, the very drift this proposal removes; its declarative form, which makes tools from HTML forms, answers that the page is already the one description, and Libretto agrees, for a page. Libretto offers its scenes through WebMCP.</li>
-      <li><strong>Agent-Native</strong> (Builder.io, October 2026) is the nearest in aim: a capability defined once is exposed to the interface, the agent, an HTTP API, a command line and the Model Context Protocol. Its unit is the capability, the action; Libretto's is the screen the action sits in, with why it is not available now.</li>
+      <li><strong>Agent-Native</strong> (Builder.io, October 2026) is the nearest in aim: a capability defined once is exposed to the interface, the agent, an HTTP API, a command line and the Model Context Protocol. Its unit is the capability, the action; Libretto's is the scene the action sits in, with why it is not available now.</li>
       <li><strong>CI4A</strong> (Qiu and others, January 2026) wraps an interface's components as tools for agents, in place of clicks.</li>
       <li>And browser agents read the <strong>accessibility tree</strong>, as Playwright MCP does by default: a tree of what is on a screen and what can be done there, made for people with assistive technology and read by models because it was the nearest thing to a scene that existed.</li>
     </ul>
