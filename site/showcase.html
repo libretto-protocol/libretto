@@ -50,7 +50,7 @@
 
   <section class="door">
     <h2>A program, through the plain web API</h2>
-    <p class="muted">Made from the shop's map. A program needs to know nothing of Libretto: <code>GET /orders/42</code>, <code>POST /orders/42/add</code>.</p>
+    <p class="muted">Made from the shop's map. A program needs to know nothing of Libretto: <code>GET /orders/42</code>, <code>POST /orders/42/add</code>. <a href="api.html" target="_blank" rel="noopener">Open it in Swagger UI ↗</a></p>
         <details class="door-code"><summary>The code for this door</summary><pre class="source">const api = plain(server, SHOP_MAP);
 
 await api.handle('customer', {

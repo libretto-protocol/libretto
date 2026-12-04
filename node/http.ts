@@ -33,7 +33,7 @@ export type HttpServeOptions<Seat> = {
   readonly presenters?: string;
   /**
    * The app's map (src/map.ts). With it, a request that does not ask for Libretto's own form is answered by the plain
-   * web API, and its OpenAPI document is served at `/.libretto/openapi.json`.
+   * web API, its OpenAPI document is served at `/.libretto/openapi.json`, and Swagger UI for it at `/.libretto/api`.
    */
   readonly map?: AppMap;
 };
@@ -53,6 +53,31 @@ const facePage = (presenters: string | undefined): string => `<!doctype html>
 ${presenters === undefined ? '' : `<script type="module" src="${FACE_PREFIX}${presenters}"></script>\n`}<script type="module" src="${FACE_PREFIX}web/page.ts"></script>
 </head>
 <body><main id="face"></main></body>
+</html>
+`;
+
+/** Swagger UI for the plain API, loaded from a CDN by this page alone: it reads the OpenAPI document and calls the live server. */
+const SWAGGER = 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14';
+const apiPage = (): string => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API</title>
+<link rel="stylesheet" href="${SWAGGER}/swagger-ui.css">
+</head>
+<body style="margin: 0">
+<div id="swagger"></div>
+<script src="${SWAGGER}/swagger-ui-bundle.js"></script>
+<script>
+fetch('${FACE_PREFIX}openapi.json').then(response => response.json()).then(spec => {
+  spec.servers = [{ url: location.origin }];
+  spec.components = { ...spec.components, securitySchemes: { seat: { type: 'http', scheme: 'bearer', description: 'Your credential, as this server takes it.' } } };
+  spec.security = [{ seat: [] }];
+  SwaggerUIBundle({ spec, dom_id: '#swagger', tryItOutEnabled: true, displayRequestDuration: true, defaultModelsExpandDepth: 0 });
+});
+</script>
+</body>
 </html>
 `;
 
@@ -145,6 +170,10 @@ export function serveHttp<Seat>(server: Server<Seat>, options: HttpServeOptions<
       const headers = headersOf(incoming);
       const target = incoming.url ?? '/';
       const getting = (incoming.method ?? 'GET').toUpperCase() === 'GET';
+      if (plainApi !== undefined && getting && target === `${FACE_PREFIX}api`) {
+        response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
+        return response.end(apiPage());
+      }
       if (plainApi !== undefined && getting && target === `${FACE_PREFIX}openapi.json`) {
         response.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
         return response.end(JSON.stringify(plainApi.openapi, null, 2));

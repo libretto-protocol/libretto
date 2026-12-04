@@ -39,7 +39,7 @@ curl -H 'Authorization: Bearer customer' http://127.0.0.1:8787/orders/42
 curl -H 'Authorization: Bearer customer' -d '{"name":"Strainer"}' http://127.0.0.1:8787/orders/42/add
 ```
 
-The OpenAPI document is at http://127.0.0.1:8787/.libretto/openapi.json.
+The OpenAPI document is at http://127.0.0.1:8787/.libretto/openapi.json, and Swagger UI for it at http://127.0.0.1:8787/.libretto/api: **Authorize** with `customer`, then **Try it out** on any operation.
 
 ## A model
 

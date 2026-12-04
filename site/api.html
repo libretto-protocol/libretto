@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Libretto: the shop's API</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css">
+<style>
+  body { margin: 0; background: #fafafa; font: 15px/1.5 system-ui, sans-serif; }
+  .note { max-width: 1460px; margin: 0 auto; padding: 16px 20px 0; color: #3b4151; }
+  .note code { background: #eef0f3; padding: 1px 5px; border-radius: 4px; }
+</style>
+<script type="module" src="api.ts"></script>
+</head>
+<body>
+<p class="note">The example shop's plain web API, made from its map. The shop runs in this page, and Swagger UI's requests are answered here by the same code a server runs. Press <strong>Try it out</strong> on any operation. Every request is the customer's; <strong>Authorize</strong> with <code>clerk</code> to be the shop. Order 42 is the customer's, and its items are <code>a1</code> and <code>b7</code>.</p>
+<div id="swagger"></div>
+</body>
+</html>
