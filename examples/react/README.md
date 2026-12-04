@@ -20,9 +20,20 @@ cd examples/react && pnpm install && pnpm dev
 
 Then open http://localhost:5173. The app reaches the shop under `/api`, through Vite's proxy, as it would its own backend. It reads as the customer (`Authorization: Bearer customer`).
 
+## In the showcase
+
+The showcase ([../../site/showcase.html](../../site/showcase.html)) has the same app as its React door, reading the shop that runs in that page, so what it does shows in the log and in every other door. The site cannot compile JSX, so the app is built once into one module:
+
+```bash
+cd examples/react && pnpm install && pnpm build
+```
+
+That writes `dist/door.js` and `dist/door.css`, which are not committed. Until they are there, the React tab says how to build them.
+
 ## What is here
 
 - [src/libretto.ts](src/libretto.ts): `useScene(address)`, a hook over the library's `Reader`. It reads the scene, keeps a read open so that the tree follows the server, and gives `act` and `check`.
+- [src/door.tsx](src/door.tsx): the app mounted inside another page, given the server's three functions through `LibrettoProvider`, its address kept in memory.
 - [src/App.tsx](src/App.tsx): the pages. The orders list and one order, with its items, a form to add one, payment, and the desk.
 
 ## How the common jobs are done

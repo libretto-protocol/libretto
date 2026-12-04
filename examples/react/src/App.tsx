@@ -3,7 +3,7 @@
  * shows and what can be done come from the shop's scenes. No business rule is copied here: a button is disabled
  * because its action is `off`, with the server's own sentence, and a form is checked by the server as it is typed.
  */
-import { memo, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { createContext, memo, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { ActAnswer } from 'libretto';
 import { choicesOf, useScene, type Action, type Link } from './libretto.ts';
 
@@ -24,25 +24,38 @@ type OrdersScene = {
   start: Action;
 };
 
-/** The address shown, kept in the URL's hash so that back and forward work. */
-function useAddress(): [string, (address: string) => void] {
-  const read = () => location.hash.slice(1) || '/orders';
+/**
+ * The address shown. On its own page it is kept in the URL's hash, so that back and forward work; inside another
+ * page, as in the showcase, it is kept in memory and leaves that page's URL alone.
+ */
+function useAddress(inHash: boolean): [string, (address: string) => void] {
+  const read = () => (inHash ? location.hash.slice(1) : '') || '/orders';
   const [address, setAddress] = useState(read);
   useEffect(() => {
+    if (!inHash) return;
     const changed = () => setAddress(read());
     addEventListener('hashchange', changed);
     return () => removeEventListener('hashchange', changed);
-  }, []);
-  return [address, next => { location.hash = next; }];
+  }, [inHash]);
+  return [address, next => { if (inHash) location.hash = next; else setAddress(next); }];
 }
 
-export function App() {
-  const [address, go] = useAddress();
+const GoContext = createContext<(address: string) => void>(() => {});
+/** A link to another scene of the app. */
+function To({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
+  const go = useContext(GoContext);
+  return <a className={className} href={`#${to}`} onClick={event => { event.preventDefault(); go(to); }}>{children}</a>;
+}
+
+export function App({ inHash = true }: { inHash?: boolean }) {
+  const [address, go] = useAddress(inHash);
   return (
-    <div className="shop">
-      <header><a href="#/orders">Tea &amp; Pots</a><span>a React client of a Libretto app</span></header>
-      {address.startsWith('/orders/') ? <OrderPage key={address} address={address} go={go} /> : <OrdersPage go={go} />}
-    </div>
+    <GoContext.Provider value={go}>
+      <div className="shop">
+        <header><To to="/orders">Tea &amp; Pots</To><span>a React client of a Libretto app</span></header>
+        {address.startsWith('/orders/') ? <OrderPage key={address} address={address} go={go} /> : <OrdersPage go={go} />}
+      </div>
+    </GoContext.Provider>
   );
 }
 
@@ -62,7 +75,7 @@ function OrdersPage({ go }: { go: (address: string) => void }) {
       <ul className="orders">
         {scene.tree.orders.map(order => (
           <li key={order.id}>
-            <a href={`#${order.open.to}`}>Order {order.number}</a>
+            <To to={order.open.to}>Order {order.number}</To>
             <span className={`status ${order.status}`}>{order.status}</span>
             <span>{order.total}</span>
           </li>
@@ -82,7 +95,7 @@ function OrderPage({ address, go }: { address: string; go: (address: string) => 
   const { order, customer, items, add, pay, desk } = scene.tree;
   return (
     <main>
-      <a className="back" href={`#${scene.tree.orders.to}`}>← All orders</a>
+      <To className="back" to={scene.tree.orders.to}>← All orders</To>
       <h1>Order {order.number} <span className={`status ${order.status}`}>{order.status}</span></h1>
       <p className="quiet">For {customer.name}</p>
 

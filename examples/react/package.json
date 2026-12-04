@@ -5,6 +5,7 @@
   "description": "The example shop, drawn by a React app that reads it as Libretto scenes.",
   "scripts": {
     "dev": "vite",
+    "build": "vite build",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

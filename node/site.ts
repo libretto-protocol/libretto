@@ -11,7 +11,7 @@ import { stripTypeScriptTypes } from 'node:module';
 
 const PACKAGE = new URL('../', import.meta.url);
 const port = Number(process.argv[2] ?? '8788');
-const TYPES: { readonly [extension: string]: string } = { md: 'text/plain; charset=utf-8', html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', ts: 'text/javascript; charset=utf-8', json: 'application/json', svg: 'image/svg+xml' };
+const TYPES: { readonly [extension: string]: string } = { md: 'text/plain; charset=utf-8', html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', ts: 'text/javascript; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json', svg: 'image/svg+xml' };
 
 createServer((request, response) => {
   void (async () => {
@@ -24,7 +24,7 @@ createServer((request, response) => {
     const wanted = path.slice(1);
     // Only these folders, and never a step up.
     // The specification and the bindings are read as they are written.
-    const match = /^(src|web|examples|site)\/([a-z0-9-]+\/)*[a-z0-9-]+\.(html|css|ts|json|svg)$/.exec(wanted) ?? /^(bindings\/|examples\/[a-z0-9-]+\/)?[a-zA-Z0-9-]+\.(md)$/.exec(wanted);
+    const match = /^(src|web|examples|site)\/([a-z0-9-]+\/)*[a-z0-9-]+\.(html|css|ts|js|json|svg)$/.exec(wanted) ?? /^(bindings\/|examples\/[a-z0-9-]+\/)?[a-zA-Z0-9-]+\.(md)$/.exec(wanted);
     if (match === null) {
       response.writeHead(404, { 'content-type': 'text/plain' });
       return response.end('Not here.');

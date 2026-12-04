@@ -7,8 +7,8 @@
  * tree that shares what did not change with the one before, so a component given an unchanged part of the tree can be
  * skipped by `memo`.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Reader, httpSeated, type ActAnswer, type CheckAnswer, type HttpRequest, type Json, type JsonGroup, type Path } from 'libretto';
+import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Reader, httpSeated, type ActAnswer, type CheckAnswer, type HttpRequest, type Json, type JsonGroup, type Path, type Seated } from 'libretto';
 
 /** An action as it sits in a tree (spec 3.4). */
 export type Action = {
@@ -26,7 +26,7 @@ export type Link = { readonly $: 'link'; readonly to: string };
 const AUTHORIZATION = 'Bearer customer';
 
 /** The shop is reached under /api, as an app's own backend would be. */
-function seatedFor(signal: AbortSignal) {
+export function overHttp(signal: AbortSignal): Seated {
   return httpSeated(async (request: HttpRequest) => {
     const headers: Record<string, string> = {};
     for (const [name, value] of Object.entries(request.headers)) if (value !== undefined) headers[name] = value;
@@ -34,6 +34,15 @@ function seatedFor(signal: AbortSignal) {
     return { status: response.status, headers: {}, body: await response.text() };
   }, { authorization: AUTHORIZATION });
 }
+
+/**
+ * How the app reaches the server: for each scene, its three functions. Over HTTP where nothing else is given; a page
+ * that runs the server itself, as the showcase does, gives them directly.
+ */
+export type Connect = (signal: AbortSignal) => Seated;
+const ConnectContext = createContext<Connect>(overHttp);
+export const LibrettoProvider = ({ connect, children }: { connect: Connect; children: ReactNode }) =>
+  createElement(ConnectContext.Provider, { value: connect }, children);
 
 export type Scene<T> = {
   /** The tree, or undefined until it is read. */
@@ -54,10 +63,11 @@ export type Scene<T> = {
 export function useScene<T>(address: string): Scene<T> {
   const [state, setState] = useState<{ tree: T | undefined; address: string; busy: boolean; refusal: string | undefined }>({ tree: undefined, address, busy: false, refusal: undefined });
   const readerRef = useRef<Reader | undefined>(undefined);
+  const connect = useContext(ConnectContext);
 
   useEffect(() => {
     const abort = new AbortController();
-    const reader = new Reader(seatedFor(abort.signal), address);
+    const reader = new Reader(connect(abort.signal), address);
     readerRef.current = reader;
     setState({ tree: undefined, address, busy: false, refusal: undefined });
     void (async () => {
@@ -72,7 +82,7 @@ export function useScene<T>(address: string): Scene<T> {
       if (!abort.signal.aborted) setState(was => ({ ...was, refusal: error instanceof Error ? error.message : 'The scene could not be read.' }));
     });
     return () => abort.abort();
-  }, [address]);
+  }, [address, connect]);
 
   const act = useCallback(async (path: Path, input?: Json) => {
     const reader = readerRef.current as Reader;

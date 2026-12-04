@@ -6,7 +6,7 @@
  *
  * Nothing here is a server: the library's server, its bindings and its faces are plain code, and run in the page.
  */
-import { mcp, plain, serve, type ActAnswer, type After, type Json, type JsonGroup, type Server } from '../src/index.ts';
+import { mcp, plain, serve, type ActAnswer, type After, type Json, type JsonGroup, type Seated, type Server } from '../src/index.ts';
 import { SHOP_MAP, openShop, type Seat } from '../examples/shop/app.ts';
 import '../examples/shop/presenters.ts';
 import { h, mount } from '../web/face.ts';
@@ -49,6 +49,18 @@ const seated = (door: string) => {
 // A person: the face's own drawing, which also offers the scene to an agent in the browser, and the shop's presenter.
 const face = mount(document.getElementById('face') as HTMLElement, { seated: seated('Face'), address: ADDRESS, agent: true });
 mount(document.getElementById('presenter') as HTMLElement, { seated: seated('Presenter'), address: ADDRESS, presenters: presenters() });
+
+// A person through the app's own React client (examples/react), built into one module with `pnpm build`.
+{
+  const root = document.getElementById('react') as HTMLElement;
+  const bundle = '../examples/react/dist/door.js';
+  import(/* @vite-ignore */ bundle).then((module: { mountShop: (element: HTMLElement, seated: Seated) => void }) => {
+    document.head.append(h('link', { rel: 'stylesheet', href: '../examples/react/dist/door.css' }));
+    module.mountShop(root, seated('React'));
+  }).catch(() => {
+    root.append(h('p', {}, 'The React client is not built yet. In examples/react, run pnpm install and pnpm build, then reload.'));
+  });
+}
 
 // A person at a terminal, drawn in the page.
 mountTerminal(document.getElementById('terminal') as HTMLElement, seated('Terminal'), ADDRESS);

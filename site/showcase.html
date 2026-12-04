@@ -30,6 +30,7 @@
     <button role="tab" id="tab-api" aria-controls="door-api" aria-selected="false" data-door="api">Plain API</button>
     <button role="tab" id="tab-model" aria-controls="door-model" aria-selected="false" data-door="model">Model</button>
     <button role="tab" id="tab-webmcp" aria-controls="door-webmcp" aria-selected="false" data-door="webmcp">WebMCP</button>
+    <button role="tab" id="tab-react" aria-controls="door-react" aria-selected="false" data-door="react">React</button>
   </div>
   <section class="door" role="tabpanel" id="door-face" aria-labelledby="tab-face">
     <h2>A person, through the browser face</h2>
@@ -117,6 +118,32 @@ await serveStdio(message =&gt; binding.handle('customer', message));</pre>
 });
 // each of the scene's actions is a tool, registered
 // with document.modelContext and taken back as it goes</pre>
+  </section>
+  <section class="door" role="tabpanel" id="door-react" aria-labelledby="tab-react" hidden>
+    <h2>A person, through the app's own React client</h2>
+    <p class="muted">Written as a React team writes a client: its own components, look and routes, and the scenes for what to show and what can be done. A button is off with the server's sentence, a form is checked by the server, and the page follows what other doors do. <a href="../examples/react/README.md">Its README</a>.</p>
+    <div id="react" class="frame"></div>
+    <div class="code-label">The code for this door</div>
+    <pre class="code">import { useScene } from './libretto';
+
+function Order({ number }) {
+  const { tree, act } = useScene(`/orders/${number}`);
+  if (tree === undefined) return null;
+  return (
+    &lt;&gt;
+      &lt;h1&gt;Order {tree.order.number}&lt;/h1&gt;
+      {tree.items.map(item =&gt; (
+        &lt;Row key={item.id} item={item}
+          onRemove={() =&gt; act(['items', item.id, 'remove'])} /&gt;
+      ))}
+      &lt;button disabled={tree.pay.off !== undefined}
+        title={tree.pay.off}
+        onClick={() =&gt; act(['pay'])}&gt;
+        Pay {tree.order.total}
+      &lt;/button&gt;
+    &lt;/&gt;
+  );
+}</pre>
   </section>
 
   <section class="door wide">
