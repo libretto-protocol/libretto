@@ -136,7 +136,7 @@ test('the reader\'s half asks the three requests over the binding and gives back
   const first = await seated.read({ address: '/', part: ['count'], last: 5 });
   assert.ok('tree' in first);
   assert.deepEqual(first.tree, { count: 0 });
-  assert.deepEqual(sent[0]?.headers, { authorization: 'Bearer ada', 'libretto-part': '["count"]', 'libretto-last': '5' });
+  assert.deepEqual(sent[0]?.headers, { accept: 'application/vnd.libretto+json', authorization: 'Bearer ada', 'libretto-part': '["count"]', 'libretto-last': '5' });
 
   const acted = await seated.act({ address: '/', path: ['add'], input: { by: 2 }, at: first.version, key: 'k1' });
   assert.equal(acted.taken, true);

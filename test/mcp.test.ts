@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { REVISIONS, action, mcp, serve, type App, type JsonGroup, type Outcome } from '../src/index.ts';
+import { MAP, items } from './map-fixture.ts';
 
 /** A small app with one scene at `/`: a count, an action that adds, one that cannot be undone, and one that is off. */
 function till(): { state: { count: number; paid: boolean }; app: App<string> } {
@@ -124,4 +125,27 @@ test('an answer larger than one answer may hold is refused, with what the scene 
   const part = await binding.call('ada', 'read', { address: '/', part: ['count'] });
   assert.equal(part?.isError, undefined);
   assert.deepEqual((part?.structuredContent as JsonGroup).tree, { count: 0 });
+});
+
+test('with a map, every action of every scene is a tool of its own, its scene\'s values and its rows\' ids among its arguments', async () => {
+  const { state, app } = items();
+  const binding = mcp(serve(app), { name: 'items', version: '1', map: MAP });
+  const byName = new Map(binding.tools.map(tool => [tool.name, tool]));
+  assert.deepEqual([...byName.keys()], ['read', 'act', 'destroy', 'check', 'items_add', 'items_items_remove', 'items_close', 'items_open', 'items_desk_say', 'items_rename']);
+  assert.deepEqual(byName.get('items_items_remove')?.inputSchema.required, ['_id']);
+  assert.equal((byName.get('items_items_remove')?.annotations as JsonGroup).destructiveHint, true);
+  assert.deepEqual(byName.get('items_rename')?.inputSchema.required, ['id', 'name']);
+  assert.deepEqual(Object.keys(byName.get('items_rename')?.inputSchema.properties as JsonGroup), ['id', 'name']);
+
+  assert.deepEqual((await binding.call('ada', 'items_add', { name: 'Cheese' }))?.structuredContent, { taken: true, version: ((await binding.call('ada', 'read', { address: '/items' }))?.structuredContent as JsonGroup).version as string, value: { id: 'n1' } });
+  assert.equal(((await binding.call('ada', 'items_items_remove', { _id: 'a' }))?.structuredContent as JsonGroup).taken, true);
+  assert.equal(((await binding.call('ada', 'items_rename', { id: 'b', name: 'Rye' }))?.structuredContent as JsonGroup).taken, true);
+  assert.deepEqual(state.items.map(item => item.name), ['Rye', 'Cheese']);
+
+  const noRow = await binding.call('ada', 'items_items_remove', {});
+  assert.equal(noRow?.isError, true);
+  assert.deepEqual(noRow?.structuredContent, { taken: false, sentence: 'Give "_id": the id of the row.', code: 'invalid' });
+  const noScene = await binding.call('ada', 'items_rename', { name: 'Rye' });
+  assert.equal((noScene?.structuredContent as JsonGroup).code, 'invalid');
+  assert.equal((await binding.call('ada', 'items_close', {}))?.isError, true);
 });

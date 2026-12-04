@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { action, apply, same, serve, talk, type App, type Difference, type JsonGroup, type Outcome, type ReadAnswer, type Taken, type Whole } from '../src/index.ts';
 import { flush, handClock } from './helpers.ts';
+import { MAP, items } from './map-fixture.ts';
 
 /** A small app with one scene at `/`: a count, a note, and an action for each answer an act can get. */
 function counter(): { state: { count: number; note: string; busy: boolean }; app: App<string> } {
@@ -282,4 +283,13 @@ test('an act sent again with its key is answered as it was and done once, and a 
   await server.act('ada', { address: '/', path: ['add'] });
   await server.act('ada', { address: '/', path: ['add'] });
   assert.equal(state.count, 4);
+});
+
+test('a server that is checked holds every tree to its map, and a tree that drifts from it is not answered', async () => {
+  const { app } = items();
+  const fits = serve(app, { checked: true, map: MAP });
+  assert.ok('tree' in await fits.read('ada', { address: '/items' }));
+  const drifted: App<string> = () => ({ tree: { sell: action({ description: 'Sells it.' }) } });
+  const checked = serve(drifted, { checked: true, map: MAP });
+  await assert.rejects(checked.read('ada', { address: '/items' }), { message: 'The scene at /items does not fit the data model. At /items, the action sell is not in the map\'s scene /items.' });
 });
