@@ -16,8 +16,9 @@ import { actionAt, toJson, type Action, type Built, type BuiltGroup } from './bu
 import { check as checkTree } from './check.ts';
 import { difference } from './difference.ts';
 import { isObject } from './json.ts';
-import type { ActAnswer, ActRequest, Change, CheckAnswer, CheckRequest, Issues, JsonGroup, Path, ReadAnswer, ReadRequest, Refusal, Seated, Server } from './types.ts';
+import type { ActAnswer, ActRequest, Change, CheckAnswer, CheckRequest, Issues, JsonGroup, Path, ReadAnswer, ReadRequest, Refusal, Seated, Server, ViewOf, Viewed } from './types.ts';
 import { versionOf } from './version.ts';
+import { asksView, view, viewProblem, viewed } from './view.ts';
 
 /** What an app shows one seat at one address now: a tree, another address, or a refusal. */
 export type Scene =
@@ -143,19 +144,31 @@ export function serve<Seat>(app: App<Seat>, options: ServeOptions<Seat> = {}): S
     return { built: scene.tree, tree, version, busy: scene.busy === true };
   };
 
+  /** What a request sees of a tree: the tree itself, or the view it asks for (spec 6.6) with what the answer says of it. */
+  const shown = (tree: JsonGroup, of: ViewOf): { readonly tree: JsonGroup; readonly said: Viewed } | undefined => {
+    if (!asksView(of)) return { tree, said: {} };
+    const made = view(tree, of);
+    return made.ok ? { tree: made.value.tree, said: viewed(of, made.value) } : undefined;
+  };
+
   const answerRead = (looked: Looked, request: ReadRequest): ReadAnswer => {
     if (!('tree' in looked)) return looked;
+    const problem = viewProblem(request);
+    if (problem !== undefined) return { sentence: problem, code: 'invalid' };
+    const now = shown(looked.tree, request);
+    if (now === undefined) return { sentence: `Nothing is at ${JSON.stringify(request.part)} now.`, code: 'gone' };
     const busy = looked.busy ? { busy: true as const } : {};
-    const whole = { version: looked.version, tree: looked.tree, ...busy };
+    const whole = { version: looked.version, tree: now.tree, ...now.said, ...busy };
     const { since } = request;
     if (since === undefined) return whole;
-    if (since === looked.version) return { version: looked.version, since, changes: [], ...busy };
+    if (since === looked.version) return { version: looked.version, since, changes: [], ...now.said, ...busy };
     const was = recall(request.address, since);
-    if (was === undefined) return whole;
-    const changes = difference(was, looked.tree, options.rows === false ? { rows: false } : {});
+    const before = was === undefined ? undefined : shown(was, request);
+    if (before === undefined) return whole;
+    const changes = difference(before.tree, now.tree, options.rows === false ? { rows: false } : {});
     // One set of the whole tree says that the tree is the smaller.
     if (changes.length === 1 && (changes[0] as Change).path.length === 0) return whole;
-    return { version: looked.version, since, changes, ...busy };
+    return { version: looked.version, since, changes, ...now.said, ...busy };
   };
 
   /** How long a read may be held, in seconds. */
@@ -165,17 +178,22 @@ export function serve<Seat>(app: App<Seat>, options: ServeOptions<Seat> = {}): S
     if (request.settled === true) return Math.min(asked ?? longest, longest);
     return asked === undefined ? 0 : Math.min(asked, longest);
   };
-  /** Whether a read is held on what was seen: with `settled` while more is coming, and otherwise while nothing changed. */
-  const holds = (looked: Looked, request: ReadRequest): boolean => {
+  /**
+   * Whether a read is held on what was seen and what it would be answered: with `settled` while more is coming, and
+   * otherwise while nothing changed. A read of a view is held while the view did not change, though the scene did.
+   */
+  const holds = (looked: Looked, request: ReadRequest, answer: ReadAnswer): boolean => {
     if (!('tree' in looked)) return false;
-    return request.settled === true ? looked.busy : request.since !== undefined && request.since === looked.version;
+    if (request.settled === true) return looked.busy;
+    return request.since !== undefined && 'changes' in answer && answer.changes.length === 0;
   };
 
   const read = async (seat: Seat, request: ReadRequest): Promise<ReadAnswer> => {
     const turn = turns;
     const first = await look(seat, request.address);
+    const answer = answerRead(first, request);
     const seconds = holdFor(request);
-    if (after === undefined || seconds <= 0 || !holds(first, request)) return answerRead(first, request);
+    if (after === undefined || seconds <= 0 || !holds(first, request, answer)) return answer;
     return new Promise<ReadAnswer>((resolve, reject) => {
       let looking = false;
       let again = false;
@@ -197,7 +215,8 @@ export function serve<Seat>(app: App<Seat>, options: ServeOptions<Seat> = {}): S
         look(seat, request.address).then(looked => {
           looking = false;
           if (over) return;
-          if (timeUp || !holds(looked, request)) end(() => resolve(answerRead(looked, request)));
+          const answer = answerRead(looked, request);
+          if (timeUp || !holds(looked, request, answer)) end(() => resolve(answer));
           else if (again) {
             again = false;
             next();
@@ -239,6 +258,8 @@ export function serve<Seat>(app: App<Seat>, options: ServeOptions<Seat> = {}): S
       if (misfit !== undefined) return { taken: false, ...misfit };
     }
     if (!isObject(input)) return { taken: false, sentence: 'The arguments must be given as an object, each argument under its name.', code: 'invalid' };
+    const problem = viewProblem(request);
+    if (problem !== undefined) return { taken: false, sentence: problem, code: 'invalid' };
     if (request.at !== undefined && request.at !== looked.version && options.stale !== undefined) {
       const verdict = await options.stale({ seat, address, path: request.path, at: request.at, was: recall(address, request.at), tree: looked.tree });
       if (verdict !== false) return { taken: false, sentence: typeof verdict === 'string' ? verdict : 'The scene has changed since it was read.', code: 'stale' };
@@ -254,12 +275,19 @@ export function serve<Seat>(app: App<Seat>, options: ServeOptions<Seat> = {}): S
     const now = await look(seat, address);
     let version: string | undefined;
     let changes: Change[] | undefined;
+    let said: Viewed = {};
     if ('tree' in now) {
       version = now.version;
-      if (request.at === now.version) changes = [];
-      else if (request.at !== undefined) {
-        const was = recall(address, request.at);
-        if (was !== undefined) changes = difference(was, now.tree, options.rows === false ? { rows: false } : {});
+      // Where the seat said which view it holds, the changes are between that view then and now (spec 6.6).
+      const after = request.at === undefined ? undefined : shown(now.tree, request);
+      if (after !== undefined) {
+        said = after.said;
+        if (request.at === now.version) changes = [];
+        else {
+          const was = recall(address, request.at as string);
+          const before = was === undefined ? undefined : shown(was, request);
+          if (before !== undefined) changes = difference(before.tree, after.tree, options.rows === false ? { rows: false } : {});
+        }
       }
     }
     const moved = outcome.moved ?? ('moved' in now ? now.moved : undefined);
@@ -268,7 +296,7 @@ export function serve<Seat>(app: App<Seat>, options: ServeOptions<Seat> = {}): S
       ...(version === undefined ? {} : { version }),
       ...(outcome.value === undefined ? {} : { value: toJson(outcome.value) }),
       ...(moved === undefined ? {} : { moved }),
-      ...(changes === undefined || request.at === undefined ? {} : { since: request.at, changes }),
+      ...(changes === undefined || request.at === undefined ? {} : { since: request.at, changes, ...said }),
       ...(outcome.busy === true || ('tree' in now && now.busy) ? { busy: true as const } : {}),
     };
   };

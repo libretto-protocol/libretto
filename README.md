@@ -13,7 +13,9 @@ The design comes from Vili, a platform of apps, in whose engine it was worked ou
 - [findings.md](findings.md): every place where the spec's text was not enough to build from, and what the library does meanwhile.
 - [library-requirements.md](library-requirements.md): what the first adopter needs of the library.
 
-Not here yet: the bindings (HTTP, the Model Context Protocol, WebMCP), a face that draws a tree for a person, and an explainer.
+- [bindings/mcp.md](bindings/mcp.md): how the requests travel over the Model Context Protocol, so that a model reads a scene and acts in it.
+
+Not here yet: the bindings for HTTP and WebMCP, a face that draws a tree for a person, and an explainer.
 
 "Libretto" is a working name, and no licence has been chosen. Both are settled before anything is published.
 
@@ -39,7 +41,9 @@ Each part is an entry of its own and imports only what it uses.
 | `libretto/arguments` | Checking arguments against an action's `input`, for the schemas of spec 3.4. |
 | `libretto/server` | A simple server for an app that has no versions, waits or cache of its own. |
 | `libretto/reader` | A reader: it holds a tree and its version, applies what it is answered, and reads whole where a difference does not fit. |
+| `libretto/view` | A view: one part of a scene, and long lists by their last rows (spec 6.6). |
 | `libretto/text` | The three requests carried as JSON text, as a binding carries them. |
+| `libretto/mcp` | The binding for the Model Context Protocol: four tools on a server's three functions, taking and answering that protocol's messages as JSON values. It knows no transport. |
 | `libretto/conformance` | A suite that drives any server through its three functions and says where it departs from the spec. |
 
 A server is three functions, each called as one seat: read, act and check. The reader and every binding are built on those three. An engine that has its own versions and waits writes the three itself and uses the other parts. An app that has nothing of its own gives one function to `serve`:
@@ -62,6 +66,12 @@ const server = serve(() => ({
 
 ```bash
 node examples/shop/script.ts
+```
+
+A second script reaches the same shop through the binding for the Model Context Protocol, and prints the messages a model's host would send and what it is answered.
+
+```bash
+node examples/shop/mcp.ts
 ```
 
 ## Working on it

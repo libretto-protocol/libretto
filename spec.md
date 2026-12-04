@@ -315,6 +315,7 @@ Every request is made as one seat. A server answers a seat only what that seat m
 | `since` | Optional. The version the reader holds. |
 | `wait` | Optional. A number of seconds the server may hold the request. |
 | `settled` | Optional. `true`: answer once nothing more is coming (6.4). |
+| `part`, `last` | Optional. The reader wants one part of the scene, or long lists shortened (6.6). |
 
 The answer is one of:
 
@@ -359,6 +360,7 @@ A server need keep nothing for a reader between requests. What it does keep only
 | `path` | The action's name (3.6). |
 | `input` | Optional. The action's arguments, an object that fits its `input` schema. Left out, it is an empty object. It is plain JSON with nothing escaped, as every schema is. |
 | `at` | Optional. The version the seat had read when it chose the action. |
+| `part`, `last` | Optional. With `at`: the view the seat holds (6.6). |
 
 The answer says that the action was taken:
 
@@ -375,6 +377,7 @@ An answer that the action was taken may also carry:
 | `value` | What the action returned: data, written as section 4 says, with its escape. The action's `output` describes it as it is before the escape. |
 | `moved` | The address the action took the seat to. The seat reads there. |
 | `since`, `changes` | A difference from `at` to `version`. Only where the request gave `at`. |
+| `part`, `cut` | Where the request gave `part` or `last` and the answer carries `changes`: what the view leaves out now (6.6). |
 | `busy` | `true`: more is coming (6.4). |
 
 Rules:
@@ -455,11 +458,56 @@ Rules:
 - A check may be made with arguments missing. The answer's `issues` then name them too, and the face decides which to show.
 - An answer MAY carry `input`: the action's schema as it would be with these arguments, where one argument's choices depend on another.
 
-### 6.6 Named here, not defined yet
+### 6.6 A read of one part
 
-Two more things are expected, and a binding SHOULD leave room for them. Neither is part of version 0.
+A scene may be larger than a reader can take. A model's host caps what one answer may hold, and a long talk read whole passes it. So a read MAY ask for less than the scene, with two members.
 
-- **A read of one part:** a read with a `path`, answered by the node there, and a long list given by its count and its last rows.
+| Member | |
+| --- | --- |
+| `part` | A path (3.6) of string steps to a node. The reader wants that node and what is under it. |
+| `last` | A whole number above zero. Every list of rows that is longer is given by its last rows, that many. |
+
+**What is answered is still a tree.** It is the scene's tree with parts left out, and it is called a **view**:
+
+- With `part`, every group or named part on the way down holds only the key that leads on, and every list of rows on the way holds only the row that leads on, which keeps its `id`. A named part on the way keeps its name. The node that `part` names is whole.
+- With `last`, every list of rows in what is left that has more rows than that holds only its last ones.
+
+So a view fits section 3. A row has its `id`, an action has its name, and the path to anything in a view is the path it has in the scene. A reader applies a difference to a view as to any tree. One thing differs: a named part on the way may lack a member that section 7 says is always there.
+
+The answer says beside the tree what was left out:
+
+```json
+{
+  "version": "v31",
+  "tree": { "desk": { "$": "talk", "lines": [ … ], "say": { "$": "action", … } } },
+  "part": ["desk"],
+  "cut": [{ "path": ["desk", "lines"], "count": 240 }]
+}
+```
+
+| Member | |
+| --- | --- |
+| `part` | The `part` that was asked for. There whenever the request gave one. |
+| `cut` | Each list that was shortened: its `path`, and `count`, the number of rows it has in the scene. Absent where none was. |
+
+Rules:
+
+- **A version names the scene's state,** as always, and not the view's. A view is fully said by the version, the `part` and the `last`.
+- **A difference is between two views.** A reader that reads again gives `since` with the same `part` and `last`, and the changes it is answered take the view at `since` to the view now. A change outside the view is not sent. A row that has left the last rows is a `remove`, and one that has come is an `insert`. So no change names a row the reader was not sent.
+- A difference between two views MAY have no changes and a `version` that is not its `since`: the scene changed outside the view. A server SHOULD hold a read that waits (6.1) until the view changes.
+- An answer that carries `changes` carries `part` and `cut` as they are now.
+- A reader that changes `part` or `last` reads without `since`.
+- Where `part` names nothing, or goes into an action, the read is refused with the code `gone`. A `part` that is not a list of strings, or a `last` that is not a whole number above zero, is refused with the code `invalid`.
+- An act that gives `at` MAY give `part` and `last` as well. The changes it is answered are then between the two views.
+- A list that is not a list of rows is never shortened: its items have no name that holds while others come and go.
+- A server that does not know these members answers the whole scene, and a reader that asked for a `part` can tell: the answer has none.
+
+Not here yet: a way to ask for the rows in front of the last ones, and anything for one long string.
+
+### 6.7 Named here, not defined yet
+
+One more thing is expected, and a binding SHOULD leave room for it. It is not part of version 0.
+
 - **An answer of nothing:** a seat saying that it has read a version and does nothing, for a server that steps only when the seats it asked have answered, as a test's clock does.
 
 ## 7. The named parts
@@ -543,10 +591,10 @@ A link is state. Opening it is a read of its address (6.1) and changes nothing. 
 
 ## 8. Bindings
 
-A binding says how the requests of section 6 travel over one transport. Version 0 defines none. Three are intended, and each is to be written as a document of its own:
+A binding says how the requests of section 6 travel over one transport. Each is a document of its own. Three are intended, and the second is written, as a working draft: [bindings/mcp.md](bindings/mcp.md).
 
 - **HTTP:** an address is a resource. A read is a `GET`, an act is a `POST`, and a refusal maps to a problem document (RFC 9457).
-- **The Model Context Protocol:** a scene's actions are a server's tools, each with its `input` as the tool's schema, and a scene's state is what a tool answers. An action in a row is one tool for its list, the row's `id` an argument.
+- **The Model Context Protocol:** four tools that are the same in every app carry the three requests, and a scene's state is what a tool answers. A scene whose address is known ahead may also offer its actions as tools of their own, each with its `input` as the tool's schema, an action in a row being one tool for its list.
 - **WebMCP:** a page registers the open scene's actions as its tools, and takes them back as the scene changes.
 
 A description of everything an app could ever show (its addresses, each scene's state as a schema, each action's signature) would let a binding offer a fixed list of tools and a generated API document. It is not part of version 0.

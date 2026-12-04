@@ -99,6 +99,13 @@ The reference library was built from the spec's text alone, and [findings.md](fi
 
 Where the library does not yet do what the spec now says: it does not report an empty `off`, and a refusal for a moved address carries no `moved`. Not taken up: an `at` on a check, so a check cannot say `stale`.
 
+**From the first binding**
+
+Adopted on 4 December 2026 under decision 11, when the author left to the writer what the writer was confident of.
+
+- **B4. A read of one part** (spec 6.6). A read gives `part`, a path, and `last`, a count. What is answered is still a tree, with parts left out: the groups on the way down hold only the key that leads on, and a long list of rows holds only its last rows. The answer says beside the tree what was shortened (`cut`). A difference is between two such trees, so no change names a row the reader was not sent, and the library applies one as it applies any. The member is `part` and not `path`, since an act's `path` is the action's name. Left out: the rows in front of the last ones, a list that is not a list of rows, and one long string. Not measured: what making a view costs on a large tree.
+- **The binding for the Model Context Protocol** ([bindings/mcp.md](bindings/mcp.md), whose section 9 has each choice and its reason). That protocol's revision 2026-07-28 has no session and forbids a list of tools that follows a connection. So four fixed tools, `read`, `act`, `destroy` and `check`, are the binding, and a tool for each action is an option for scenes whose address is known ahead, which is not built. This turns round what was agreed before that revision was read, where the fixed tools were the fallback and were "open, read, act".
+
 **From Vili's adoption**
 
 What the first adopter met while taking the library, each as it reported it.
@@ -111,7 +118,6 @@ Each is out of version 0 on purpose. What would settle it is said.
 
 - **B2. A description of the whole app.** The tree says what is so now, and cannot say what could ever be there: an empty list shows none of its rows' actions, and a scene that is not open is unknown. A fixed list of tools and a generated API document both need that. It is to be designed once the bindings for the Model Context Protocol and HTTP have been tried in the reference library and show what they need of it. The author wants more discussion before it enters any plan.
 - **B1, the rest. How a reader is given a scene's schema:** with a read that asks for it, in the description of the whole app, or both. To be settled when the reference library draws its first scene for a person from the tree alone.
-- **B4. A large scene.** A read that names a path, and a long list given by its count and its last rows. Open: how a shortened list is written, and what a difference means for rows the reader was never sent. It comes first after version 0, since a model's host caps what one answer may hold and the first long talk will meet that.
 - **B6. The floor in a talk.** Whose turn it is and who is next, as state inside the talk. A talk may carry it as members of its own today. To be given a form when a model's seat is designed in Vili, since that seat is what reads it.
 - **B13. An answer of nothing.** A seat saying it has read a version and does nothing, for a server that steps only when its seats have answered. To be defined when Vili settles how a world runs under a test's clock.
 - **B14. Who is here.** What a tree says of the seat itself and of the others. An app shows it as its own state for now. Agreed in direction with the author on 4 December 2026: who is here is to be shown as a named part, a list of the people in a scene, with no new request; and noticing that someone has gone is the server's and its transport's, never the protocol's, since how long unheard counts as away differs from app to app and a model's seat holds no connection between its turns. Set aside: a lease in the protocol, by which a reader says it is here and the server times it out. The part's shape is to come with the floor in a talk (B6) from Vili's shared topics, when they take the library.
@@ -120,16 +126,13 @@ Each is out of version 0 on purpose. What would settle it is said.
 
 ## 4. Waiting for the author
 
-Two drafts wait, both of 4 December 2026, and neither is built:
-
-- **The binding for the Model Context Protocol,** [bindings/mcp.md](bindings/mcp.md). It answers the eight points that were open. It departs from what was settled in three places, listed in its section 8: the fixed tools are the default, since that protocol's revision 2026-07-28 has no session and forbids a list of tools that follows a connection; they are `read`, `act`, `destroy` and `check`; and a tool made from an action has the whole answer of an act as its output schema.
-- **A read of one part** (B4), [bindings/read-of-a-part.md](bindings/read-of-a-part.md): the answer is a tree with parts left out, and a difference is between two such trees.
+One thing waits: **a key on an act** (list 3, Sessions), so that an act sent again after its answer was lost is not done twice. Whether it goes into the protocol now, or waits for the HTTP binding, is the author's to choose.
 
 Two things are to be chosen before anything is published: the public name (decision 12) and the licence (decision 13).
 
 ## 5. Work to do
 
-- **The bindings** (spec 8): HTTP, the Model Context Protocol, WebMCP. Known problems: a tool's name is a short string of plain letters where a key may be of any script; a host may not take a list of tools that changes as scenes do, so three fixed tools (open, read, act) are the fallback; a model is not given a turn by a notification, so a read that waits is what wakes it.
+- **The bindings** (spec 8): HTTP and WebMCP. Of the binding for the Model Context Protocol, still to do: its transports (a process's input and output, HTTP with that protocol's headers and authorization), a trial in a real host, tools made from a pinned scene's actions, and tests of the view and the binding.
 - **A reference library,** written from the spec's text alone, with one small app that is not Vili's, and then Vili's two example games. Vili means to take it as a dependency in place of its own code, and what that asks of the library is in [library-requirements.md](library-requirements.md).
 - **An explainer** for readers who work on standards, published with the running example.
 - **A media type,** once the name is settled.

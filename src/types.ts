@@ -55,14 +55,21 @@ export type Issues = { readonly [argument: string]: string };
 /** `moved`: on a refused act or check at an address that has moved, where the scene is now (spec 6.2). */
 export type Refusal = { readonly sentence: string; readonly code?: string; readonly issues?: Issues; readonly moved?: string };
 
-export type ReadRequest = { readonly address: string; readonly since?: string; readonly wait?: number; readonly settled?: boolean };
-export type ActRequest = { readonly address: string; readonly path: Path; readonly input?: Json; readonly at?: string };
+/** Which view of a scene a reader wants (spec 6.6): one part of it, and long lists of rows by their last rows. */
+export type ViewOf = { readonly part?: Path; readonly last?: number };
+/** A list that a view shortened: where it is, and how many rows it has in the scene. */
+export type Cut = { readonly path: Path; readonly count: number };
+/** What an answer says of the view it carries: the part that was asked for, and the lists that were shortened. */
+export type Viewed = { readonly part?: Path; readonly cut?: readonly Cut[] };
+
+export type ReadRequest = { readonly address: string; readonly since?: string; readonly wait?: number; readonly settled?: boolean } & ViewOf;
+export type ActRequest = { readonly address: string; readonly path: Path; readonly input?: Json; readonly at?: string } & ViewOf;
 export type CheckRequest = { readonly address: string; readonly path: Path; readonly input?: Json };
 
 /** The whole tree (spec 6.1). */
-export type Whole = { readonly version: string; readonly tree: JsonGroup; readonly busy?: true };
+export type Whole = { readonly version: string; readonly tree: JsonGroup; readonly busy?: true } & Viewed;
 /** A difference from the version the reader holds. With no changes, nothing changed. */
-export type Difference = { readonly version: string; readonly since: string; readonly changes: readonly Change[]; readonly busy?: true };
+export type Difference = { readonly version: string; readonly since: string; readonly changes: readonly Change[]; readonly busy?: true } & Viewed;
 /** The scene is at another address. */
 export type Moved = { readonly moved: string };
 /** A refused read has a sentence, a code where there is one, and no `taken`. */
@@ -78,7 +85,7 @@ export type Taken = {
   readonly since?: string;
   readonly changes?: readonly Change[];
   readonly busy?: true;
-};
+} & Viewed;
 export type NotTaken = { readonly taken: false; readonly sentence: string; readonly code?: string; readonly issues?: Issues };
 export type ActAnswer = Taken | NotTaken;
 

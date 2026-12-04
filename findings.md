@@ -292,6 +292,6 @@ Built: the written form; the built form and the way both ways; the check of sect
 
 Also built: a second form of applying that writes in place, and a conformance suite that drives any server through its three functions.
 
-Not built, on purpose: the bindings; a face; a read of one part and an answer of nothing (6.6); a way to call off a read that is being held; and checks on the shape of a request that arrives as JSON.
+Not built, on purpose: the bindings; a face; a read of one part and an answer of nothing (6.6 as it then was); a way to call off a read that is being held; and checks on the shape of a request that arrives as JSON.
 
 Measured: the cost of looking at every key for a leading `$` (0.1), and nothing else. Every other claim about speed is an expectation. No test had been run when this was written. The tests were run afterwards: 25 in ten files passed on 4 December 2026.

@@ -14,15 +14,18 @@
     "./difference": "./src/difference.ts",
     "./arguments": "./src/arguments.ts",
     "./version": "./src/version.ts",
+    "./view": "./src/view.ts",
     "./server": "./src/server.ts",
     "./reader": "./src/reader.ts",
     "./text": "./src/text.ts",
+    "./mcp": "./src/mcp.ts",
     "./types": "./src/types.ts",
     "./conformance": "./src/conformance.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p test/tsconfig.json",
     "example": "node examples/shop/script.ts",
+    "example:mcp": "node examples/shop/mcp.ts",
     "test": "node --test --test-reporter=spec test/*.test.ts"
   },
   "devDependencies": {

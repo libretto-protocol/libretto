@@ -1,10 +1,10 @@
 # Libretto over the Model Context Protocol
 
-A draft for the author, not yet accepted. 4 December 2026. For [spec.md](../spec.md), working draft, version 0.
+Working draft. 4 December 2026. For [spec.md](../spec.md), working draft, version 0.
 
-This document says how the three requests of spec section 6 travel over the Model Context Protocol, so that a model in any host reads a scene and acts in it. It is written against that protocol's revision 2026-07-28, the latest released on the day above. Section 9 lists what was read of it and what was not checked.
+This document says how the three requests of spec section 6 travel over the Model Context Protocol, so that a model in any host reads a scene and acts in it. It is written against that protocol's revision 2026-07-28, the latest released on the day above, and a server that follows it also answers a client of an earlier revision (section 8). Section 10 lists what was read of that protocol and what was not checked.
 
-The first seven sections are the binding as proposed. Section 8 answers the eight points that were open, each with a recommendation, and says where the proposal departs from what was settled before. Nothing here is built.
+The reference library has sections 2 to 5, 7 and 8 as its entry `libretto/mcp`. Section 6 is not built.
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as RFC 2119 defines them.
 
@@ -39,7 +39,7 @@ Every one has `openWorldHint: false` unless the server's set-up says the app rea
 | `since` | Optional. The version the model last read at this address. |
 | `wait` | Optional. Seconds the server may hold the call (section 5). |
 | `settled` | Optional. `true`: answer once nothing more is coming. |
-| `path`, `last` | Optional. A read of one part ([the proposal](read-of-a-part.md)). |
+| `part`, `last` | Optional. A read of one part (spec 6.6, and section 5.1). |
 
 The answer is the answer of spec 6.1, with nothing added and nothing taken away: the whole tree, a difference, another address, or a refusal.
 
@@ -78,7 +78,9 @@ Nothing else is put into the text. A model reads the JSON, as every seat does.
 
 **A refusal is an answer with `isError: true`.** Its `structuredContent` is the refusal of spec 6.3 and its text is the same JSON. The protocol means exactly this by a tool's execution error: a failed check of the arguments or a rule of the app, said so that a model can put it right and call again. A refused read, a refused act and a failed check (`"ok": false`) are all answered so.
 
-A protocol error is kept for what is not a refusal: a tool the server does not have, or a call whose own arguments are not what section 2 says (no `address`, a `path` that is not a list of strings).
+A call whose own arguments are not what section 2 says (no `address`, a `path` that is not a list of strings) is refused in the same way, with the code `invalid` and a sentence that says what to give. The protocol asks for this: arguments that do not fit are a tool's error, which a model reads, and not the protocol's, which it may never see.
+
+A protocol error is kept for what is not a refusal: a tool the server does not have, or a message that is not the protocol's.
 
 None of the four tools declares an output schema, since each has several shapes of answer.
 
@@ -96,7 +98,7 @@ A server MUST NOT remember, for a connection or a process, which scene a caller 
 
 A read with `wait` or `settled` is held by the server, and its answer is what gives the model its next turn. This is how a model follows a talk or waits for the outcome of what it did.
 
-Hosts cut a call that runs long, each at its own time (section 9). So:
+Hosts cut a call that runs long, each at its own time (section 10). So:
 
 - A server has a longest hold, chosen at set-up. Where none is chosen it is 20 seconds.
 - A `wait` above it is held for the longest hold and answered "nothing changed". The model calls again.
@@ -106,9 +108,16 @@ The protocol's own way of running a call for long (its tasks, an extension since
 
 A server that can send the notification for a changed resource or a changed list of tools MAY do so. Nothing in this binding depends on it.
 
+### 5.1 A large scene
+
+A host caps what one answer may hold (section 10), so the binding reads less than the scene where it must. Two rules are its own:
+
+- A server has a `last` that it uses where a model gives none, chosen at set-up, 30 where nothing is chosen. So a long list reaches a model by its last rows, with `cut` saying how many it has (spec 6.6). A model that wants more gives a larger `last`. An act that gives `at` is answered with changes between the same views.
+- A server has a greatest size of answer, chosen at set-up, 40,000 characters where nothing is chosen. A read whose answer would pass it is refused with the code `large`, and the sentence names what the scene holds at its top, with the size of each, so that the model reads one of them by `part`. An act whose changes would pass it is answered without them: the action was taken, and the model reads again.
+
 ## 6. A scene's actions as tools
 
-This form is optional, and a server that has it also has the four tools of section 2.
+This form is optional, and a server that has it also has the four tools of section 2. The reference library does not have it yet.
 
 A server MAY be set up with the addresses of scenes whose actions it offers as tools of their own: an app's first scene, or one that is always there. Such a scene is **pinned**. A tool made from an action gives a host what `act` cannot: the action's own arguments as the tool's schema, its own description, and its own hints.
 
@@ -156,37 +165,35 @@ A server decides the seat of each request from what the transport proves about t
 
 How a token is issued and what it holds are the app's, as spec section 1 says of every seat.
 
-## 8. The eight open points
+## 8. Two eras of the protocol
 
-Each with the recommendation this draft is written to.
+The protocol's revision 2026-07-28 took out the handshake that every earlier revision opens with. A host may be on either side of that, so a server answers both, as the protocol allows, and tells them apart by how the client opens:
 
-1. **A tool's name.** Only a tool made from an action needs one (section 6). ASCII letters, digits, `_` and `-`, at most 40 characters before a suffix, and a suffix of six characters where the name lost something or would meet another. No dot, though the protocol allows one: one model provider's interface refuses it. Forty characters, because hosts put the server's name in front and one host cuts the whole at 63.
+- A request that says its revision in its own `_meta` is answered as revision 2026-07-28 asks: every result names its kind, a list says how long it may be kept, and `server/discover` says what the server is.
+- An `initialize` request is answered in the client's revision where the server knows it, and in the latest earlier one where it does not. Requests that follow are answered as that era asks.
 
-2. **A list of tools that changes.** The protocol itself now settles it: a list may not follow a connection, so it cannot follow the scene a model has open. Hosts point the same way. Two interfaces that models are called through fix the list for a whole conversation, and one host reads it again only when a person asks. So **the fixed tools are the binding, and tools made from actions are an option for pinned scenes.** This turns round what was settled before, where the fixed tools were the fallback.
+The server remembers nothing of either between two messages. The tools and their answers are the same in both.
 
-3. **Where a model reads the state.** In a tool's answer, and nowhere else for now. The protocol's resources are for a host to offer a person. Few hosts let a model read one by itself, and the largest family of hosts does not follow a resource's changes. A resource for each scene can be added when a host shows a use for it.
+## 9. The choices, and why
 
-4. **What an answer's text is.** The answer of the request, as JSON, in both places (section 3). Whether it is the whole tree or a difference is the model's choice, by giving `since` or `at`.
+Adopted on 4 December 2026, on the author's instruction to adopt what the draft's writer was confident of. Each can be reopened.
 
-5. **How a version is kept for a model.** By the model, as an argument, or not at all (section 4). The server keeps nothing for a caller. A model that forgets pays with a larger answer and nothing else.
-
-6. **Who the seat is.** What the transport proves: a checked token over HTTP, the process's own seat over standard input and output (section 7).
-
-7. **Rows that differ, and an empty list.** No tool is made, and the action is taken through `act` (section 6). This is the place where the lack of a description of the whole app shows: nothing but such a description could give an empty list's actions a tool.
-
-8. **An action that is off.** In the tree it stands with its sentence, as always. As a tool it is listed unchanged and refused when called (section 6).
-
-**Where this draft departs from what was settled,** for the author to confirm or turn back:
-
-- The fixed tools are the default and not the fallback (point 2).
-- They are `read`, `act`, `destroy` and `check`, where "open, read, act" was agreed. With no session there is no scene held open for a caller, so opening a scene is reading its address. `destroy` is new: it is how `effect` reaches a host's hints when one tool carries every action. `check` is added so that all three requests travel.
-- A tool made from an action has the whole answer of an act as its output schema, with the action's `output` describing `value` inside it. The action's `output` alone was agreed. The protocol requires a tool's structured answer to fit its output schema, and an answer must also say `taken`, `version`, `busy` and `moved`.
+1. **The fixed tools are the binding,** and tools made from actions are an option for pinned scenes. The protocol settles it: a list of tools may not follow a connection, so it cannot follow the scene a model has open. Hosts point the same way: two interfaces that models are called through fix the list for a whole conversation, and one host reads it again only when a person asks. Before the protocol's revision was read, the fixed tools were meant as the fallback.
+2. **They are `read`, `act`, `destroy` and `check`,** where "open, read, act" was first agreed. With no session there is no scene held open for a caller, so opening a scene is reading its address. `destroy` is how `effect` reaches a host's hints when one tool carries every action. `check` is there so that all three requests travel.
+3. **A tool's name,** for a tool made from an action: ASCII letters, digits, `_` and `-`, at most 40 characters, and a suffix of six characters where the name lost something or would meet another. No dot, though the protocol allows one: one model provider's interface refuses it. Forty characters, because hosts put the server's name in front and one host cuts the whole at 63.
+4. **A model reads the state in a tool's answer,** and nowhere else for now. The protocol's resources are for a host to offer a person. Few hosts let a model read one by itself, and the largest family of hosts does not follow a resource's changes.
+5. **An answer's text is the request's answer as JSON,** in both places. Whether it is the whole tree or a difference is the model's choice, by giving `since` or `at`.
+6. **A version is kept by the model,** as an argument, or not at all. A model that forgets pays with a larger answer and nothing else.
+7. **The seat is what the transport proves:** a checked token over HTTP, the process's own seat over standard input and output.
+8. **Rows that differ, and an empty list, get no tool of their own,** and the action is taken through `act`.
+9. **An action that is off is listed unchanged as a tool,** and refused when called. In the tree it stands with its sentence, as always.
+10. **A tool made from an action has the whole answer of an act as its output schema,** with the action's `output` describing `value` inside it, where the action's `output` alone was first agreed. The protocol requires a tool's structured answer to fit its output schema, and an answer must also say `taken`, `version`, `busy` and `moved`.
 
 **What this found for the description of the whole app** (open question B2), as evidence and not as a plan: a host that wants a tool for every action can be given one only for pinned scenes, and not for an empty list or for rows that differ. Everything else goes through `act`, which works in every host that was looked at.
 
-## 9. What was read, and what was not checked
+## 10. What was read, and what was not checked
 
-Read on 4 December 2026, through a tool that fetches a page and reports on it. The sentences quoted in section 1 were asked for word by word and came back so. The rest came as reports of the pages.
+Read on 4 December 2026. The sentences quoted in section 1, and the shapes of the protocol's messages that the library writes (a request's `_meta`, `server/discover`, a list of tools, a tool's answer, the errors, the handshake of the earlier revisions), were read word by word from the protocol's own repository. What is said of hosts came through a tool that fetches a page and reports on it.
 
 - **The protocol, revision 2026-07-28:** no session and no handshake; the rule on a list of tools; a tool's name ("SHOULD be between 1 and 128 characters", ASCII letters, digits, `_`, `-` and `.`); a tool's hints; a structured answer of any JSON value that fits the output schema, with the same JSON in a text block; a tool's execution error for a failed check of the arguments and for a rule of the app; tasks moved out of the core into an extension. A draft after it existed and had only small changes.
 - **A tool's name elsewhere:** one provider's interface takes only letters, digits, `_` and `-`, up to 128. One host leaves out a tool whose name with the server's in front passes 128, and another cuts it at 63.
@@ -196,7 +203,7 @@ Read on 4 December 2026, through a tool that fetches a page and reports on it. T
 
 Not checked, or not found:
 
-- **No host was tried.** Everything about hosts is from their documents. A trial of one host with a server that changes its list would cost a few calls to a model and has not been run.
+- **No host was tried.** Everything about hosts is from their documents. The library's binding has been reached from a script only (`examples/shop/mcp.ts`), which sends the protocol's messages as text.
 - What several hosts do with a changed list, how long they let a call run and how much they take: their documents did not say, or could not be read on that day.
-- Which revision each host speaks. A host on an earlier revision opens with a handshake that revision 2026-07-28 took out, so the library will have to answer both. The tools and their answers are the same in both.
-- The protocol's own schema file was read as a report, not word by word.
+- Which revision each host speaks.
+- The protocol's transports. The library takes and answers messages as JSON values, and carrying them over a process's input and output or over HTTP, with that protocol's headers and its authorization, is not written.

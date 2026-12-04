@@ -6,7 +6,7 @@
  * functions, and a server in the same process gives them directly.
  */
 import { apply } from './apply.ts';
-import type { ActAnswer, ActRequest, Change, CheckAnswer, CheckRequest, Json, JsonGroup, Limits, Path, ReadRefused, ReadRequest, Seated } from './types.ts';
+import type { ActAnswer, ActRequest, Change, CheckAnswer, CheckRequest, Cut, Json, JsonGroup, Limits, Path, ReadRefused, ReadRequest, Seated, ViewOf } from './types.ts';
 
 /** What one read brought. */
 export type Seen = {
@@ -23,6 +23,8 @@ export type Seen = {
   readonly refusal: ReadRefused | undefined;
   /** True where a difference did not fit and the scene was read whole in its place. */
   readonly reread: boolean;
+  /** The lists the answer said were shortened (spec 6.6), none where the tree is the whole scene. */
+  readonly cut: readonly Cut[];
 };
 
 /** How many times one read follows `moved` or reads again before it gives up. */
@@ -37,25 +39,39 @@ export class Reader {
   version: string | undefined;
   /** Whether the last answer said that more is coming. */
   busy: boolean;
+  /** The lists the last answer said were shortened (spec 6.6). */
+  cut: readonly Cut[];
+  /** Which view of the scene it reads (spec 6.6). Empty: the whole scene. */
+  private of: ViewOf;
   private readonly seated: Seated;
   private readonly limits: Limits;
 
-  /** A reader at an address, asking as one seat. The limits cap the differences it takes (see `apply`). */
-  constructor(seated: Seated, address: string, limits: Limits = {}) {
+  /**
+   * A reader at an address, asking as one seat. The limits cap the differences it takes (see `apply`). With a view it
+   * reads one part of the scene, or long lists by their last rows.
+   */
+  constructor(seated: Seated, address: string, limits: Limits = {}, of: ViewOf = {}) {
     this.seated = seated;
     this.address = address;
     this.limits = limits;
+    this.of = of;
     this.tree = undefined;
     this.version = undefined;
     this.busy = false;
+    this.cut = [];
   }
 
-  /** Goes to another address. What was held belongs to the scene left behind, and is dropped. */
-  open(address: string): void {
+  /**
+   * Goes to another address, or to another view where one is given. What was held belongs to the scene or the view
+   * left behind, and is dropped.
+   */
+  open(address: string, of?: ViewOf): void {
     this.address = address;
+    if (of !== undefined) this.of = of;
     this.tree = undefined;
     this.version = undefined;
     this.busy = false;
+    this.cut = [];
   }
 
   /**
@@ -67,6 +83,7 @@ export class Reader {
     for (let hop = 0; hop < HOPS; hop++) {
       const request: ReadRequest = {
         address: this.address,
+        ...this.of,
         ...(this.version === undefined || this.tree === undefined ? {} : { since: this.version }),
         ...(reread || how.wait === undefined ? {} : { wait: how.wait }),
         ...(reread || how.settled === undefined ? {} : { settled: how.settled }),
@@ -78,11 +95,13 @@ export class Reader {
         continue;
       }
       const busy = answer.busy === true;
+      const cut = Array.isArray(answer.cut) ? answer.cut as readonly Cut[] : [];
       if (typeof answer.version === 'string' && answer.tree !== null && typeof answer.tree === 'object' && !Array.isArray(answer.tree)) {
         this.tree = answer.tree as JsonGroup;
         this.version = answer.version;
         this.busy = busy;
-        return { address: this.address, tree: this.tree, version: this.version, changes: undefined, busy, refusal: undefined, reread };
+        this.cut = cut;
+        return { address: this.address, tree: this.tree, version: this.version, changes: undefined, busy, refusal: undefined, reread, cut };
       }
       if (typeof answer.version === 'string' && Array.isArray(answer.changes)) {
         const changes = answer.changes as readonly Change[];
@@ -91,7 +110,8 @@ export class Reader {
           this.tree = applied.value;
           this.version = answer.version;
           this.busy = busy;
-          return { address: this.address, tree: this.tree, version: this.version, changes, busy, refusal: undefined, reread };
+          this.cut = cut;
+          return { address: this.address, tree: this.tree, version: this.version, changes, busy, refusal: undefined, reread, cut };
         }
         // The difference is dropped whole, and the scene is read whole (spec 5.3).
         this.tree = undefined;
@@ -102,7 +122,7 @@ export class Reader {
       if (typeof answer.sentence === 'string') {
         this.open(this.address);
         const refusal: ReadRefused = typeof answer.code === 'string' ? { sentence: answer.sentence, code: answer.code } : { sentence: answer.sentence };
-        return { address: this.address, tree: undefined, version: undefined, changes: undefined, busy: false, refusal, reread };
+        return { address: this.address, tree: undefined, version: undefined, changes: undefined, busy: false, refusal, reread, cut: [] };
       }
       break;
     }
@@ -120,7 +140,7 @@ export class Reader {
       address: this.address,
       path,
       ...(input === undefined ? {} : { input }),
-      ...(this.version === undefined || this.tree === undefined ? {} : { at: this.version }),
+      ...(this.version === undefined || this.tree === undefined ? {} : { at: this.version, ...this.of }),
     };
     const answer = await this.seated.act(request);
     if (answer === null || typeof answer !== 'object' || answer.taken !== true) return answer;
@@ -134,6 +154,7 @@ export class Reader {
       if (applied !== undefined && applied.ok) {
         this.tree = applied.value;
         this.version = answer.version;
+        this.cut = Array.isArray(answer.cut) ? answer.cut : [];
       } else {
         this.tree = undefined;
         this.version = undefined;
