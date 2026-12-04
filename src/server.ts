@@ -64,6 +64,8 @@ export type StaleAsked<Seat> = {
 export type ServeOptions<Seat> = {
   /** How many trees are remembered to answer differences from. 64 where it is not given. */
   readonly keep?: number;
+  /** How many acts' keys are remembered, with their answers (spec 6.2). 256 where it is not given, and 0 keeps none. */
+  readonly keys?: number;
   /** A way to wait, such as one made from a timer. Without it no read is held, and each is answered at once. */
   readonly after?: After;
   /** The longest a read is held, in seconds. 30 where it is not given. */
@@ -247,6 +249,32 @@ export function serve<Seat>(app: App<Seat>, options: ServeOptions<Seat> = {}): S
     return { looked, action };
   };
 
+  // The acts whose keys are remembered, the oldest first: who sent each, what it asked, and what it was answered.
+  const keys = options.keys ?? 256;
+  const acted = new Map<number, { readonly key: string; readonly seat: Seat; readonly asked: string; readonly answer: Promise<ActAnswer> }>();
+  let slots = 0;
+
+  /** An act sent with a key: the answer it was given where the key is remembered, and otherwise the act, remembered. */
+  const actOnce = (seat: Seat, request: ActRequest): Promise<ActAnswer> => {
+    const key = request.key;
+    if (typeof key !== 'string' || key === '' || keys <= 0) return act(seat, request);
+    const asked = JSON.stringify([request.address, request.path, request.input ?? {}]);
+    // A key is kept per seat: two seats may choose one key.
+    for (const was of acted.values()) {
+      if (was.key !== key || was.seat !== seat) continue;
+      if (was.asked !== asked) return Promise.resolve({ taken: false, sentence: 'This key was sent with another action.', code: 'invalid' });
+      return was.answer;
+    }
+    const answer = act(seat, request);
+    const slot = slots++;
+    acted.set(slot, { key, seat, asked, answer });
+    // A refusal given before anything was done is not kept, so the act sent again is looked at again.
+    const before = ['off', 'invalid', 'gone', 'stale', 'forbidden'];
+    void answer.then(given => { if (!given.taken && given.code !== undefined && before.indexOf(given.code) >= 0) acted.delete(slot); }, () => acted.delete(slot));
+    while (acted.size > keys) acted.delete(acted.keys().next().value as number);
+    return answer;
+  };
+
   const act = async (seat: Seat, request: ActRequest): Promise<ActAnswer> => {
     const { address } = request;
     const found = await find(seat, request);
@@ -321,9 +349,9 @@ export function serve<Seat>(app: App<Seat>, options: ServeOptions<Seat> = {}): S
 
   return {
     read,
-    act,
+    act: actOnce,
     check,
-    seat: seat => ({ read: request => read(seat, request), act: request => act(seat, request), check: request => check(seat, request) }),
+    seat: seat => ({ read: request => read(seat, request), act: request => actOnce(seat, request), check: request => check(seat, request) }),
     changed,
     forget: () => { trees.clear(); },
   };

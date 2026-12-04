@@ -1,0 +1,32 @@
+/**
+ * The example shop over HTTP.
+ *
+ *     node node/shop-http.ts                      on http://127.0.0.1:8787
+ *     node node/shop-http.ts 9000                 on another port
+ *     node node/shop-http.ts /tmp/shop.sock       on a Unix domain socket
+ *
+ * A request says its seat with `Authorization: Bearer customer` or `Authorization: Bearer clerk`. These are an
+ * example's fixed words, not secrets: a real app checks a real credential here. The desk writes its reply a word at
+ * a time, three words a second.
+ */
+import { serve, type After, type SimpleServer } from '../src/index.ts';
+import { openShop, type Seat } from '../examples/shop/shop.ts';
+import { serveHttp } from './http.ts';
+
+const where = process.argv[2] ?? '8787';
+const socket = /^\d+$/.test(where) ? undefined : where;
+
+const after: After = (milliseconds, run) => {
+  const timer = setTimeout(run, milliseconds);
+  return () => clearTimeout(timer);
+};
+const shop = openShop(() => server.changed());
+const server: SimpleServer<Seat> = serve(shop.app, { after });
+setInterval(() => { shop.writeWord(); }, 330);
+
+const SEATS: { readonly [token: string]: Seat } = { customer: 'reader', clerk: 'clerk' };
+await serveHttp(server, {
+  seat: headers => SEATS[(headers.authorization ?? '').replace(/^Bearer\s+/i, '')],
+  ...(socket === undefined ? { port: Number(where) } : { socket }),
+});
+process.stderr.write(`The shop is open on ${socket ?? `http://127.0.0.1:${where}`}.\n`);

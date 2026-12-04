@@ -19,6 +19,8 @@
     "./reader": "./src/reader.ts",
     "./text": "./src/text.ts",
     "./mcp": "./src/mcp.ts",
+    "./http": "./src/http.ts",
+    "./node/http": "./node/http.ts",
     "./node/stdio": "./node/stdio.ts",
     "./types": "./src/types.ts",
     "./conformance": "./src/conformance.ts"
@@ -28,6 +30,7 @@
     "example": "node examples/shop/script.ts",
     "example:mcp": "node examples/shop/mcp.ts",
     "shop": "node node/shop.ts",
+    "shop:http": "node node/shop-http.ts",
     "test": "node --test --test-reporter=spec test/*.test.ts"
   },
   "devDependencies": {

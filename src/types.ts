@@ -63,7 +63,8 @@ export type Cut = { readonly path: Path; readonly count: number };
 export type Viewed = { readonly part?: Path; readonly cut?: readonly Cut[] };
 
 export type ReadRequest = { readonly address: string; readonly since?: string; readonly wait?: number; readonly settled?: boolean } & ViewOf;
-export type ActRequest = { readonly address: string; readonly path: Path; readonly input?: Json; readonly at?: string } & ViewOf;
+/** `key`: made by the seat for this one act, so that the act sent again is answered and not done twice (spec 6.2). */
+export type ActRequest = { readonly address: string; readonly path: Path; readonly input?: Json; readonly at?: string; readonly key?: string } & ViewOf;
 export type CheckRequest = { readonly address: string; readonly path: Path; readonly input?: Json };
 
 /** The whole tree (spec 6.1). */

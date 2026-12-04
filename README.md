@@ -13,9 +13,10 @@ The design comes from Vili, a platform of apps, in whose engine it was worked ou
 - [findings.md](findings.md): every place where the spec's text was not enough to build from, and what the library does meanwhile.
 - [library-requirements.md](library-requirements.md): what the first adopter needs of the library.
 
+- [bindings/http.md](bindings/http.md): how the requests travel over HTTP, over a port or a Unix domain socket, with a live stream of a scene's changes.
 - [bindings/mcp.md](bindings/mcp.md): how the requests travel over the Model Context Protocol, so that a model reads a scene and acts in it.
 
-Not here yet: the bindings for HTTP and WebMCP, a face that draws a tree for a person, and an explainer.
+Not here yet: the plain web API made from an app's declared routes, the binding for WebMCP, a face that draws a tree for a person, and an explainer.
 
 "Libretto" is a working name, and no licence has been chosen. Both are settled before anything is published.
 
@@ -28,7 +29,7 @@ A tree has two forms.
 - **The written form** is the JSON of spec section 4, held as the values `JSON.parse` gives: a group is a plain object, a list is an array, an action or a named part is an object with the member `$`. Reading, paths and differences all work on this form, so a tree is never wrapped or converted, and the engine's own `JSON.parse` and `JSON.stringify` read and write it. A plain object does not keep the place of a key that reads as a whole number, and spec 3.2 gives that place no meaning.
 - **The built form** is what a server makes a tree from: an action and a named part are objects of their own kind, and a server attaches what an action does to the action.
 
-Each part is an entry of its own and imports only what it uses. One entry needs Node and is kept outside `src`, where nothing else imports it: `libretto/node/stdio`.
+Each part is an entry of its own and imports only what it uses. Two entries need Node and are kept outside `src`, where nothing else imports them: `libretto/node/stdio` and `libretto/node/http`.
 
 | Entry | What it holds |
 | --- | --- |
@@ -44,6 +45,8 @@ Each part is an entry of its own and imports only what it uses. One entry needs 
 | `libretto/view` | A view: one part of a scene, and long lists by their last rows (spec 6.6). |
 | `libretto/text` | The three requests carried as JSON text, as a binding carries them. |
 | `libretto/mcp` | The binding for the Model Context Protocol: four tools on a server's three functions, taking and answering that protocol's messages as JSON values. It knows no transport. |
+| `libretto/http` | The binding for HTTP, for readers that know Libretto: a request and a response as plain values. It knows no transport. |
+| `libretto/node/http` | HTTP on Node, over a port or a Unix domain socket, with the live stream. Needs Node. |
 | `libretto/node/stdio` | The Model Context Protocol over a process's input and output, one message a line. The only entry that needs Node. |
 | `libretto/conformance` | A suite that drives any server through its three functions and says where it departs from the spec. |
 
@@ -79,6 +82,16 @@ The shop also runs as a server of that protocol, for a real host to start as a p
 
 ```bash
 node node/shop.ts
+```
+
+And over HTTP, on port 8787, or on a Unix domain socket where a path is given. A request says its seat with `Authorization: Bearer customer` or `Authorization: Bearer clerk`, an example's fixed words.
+
+```bash
+node node/shop-http.ts
+```
+
+```bash
+curl -H 'Authorization: Bearer customer' http://127.0.0.1:8787/orders/42
 ```
 
 ## Working on it

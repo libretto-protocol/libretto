@@ -1,0 +1,193 @@
+/**
+ * The binding for HTTP (bindings/http.md), for readers that know Libretto: a scene's address is the resource, a read
+ * is a `GET` of it, and an act or a check is a `POST` to it. A refusal is a problem document (RFC 9457).
+ *
+ * It is built on the three functions of a server and on nothing else, and it knows no transport: `handle` takes one
+ * request as plain values and answers one response as plain values. A transport (node/http.ts) reads the request off
+ * the wire, says which seat sent it, and writes the response. The stream of a scene's changes is the transport's,
+ * since it needs a timer.
+ *
+ * A plain web API for programs that know nothing of Libretto, made from an app's declared routes, is not here.
+ */
+import type { ActAnswer, CheckAnswer, Json, JsonGroup, Path, ReadAnswer, Server } from './types.ts';
+
+/** A request as plain values. A header's name is in lower case. `target` is the path and query that were asked for. */
+export type HttpRequest = {
+  readonly method: string;
+  readonly target: string;
+  readonly headers: { readonly [name: string]: string | undefined };
+  readonly body?: string;
+};
+
+/** A response as plain values. */
+export type HttpResponse = {
+  readonly status: number;
+  readonly headers: { readonly [name: string]: string };
+  readonly body: string;
+};
+
+export type HttpOptions = {
+  /** The longest a read is held, in seconds. 30 where it is not given. */
+  readonly longest?: number;
+};
+
+export interface HttpBinding<Seat> {
+  /** One request as one seat. */
+  handle(seat: Seat, request: HttpRequest): Promise<HttpResponse>;
+  /** What a read asks for, from its request's target and headers, for a transport that streams; or why they are not a read's, as a sentence. */
+  readOf(request: HttpRequest): ReadOf | string;
+}
+
+/** What a `GET` asks for, as the members of a read (spec 6.1) other than the version it starts from. */
+export type ReadOf = {
+  readonly address: string;
+  readonly since?: string;
+  readonly wait?: number;
+  readonly settled?: boolean;
+  readonly part?: Path;
+  readonly last?: number;
+};
+
+const JSON_TYPE = 'application/json';
+const PROBLEM = 'application/problem+json';
+
+/** The status each code of a refusal is answered with. A code the binding does not know is a 422. */
+const STATUS: { readonly [code: string]: number } = {
+  off: 409,
+  invalid: 422,
+  gone: 404,
+  stale: 412,
+  forbidden: 403,
+};
+
+const isObject = (value: unknown): value is JsonGroup => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isPath = (value: unknown): value is string[] => Array.isArray(value) && value.every(step => typeof step === 'string');
+
+/** A version as an entity tag, and an entity tag back as a version. A weak tag is read as a strong one. */
+export const tagOf = (version: string): string => JSON.stringify(version);
+export function versionOfTag(tag: string | undefined): string | undefined {
+  if (tag === undefined) return undefined;
+  const bare = tag.trim().replace(/^W\//, '');
+  if (bare.length < 2 || bare[0] !== '"' || bare[bare.length - 1] !== '"') return undefined;
+  try {
+    const read = JSON.parse(bare) as unknown;
+    return typeof read === 'string' && read !== '' ? read : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The preferences of a `Prefer` header (RFC 7240): each token, and its value where it has one. */
+function preferences(header: string | undefined): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const part of (header ?? '').split(',')) {
+    const [name, value] = part.split(';')[0]?.split('=') ?? [];
+    if (name !== undefined && name.trim() !== '') found.set(name.trim().toLowerCase(), (value ?? '').trim().replace(/^"|"$/g, ''));
+  }
+  return found;
+}
+
+/** A response with JSON in it. */
+const json = (status: number, body: Json, headers: { readonly [name: string]: string } = {}): HttpResponse => ({
+  status,
+  headers: { 'content-type': status >= 400 ? PROBLEM : JSON_TYPE, ...headers },
+  body: JSON.stringify(body),
+});
+
+/** A refusal as a problem document: the answer the protocol gives, with the problem document's own members beside it. */
+function problem(answer: JsonGroup): HttpResponse {
+  const code = typeof answer.code === 'string' ? answer.code : undefined;
+  const status = code === undefined ? 422 : STATUS[code] ?? 422;
+  return json(status, { ...answer, status, detail: answer.sentence as Json });
+}
+
+/** The binding for a server. */
+export function http<Seat>(server: Server<Seat>, options: HttpOptions = {}): HttpBinding<Seat> {
+  const longest = options.longest ?? 30;
+
+  const readOf = (request: HttpRequest): ReadOf | string => {
+    const address = request.target;
+    if (address[0] !== '/') return 'A request names a scene by its address, which starts with "/".';
+    const prefer = preferences(request.headers.prefer);
+    const since = request.headers['libretto-since'];
+    const wait = prefer.has('wait') ? Number(prefer.get('wait')) : undefined;
+    if (wait !== undefined && !(wait >= 0)) return 'The preference "wait" is a number of seconds.';
+    let part: unknown;
+    if (request.headers['libretto-part'] !== undefined) {
+      try {
+        part = JSON.parse(request.headers['libretto-part']);
+      } catch {
+        return 'The header Libretto-Part is a path written as JSON, such as ["desk", "lines"].';
+      }
+      if (!isPath(part)) return 'The header Libretto-Part is a path written as JSON, such as ["desk", "lines"].';
+    }
+    const lastText = request.headers['libretto-last'];
+    const last = lastText === undefined ? undefined : Number(lastText);
+    if (last !== undefined && !(Number.isInteger(last) && last > 0)) return 'The header Libretto-Last is a whole number above zero.';
+    return {
+      address,
+      ...(since === undefined || since === '' ? {} : { since }),
+      ...(wait === undefined ? {} : { wait: Math.min(wait, longest) }),
+      ...(prefer.has('settled') ? { settled: true } : {}),
+      ...(part === undefined ? {} : { part: part as Path }),
+      ...(last === undefined ? {} : { last }),
+    };
+  };
+
+  const read = async (seat: Seat, request: HttpRequest): Promise<HttpResponse> => {
+    const of = readOf(request);
+    if (typeof of === 'string') return problem({ sentence: of, code: 'invalid' });
+    const settled = of.settled === true && of.wait === undefined ? { wait: longest } : {};
+    const answer = await server.read(seat, { ...of, ...settled }) as ReadAnswer & JsonGroup;
+    if (typeof answer.version === 'string') return json(200, answer, { etag: tagOf(answer.version) });
+    if (typeof answer.moved === 'string') return json(200, answer);
+    return problem(answer);
+  };
+
+  const post = async (seat: Seat, request: HttpRequest): Promise<HttpResponse> => {
+    let body: unknown;
+    try {
+      body = request.body === undefined || request.body === '' ? {} : JSON.parse(request.body);
+    } catch {
+      return problem({ taken: false, sentence: 'The body is not JSON.', code: 'invalid' });
+    }
+    const checking = (request.headers['libretto-request'] ?? 'act').trim().toLowerCase() === 'check';
+    const refuse = (sentence: string): HttpResponse => problem(checking ? { ok: false, sentence, code: 'invalid' } : { taken: false, sentence, code: 'invalid' });
+    if (!isObject(body)) return refuse('The body is a JSON object with the action\'s "path", and its "input" where it takes arguments.');
+    if (!isPath(body.path) || body.path.length === 0) return refuse('Give "path": the action\'s name, a list of strings such as ["items", "b7", "remove"].');
+    if (body.input !== undefined && !isObject(body.input)) return refuse('"input" is an object, each argument under its name.');
+    const of = readOf(request);
+    if (typeof of === 'string') return refuse(of);
+    const address = of.address;
+
+    if (checking) {
+      const answer = await server.check(seat, { address, path: body.path, ...(body.input === undefined ? {} : { input: body.input }) }) as CheckAnswer & JsonGroup;
+      return answer.ok === true ? json(200, answer) : problem(answer);
+    }
+    const at = versionOfTag(request.headers['if-match']);
+    const key = request.headers['idempotency-key'];
+    const answer = await server.act(seat, {
+      address,
+      path: body.path,
+      ...(body.input === undefined ? {} : { input: body.input }),
+      ...(at === undefined ? {} : { at }),
+      ...(key === undefined || key === '' ? {} : { key }),
+      ...(at === undefined || of.part === undefined ? {} : { part: of.part }),
+      ...(at === undefined || of.last === undefined ? {} : { last: of.last }),
+    }) as ActAnswer & JsonGroup;
+    if (answer.taken !== true) return problem(answer);
+    return json(200, answer, typeof answer.version === 'string' ? { etag: tagOf(answer.version) } : {});
+  };
+
+  const handle = async (seat: Seat, request: HttpRequest): Promise<HttpResponse> => {
+    const method = request.method.toUpperCase();
+    if (method === 'GET' || method === 'HEAD') {
+      const response = await read(seat, request);
+      return method === 'HEAD' ? { ...response, body: '' } : response;
+    }
+    if (method === 'POST') return post(seat, request);
+    return { ...json(405, { sentence: 'A scene is read with GET, and acted on or checked with POST.', status: 405 }), headers: { 'content-type': PROBLEM, allow: 'GET, HEAD, POST' } };
+  };
+
+  return { handle, readOf };
+}

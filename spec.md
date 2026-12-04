@@ -361,6 +361,7 @@ A server need keep nothing for a reader between requests. What it does keep only
 | `input` | Optional. The action's arguments, an object that fits its `input` schema. Left out, it is an empty object. It is plain JSON with nothing escaped, as every schema is. |
 | `at` | Optional. The version the seat had read when it chose the action. |
 | `part`, `last` | Optional. With `at`: the view the seat holds (6.6). |
+| `key` | Optional. A string the seat makes for this one act, so that the act sent again is not done twice. |
 
 The answer says that the action was taken:
 
@@ -390,6 +391,7 @@ Rules:
 - A server MUST refuse an action that is off, with the action's `off` sentence.
 - A server MUST refuse an action whose `input` does not fit its schema, and SHOULD say which arguments and why (`issues`, 6.3).
 - A server MAY refuse an action whose `at` is not the scene's version now, where what the seat chose on has changed. Which changes count is the server's judgment.
+- **A key.** A seat whose answer was lost does not know whether its act was taken. It sends the same act again with the same `key`. A server that keeps keys answers it with the answer it gave the first time, and does not do the action again. It refuses with the code `invalid` an act whose `key` it keeps for another act of that seat, one with another address, path or input. How long a server keeps a key is its own choice, and a server that keeps none does an act each time it is sent. A binding MAY say how a server tells a seat that it keeps keys, and for how long.
 
 ### 6.3 Refusals
 
@@ -591,9 +593,9 @@ A link is state. Opening it is a read of its address (6.1) and changes nothing. 
 
 ## 8. Bindings
 
-A binding says how the requests of section 6 travel over one transport. Each is a document of its own. Three are intended, and the second is written, as a working draft: [bindings/mcp.md](bindings/mcp.md).
+A binding says how the requests of section 6 travel over one transport. Each is a document of its own. Three are intended, and two are written, as working drafts: [bindings/http.md](bindings/http.md) and [bindings/mcp.md](bindings/mcp.md).
 
-- **HTTP:** an address is a resource. A read is a `GET`, an act is a `POST`, and a refusal maps to a problem document (RFC 9457).
+- **HTTP:** an address is a resource. A read is a `GET`, an act is a `POST`, and a refusal maps to a problem document (RFC 9457). A scene's changes may be followed as an event stream. An app that declares its routes may also be offered as a plain web API with an OpenAPI document; that form is not written.
 - **The Model Context Protocol:** four tools that are the same in every app carry the three requests, and a scene's state is what a tool answers. A scene whose address is known ahead may also offer its actions as tools of their own, each with its `input` as the tool's schema, an action in a row being one tool for its list.
 - **WebMCP:** a page registers the open scene's actions as its tools, and takes them back as the scene changes.
 
