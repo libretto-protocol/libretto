@@ -10,6 +10,7 @@ The design comes from Vili, a platform of apps, in whose engine it was worked ou
 
 - [spec.md](spec.md): the data model, its JSON encoding, differences, the requests, and the parts that mean the same in every app.
 - [open-questions.md](open-questions.md): what is decided, what was adopted, what is left for a later version, and the work still to do.
+- [prior-art.md](prior-art.md): a review of earlier and nearer work, read at its sources: whether an existing technology would have done, every one side by side, why the earlier attempts stayed small, and what Libretto takes from them.
 - [findings.md](findings.md): every place where the spec's text was not enough to build from, and what the library does meanwhile.
 - [library-requirements.md](library-requirements.md): what the first adopter needs of the library.
 

@@ -95,18 +95,18 @@
     <h2>Does it change how apps are written?</h2>
     <p>For many teams, yes, and it is better said plainly. The common way today is a back end of neutral endpoints that know nothing of any page, and clients that compose each page from them. A scene is written where it is served. That is a step. Two things make it a smaller one than it looks.</p>
     <h3>The habit is already moving</h3>
-    <p>Much of the last ten years has put what a page holds back on the server.</p>
+    <p>Much of the last ten years has put what a page holds back on the server. It is still the smaller habit: in the State of JS survey for 2025, 89% of those asked had built a single-page app in the past year and 59% had used server rendering. But it is a large one, and growing.</p>
     <ul>
       <li><strong>A back end for each front end,</strong> as Sam Newman named it in 2015: a server shaped for one interface, in front of the general services.</li>
       <li><strong>Loaders and actions.</strong> In React Router a route's loader says on the server what the route shows, and its action takes what is done there. React's server functions let a component call a function that runs on the server.</li>
       <li><strong>Pages driven from the server.</strong> Phoenix LiveView keeps a view's state on the server and sends the page its changes. Turbo has the server send HTML. Inertia has the server's own routes answer a page's component and its data.</li>
     </ul>
     <p>Each of these already answers, on the server, the question "what does this page hold?" A team that works in one of these ways already writes scenes, under another name.</p>
-    <p><strong>What they leave out is what Libretto adds:</strong> the action inside the data, where any reader finds it; the reason an action cannot be done now; and a format that is not one framework's, so that the same answer serves a model and a program as well as that framework's own client.</p>
+    <p><strong>What they leave out is what Libretto adds:</strong> the action inside the data, where any reader finds it; the reason an action cannot be done now; and a format that is not one framework's, so that the same answer serves a model and a program as well as that framework's own client. The frameworks have gone the other way. What they serve is for their own client: Next.js encrypts a server action's reference and ties it to one build of the app, so that nothing else can call it.</p>
     <h3>And there is a new reason</h3>
     <p>Neutral JSON APIs became the usual way largely when a second kind of client arrived: the phone app, beside the web page. One back end had to serve both, so it stopped saying what a page holds, and each client took that on.</p>
     <p>A model is a third kind of client, and it is unlike the other two. A web client and a phone app are written ahead, by people who read the documents. A model arrives knowing nothing of the app, and has to be told, at that moment, what is here, what can be done, and why not. That is discovery for a reader that could not know ahead, and it is what a scene says.</p>
-    <p>Today that need is met by writing one more thing: a server of tools for models, apart from the interface, repeating its rules and drifting from them.</p>
+    <p>Today that need is met by writing one more thing: a server of tools for models, apart from the interface, repeating its rules and drifting from them. The people who build such servers now say so in public, and the usual remedy, generating the tools from an API's description, carries over the API's shape and not the interface's rules. Nobody in the mainstream derives a person's interface and a model's tools from one description.</p>
     <p class="claim">So for most apps the choice is not between changing and staying as they are. It is between writing the scene once and writing its rules a third time.</p>
   </div>
   <div class="side"><div class="stick">
@@ -142,7 +142,7 @@ Libretto             ✓        ✓       ✓</pre>
     <h2>REST, as it is practised</h2>
     <p><strong>A resource answers state.</strong> <code>GET /orders/42</code> says the order is paid. It does not say that it can be shipped, or that paying it again will be refused.</p>
     <p><strong>Actions are found ahead of time.</strong> They are in an OpenAPI document, or in the documentation: every operation the API has, for anyone, whatever the state. Which of them apply to <em>this</em> order <em>now</em>, the client works out from the state, with rules it wrote again. Where it gets that wrong, it learns by trying: a <code>409</code>, with a body whose shape the API's author chose.</p>
-    <p><strong>REST as it was defined did say this.</strong> Fielding's constraint is that a client learns what it can do next from the representation it was given, and formats such as Siren and HAL-FORMS carry actions in the answer. Few APIs took it up. In that sense Libretto is REST taken at its word, with three things added: why an action cannot be done now, a scene followed by small differences, and a contract for drawing it. <a href="index.html#earlier">The explainer</a> says what it takes from each.</p>
+    <p><strong>REST as it was defined did say this.</strong> Fielding's constraint is that a client learns what it can do next from the representation it was given, and formats such as Siren and HAL-FORMS carry actions in the answer. Few APIs took it up. In that sense Libretto is REST taken at its word, with three things carried to every reader: the reason an action cannot be done now, a scene followed by small differences, and a contract for drawing it. Each has a precedent somewhere. <a href="index.html#earlier">The explainer</a> says what it takes from each.</p>
     <p><strong>What REST has, Libretto keeps.</strong> Over HTTP a scene's address is a resource, a read is a <code>GET</code>, its version is the entity tag, and a refusal is a problem document. Caches, proxies and <code>curl</code> all work.</p>
   </div>
   <div class="side"><div class="stick">
@@ -247,7 +247,9 @@ Libretto             ✓        ✓       ✓</pre>
     <table class="compare">
       <tr><th></th><th>State</th><th>How actions are found</th><th>Fit to this state</th><th>Why not</th><th>Changes</th></tr>
       <tr><td>REST, as practised</td><td>yes</td><td>ahead, from a document</td><td>no</td><td>after trying</td><td>no</td></tr>
-      <tr><td>Hypermedia formats</td><td>yes</td><td>in the answer</td><td>yes</td><td>no</td><td>no</td></tr>
+      <tr><td>Hypermedia formats (Siren, HAL-FORMS, Hydra)</td><td>yes</td><td>in the answer</td><td>yes</td><td>no</td><td>no</td></tr>
+      <tr><td>OData</td><td>yes</td><td>in the answer</td><td>yes</td><td>that it is not, with no reason</td><td>what changed in a collection, on asking</td></tr>
+      <tr><td>Restful Objects</td><td>yes, an object at a time</td><td>in the answer</td><td>yes</td><td>in the answer, where the server gives one</td><td>no</td></tr>
       <tr><td>GraphQL</td><td>yes</td><td>ahead, from the schema</td><td>by hand</td><td>after trying</td><td>subscriptions, each written</td></tr>
       <tr><td>Remote procedures</td><td>in answers</td><td>ahead, from types</td><td>no</td><td>after trying</td><td>no</td></tr>
       <tr><td>Loaders and actions</td><td>yes</td><td>in the client's code</td><td>no</td><td>no</td><td>read again</td></tr>
@@ -255,6 +257,7 @@ Libretto             ✓        ✓       ✓</pre>
       <tr><td><strong>Libretto</strong></td><td>yes</td><td>in the answer</td><td>yes</td><td>in the answer</td><td>small differences</td></tr>
     </table>
     <p class="note">One more column would go the other way: <em>the reader chooses the shape</em>. GraphQL: yes. Libretto: one part, or the last rows.</p>
+    <p>The table shows that no column is Libretto's alone. Restful Objects gave a reason for an unusable action in 2012, and OData tells a reader which actions an entity offers now. Neither is what most teams use, which is why they come last on this page, and they are the nearest relatives. What is not found anywhere else is the row as a whole, read alike by a person's interface, a model and a program. <a href="spec.html?doc=prior-art.md">Earlier and nearer work</a> sets more than seventy technologies side by side, the newest protocols for models among them, and says what each lacks and what Libretto took from it.</p>
   </div>
   <div class="side"><div class="stick">
     <div class="block">
@@ -441,7 +444,7 @@ store.<span class="fn">subscribe</span>(() =&gt; server.<span class="fn">changed
     <div class="block">
       <div class="label"><span>What travels when an item is removed</span><span>HTTP</span></div>
 <pre>POST /orders/42
-If-Match: <span class="s">"v17"</span>
+Libretto-At: v17
 
 {
   <span class="k">"path"</span>: [<span class="s">"items"</span>, <span class="s">"b7"</span>, <span class="s">"remove"</span>]
@@ -490,6 +493,8 @@ If-Match: <span class="s">"v17"</span>
 <pre>GraphQL       spec.graphql.org/October2021/
 OpenAPI 3.1   spec.openapis.org/oas/v3.1.0
 React Router  reactrouter.com (framework: actions)
+Next.js       nextjs.org/docs (data security)
+State of JS   2025.stateofjs.com (usage)
 React         react.dev (server functions)
 LiveView      hexdocs.pm/phoenix_live_view/
 Turbo         turbo.hotwired.dev/handbook/
@@ -498,7 +503,7 @@ Newman 2015   samnewman.io/patterns/
 tRPC          trpc.io/docs
 MCP tools     modelcontextprotocol.io</pre>
     </div>
-    <p>Each was read for the one thing said of it here. Of GraphQL: its kinds of operation, what introspection gives, and how an error is said. Of OpenAPI: that its links are for design time. Hypermedia and the rest of the earlier work are in <a href="index.html#earlier">the explainer</a>.</p>
+    <p>Each was read for the one thing said of it here. Of GraphQL: its kinds of operation, what introspection gives, and how an error is said. Of OpenAPI: that its links are for design time. Hypermedia and the rest of the earlier work are in <a href="index.html#earlier">the explainer</a>, and at length in <a href="spec.html?doc=prior-art.md">Earlier and nearer work</a>.</p>
   </div></div>
 </section>
 

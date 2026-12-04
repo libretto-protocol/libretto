@@ -32,3 +32,11 @@ body { background: var(--page); }
   .toc .docs { margin-bottom: 24px; }
   .text h1 { font-size: 32px; }
 }
+
+/* A document whose tables have many columns: the text keeps its measure, and a wide table takes the page's width and scrolls sideways within it. */
+body.wide .doc { grid-template-columns: 240px minmax(0, 1fr); gap: 40px; max-width: 1560px; margin: 0 auto; }
+body.wide .text > :not(.table) { max-width: 760px; }
+body.wide .text .table table { min-width: 100%; width: max-content; max-width: 2400px; }
+body.wide .text .table th, body.wide .text .table td { min-width: 110px; max-width: 300px; }
+body.wide .text .table th:first-child, body.wide .text .table td:first-child { position: sticky; left: 0; background: var(--page); min-width: 150px; max-width: 190px; font-weight: 600; }
+@media (max-width: 980px) { body.wide .doc { grid-template-columns: minmax(0, 1fr); gap: 0; } }

@@ -538,7 +538,7 @@ read
   <div class="prose">
     <div class="kicker">5 · Every door</div>
     <h2>A program, through HTTP and a plain API</h2>
-    <p>Over <strong>HTTP</strong>, a scene's address is the resource: a read is a <code>GET</code>, an act a <code>POST</code>, a refusal a problem document. The version is the entity tag, the version an act was chosen on is <code>If-Match</code>, an act's key is <code>Idempotency-Key</code>, and a scene's changes may be followed as an event stream. On the same computer, the same requests go over a Unix domain socket.</p>
+    <p>Over <strong>HTTP</strong>, a scene's address is the resource: a read is a <code>GET</code>, an act a <code>POST</code>, a refusal a problem document. The version is the entity tag, the version an act was chosen on is <code>Libretto-At</code>, an act's key is <code>Idempotency-Key</code>, and a scene's changes may be followed as an event stream. On the same computer, the same requests go over a Unix domain socket.</p>
     <p>A program that knows nothing of the protocol wants an ordinary API. For it, an app may declare a <strong>map</strong>: every scene it can show, by its address's template, with its state's schema and its actions. From the map, the same addresses answer plain JSON, each action has a URL of its own, and an OpenAPI document describes it all. A tree is held to its map, so that the map cannot drift from the app: the drift this protocol exists to end.</p>
   </div>
   <div class="side"><div class="stick">
@@ -619,20 +619,27 @@ POST /orders/42/pay
     <h3>A view's state, apart from its drawing</h3>
     <p>Martin Fowler's <em>Presentation Model</em> (2004) moved a view's state and behaviour into a model of its own, independent of the controls that draw it, so that the logic could be tested without the screen. John Gossman's <em>Model-View-ViewModel</em> (2005) made the same model the thing a view binds to, with its commands. Both are the idea of a scene: what is so and what can be done, apart from how it looks. Both stopped inside one program: the model was a pattern, never a format another reader could fetch, and nothing held the drawing to it.</p>
     <h3>One model, drawn for people and served to machines</h3>
-    <p>Richard Pawson's <em>Naked Objects</em> (with Robert Matthews, 2002; Pawson's thesis, 2004) went furthest: behaviourally complete objects exposed directly, the user interface generated from them, so one definition gave both the screens and the actions. It lives on as Apache Causeway (Apache Isis until 2022). It held people and programs to one definition by forbidding a face of one's own, and people found the generated screens alike. Libretto keeps the one definition and lets an app keep its own face, held to the same tree.</p>
+    <p>Richard Pawson's <em>Naked Objects</em> (with Robert Matthews, 2002; Pawson's thesis, 2004) went furthest: behaviourally complete objects exposed directly, the user interface generated from them, so one definition gave both the screens and the actions. It lives on as Apache Causeway, formerly Apache Isis.</p>
+    <p>Its form on the wire, <em>Restful Objects</em> (Dan Haywood, with Pawson and Stef Cascarini; introduced in 2012), is the nearest earlier work to this proposal. An object's answer lists its actions, leaves out those a reader may not see, keeps one that cannot be used now with a <code>disabledReason</code>, and can check arguments without acting. Libretto's <code>off</code> and its check are those, a decade on. What differs: its unit is one domain object, where Libretto's is the scene; it has nothing for following a change; it was not made for a model; and its specification has stood still since its repository was archived in 2021.</p>
+    <p>The pattern began with only a generated interface, which its own authors came to name as its limit. Custom interfaces were allowed later, and nothing held them to the description. Libretto keeps the one definition and lets an app keep its own face, held to the same tree.</p>
     <h3>State that carries what can be done next</h3>
-    <p>Roy Fielding's dissertation (2000) named the constraint <em>hypermedia as the engine of application state</em>: a client learns what it can do next from the representation it was given, and in 2008 he insisted that an API driven otherwise is not REST. The formats that followed carry it in JSON: <em>Siren</em> lists an entity's actions with their fields; <em>HAL</em> carries links, and <em>HAL-FORMS</em> adds forms; <em>Hydra</em> (Lanthaler and Gütl, 2013, and a W3C community group) describes the operations a resource supports. Siren's shape is close to a scene. None of them says why an action is not available, none sends a difference rather than the whole representation, none has a contract for drawing, and none was built for a model. The generic client they were waiting for never came; a model may be that client.</p>
+    <p>Roy Fielding's dissertation (2000) named the constraint <em>hypermedia as the engine of application state</em>: a client learns what it can do next from the representation it was given, and in 2008 he insisted that an API driven otherwise is not REST. The formats that followed carry it in JSON: <em>Siren</em> lists an entity's actions with their fields; <em>HAL</em> carries links, and <em>HAL-FORMS</em> adds forms; <em>Hydra</em> (Lanthaler and Gütl, 2013, and a W3C community group) describes the operations a resource supports. <em>Mason</em> puts controls, each with a JSON Schema, anywhere in a JSON tree, and its shape and Siren's are close to a scene. <em>OData</em>, the one such standard in wide use, advertises inside an entity the actions available on it now.</p>
+    <p>Of these, only OData says that an action is not available now, and it gives no reason. Only OData can answer what changed since a reader last asked. None has a contract for drawing, and none was built for a model. Generic clients did come, as browsers for developers or inside one vendor's products, and none took the place of a designed interface. That a model may be the client hypermedia was waiting for has been argued in print since 2023, by Darrel Miller, Mike Amundsen and others who made the hypermedia case before.</p>
+    <h3>The same parts, one at a time</h3>
+    <p>Several of this proposal's parts are in everyday use, each on its own. GitHub's GraphQL API tells each viewer whether they can update a thing and, where they cannot, gives the reasons (<code>viewerCannotUpdateReasons</code>). Laravel Precognition runs a request's validation without running the request, which is a check. Refine, a toolkit for admin interfaces, answers a permission with <code>can</code> and a <code>reason</code>, and shows the reason on the disabled button. Phoenix LiveView follows a page by differences, its list items named by key. XState's adapter for WebMCP offers a state machine's events to a model as tools, and takes them back as the state changes. Each shows that the part is wanted. None puts them in one description for more than one kind of reader.</p>
+    <p class="note">Every technology found, side by side, with what each lacks and what this proposal took from it: <a href="spec.html?doc=prior-art.md">Earlier and nearer work</a>.</p>
     <h3>Describing an interface once, for many contexts</h3>
     <p>Model-based user interfaces took the same ambition to the interface itself: the CAMELEON reference framework (Calvary and others, 2003) refines tasks into an abstract, a concrete and a final interface for each context of use; UsiXML (Limbourg and Vanderdonckt, 2004) wrote the levels in XML; a W3C incubator group (2010) and working group (Note, 2014) sought to standardise them. Their reader was a generator of screens, at design time. Libretto's is any reader, at run time, and its tree is the live scene, not the design.</p>
     <h3>The agent years</h3>
     <p>The newest work comes from the other side, and most of it puts a person's interface into a model's conversation, or a model's output into a person's interface:</p>
     <ul>
-      <li><strong>MCP Apps</strong> (SEP-1865, November 2025) lets a Model Context Protocol server declare HTML interfaces that a host draws inside the chat: a person's face, carried to the model's side.</li>
-      <li><strong>A2UI</strong> (Google, December 2025) lets an agent send a declarative description of an interface, which the client draws from its own catalogue of components: a model making a face for a person.</li>
+      <li><strong>MCP Apps</strong> (proposed as SEP-1865 in November 2025, a stable extension since January 2026) lets a Model Context Protocol server declare HTML interfaces that a host draws inside the chat: a person's face, carried to the model's side.</li>
+      <li><strong>A2UI</strong> (Google, December 2025; version 1.0 in November 2026) lets an agent send a declarative description of an interface, which the client draws from its own catalogue of components: a model making a face for a person.</li>
       <li><strong>AG-UI</strong> (CopilotKit, May 2025) is a stream of events between an agent and a front end: messages, tool calls, deltas of state.</li>
       <li><strong>WebMCP</strong> (first published August 2025; a W3C Web Machine Learning Community Group draft) lets a page register tools beside its interface. The author keeps the two in step by hand, the very drift this proposal removes; its declarative form, which makes tools from HTML forms, answers that the page is already the one description, and Libretto agrees, for a page. Libretto offers its scenes through WebMCP.</li>
-      <li><strong>Agent-Native</strong> (Builder.io, October 2026) is the nearest in aim: a capability defined once is exposed to the interface, the agent, an HTTP API, a command line and the Model Context Protocol. Its unit is the capability, the action; Libretto's is the scene the action sits in, with why it is not available now.</li>
-      <li><strong>CI4A</strong> (Qiu and others, January 2026) wraps an interface's components as tools for agents, in place of clicks.</li>
+      <li><strong>Agent-Native</strong> (Builder.io, October 2026) is the nearest that is widely known: a capability defined once is exposed to the interface, the agent, an HTTP API, a command line and the Model Context Protocol. Its unit is the capability, the action; Libretto's is the scene the action sits in, with why it is not available now.</li>
+      <li><strong>Dialup</strong> (an Elixir framework, March to July 2026) is the nearest in design, and little known. One declaration of a page gives a person's HTML and a model's <code>read_scene</code>, which answers the page's state, its actions with a flag for whether each is available, and a version. It reached the scene, and the word, on its own. It gives no reason with the flag, no check and no differences to a model, and it is a framework for one language, where this is a protocol.</li>
+      <li><strong>CI4A</strong> (Qiu and others, January 2026) gives an agent each component's state and its actions together, in place of clicks, and measured what that is worth: 86.3% of tasks done in about 4.7 steps, against 70.3% in 10.4 for the best agent working from the interface. It works at the level of a widget, not of a scene.</li>
       <li>And browser agents read the <strong>accessibility tree</strong>, as Playwright MCP does by default: a tree of what is on a screen and what can be done there, made for people with assistive technology and read by models because it was the nearest thing to a scene that existed.</li>
     </ul>
   </div>
@@ -646,6 +653,7 @@ POST /orders/42/pay
 <span class="c">2004</span>  Fowler          Presentation Model
 <span class="c">2005</span>  Gossman         Model-View-ViewModel
 <span class="c">2008</span>  Fielding        REST APIs must be hypertext-driven
+<span class="c">2012</span>  Haywood         Restful Objects
 <span class="c">2013</span>  Lanthaler, Gütl Hydra
 <span class="c">2014</span>  W3C             Model-Based UI, Working Group Note
 <span class="c">2025</span>  CopilotKit      AG-UI
@@ -653,18 +661,21 @@ POST /orders/42/pay
         MCP Apps        a person's face in a model's chat
         Google          A2UI
 <span class="c">2026</span>  Qiu et al.      CI4A
+        Tsujimoto       Dialup
         Builder.io      Agent-Native</pre>
     </div>
     <div class="block">
       <div class="label"><span>What each carries</span><span>compared</span></div>
 <pre>                    state  actions  why not  changes
 Presentation Model    ✓       ✓        –        –
-Naked Objects         ✓       ✓        –        –
+Restful Objects       ✓       ✓        ✓        –
 Siren / Hydra         ✓       ✓        –        –
+OData                 ✓       ✓        ~        ~
 Accessibility tree    ✓       ✓        –        –
+Dialup                ✓       ✓        ~        ~
 Libretto              ✓       ✓        ✓        ✓</pre>
     </div>
-    <p>"Why not": an action that is there but cannot be done now, with a sentence. "Changes": a reader follows the scene by small differences.</p>
+    <p>"Why not": an action that is there but cannot be done now, with a sentence. "Changes": a reader follows the scene by small differences. "~": in part, as a flag with no reason, or changes for one kind of reader. No column is Libretto's alone. What is new is one tree with all four, read alike by a person, a model and a program.</p>
     <div class="block refs-block">
       <div class="label"><span>Sources</span><span>read 4 December 2026</span></div>
 <pre class="refs-pre">Fowler 2004      martinfowler.com/eaaDev/PresentationModel.html
@@ -672,7 +683,10 @@ Gossman 2005     learn.microsoft.com/en-us/archive/blogs/johngossman/
 Fielding 2000    ics.uci.edu/~fielding/pubs/dissertation/
 Fielding 2008    roy.gbiv.com/untangled/2008/rest-apis-must-be-hypertext-driven
 Pawson 2004      edepositireland.ie/handle/2262/86687
+Restful Objects  github.com/restfulobjects/restfulobjects-spec
 Siren            github.com/kevinswiber/siren
+Mason            github.com/JornWildt/Mason
+OData 4.01       docs.oasis-open.org/odata/odata/v4.01/
 HAL              datatracker.ietf.org/doc/draft-kelly-json-hal/
 Hydra            hydra-cg.com/spec/latest/core/
 CAMELEON 2003    doi.org/10.1016/S0953-5438(03)00010-9
@@ -682,6 +696,11 @@ A2UI             developers.googleblog.com (Introducing A2UI)
 AG-UI            github.com/ag-ui-protocol/ag-ui
 WebMCP           webmachinelearning.github.io/webmcp/
 Agent-Native     builder.io/blog/introducing-agent-native
+Dialup           github.com/SouichiroTsujimoto/Dialup
+GitHub           docs.github.com/graphql (the schema)
+Precognition     laravel.com/docs/precognition
+Refine           refine.dev/docs/authorization/
+XState           stately.ai/docs/xstate/v6/webmcp
 CI4A             arxiv.org/abs/2601.14790
 Playwright MCP   github.com/microsoft/playwright-mcp</pre>
     </div>
@@ -693,12 +712,13 @@ Playwright MCP   github.com/microsoft/playwright-mcp</pre>
   <div class="prose">
     <div class="kicker">7 · What seems new</div>
     <h2>What this adds</h2>
+    <p>No one part of it is new, and <a href="spec.html?doc=prior-art.md">the review of earlier and nearer work</a> says who did each first. What seems new is their being one thing.</p>
     <ol>
       <li><strong>The unit is the scene,</strong> for every reader. Not a list of verbs for models, not resources for programs, not a page for people, but one scene with its state and its actions together, read by all of them.</li>
       <li><strong>Every reader reads one tree.</strong> A person's face, a terminal, a model's host and a program each read the same tree and are given the same actions. No reader has a channel the others lack.</li>
-      <li><strong>An action that cannot be done now says why,</strong> in the app's words, in the tree, where the action is. The same sentence greys out a button, steers a model, and refuses a program.</li>
-      <li><strong>A scene is followed, not only fetched:</strong> versions, small differences, text appended a word at a time, and one sign for "more is coming", so that a reply being written reaches every reader as it is written.</li>
-      <li><strong>What a person's own face can do is held to the tree.</strong> A custom presenter is given only the tree and its actions. Earlier work got the same equality by forbidding a face of one's own; here an app keeps its own face, and the face can do nothing the other doors cannot. This rule comes from the platform the design grew in, Vili, where its build enforces it; in the protocol it is a property of what a presenter is given, and a server still decides what each reader may see.</li>
+      <li><strong>The reason an action cannot be done now reaches every reader.</strong> Restful Objects gave a reason on an object's action in 2012. Here it is a sentence in the app's words, in the tree, where the action is, and the same sentence greys out a button, steers a model, and refuses a program.</li>
+      <li><strong>Every reader follows the same differences.</strong> Following a view by small changes is old: LiveView does it for a page, and the agent protocols for a model's run. Here one course of versions, small differences and text appended a word at a time serves a person's face, a model and a program alike, with one sign for "more is coming".</li>
+      <li><strong>What a person's own face can do is held to the tree.</strong> A custom presenter is given only the tree and its actions, so it can do nothing the other doors cannot. Earlier work either allowed only a generated interface, or allowed a custom one and held it to nothing. This is also the least proven part. The rule comes from the platform the design grew in, Vili, where its build enforces it. In the protocol it is a property of what a presenter is given: an app's own client outside the face is held by nothing, and a server still decides what each reader may see.</li>
     </ol>
   </div>
   <div class="side"><div class="stick">

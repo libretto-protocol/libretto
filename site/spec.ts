@@ -10,6 +10,7 @@ const DOCUMENTS: ReadonlyArray<readonly [string, string]> = [
   ['bindings/http.md', 'Over HTTP'],
   ['bindings/mcp.md', 'Over the Model Context Protocol'],
   ['bindings/webmcp.md', 'Over WebMCP'],
+  ['prior-art.md', 'Earlier and nearer work'],
   ['open-questions.md', 'Decisions and open questions'],
   ['findings.md', 'Findings from the library'],
 ];
@@ -39,6 +40,8 @@ void fetch(`../${doc}`, { cache: 'no-cache' }).then(response => {
 }).then(markdown => {
   const { html, title, headings } = render(markdown, link);
   document.title = title.startsWith('Libretto') ? title : `Libretto: ${title}`;
+  // A document with a table too wide for the column of text is given the width of the page.
+  document.body.classList.toggle('wide', /<tr><th>(?:[^<]|<(?!\/tr>))*(?:<th>(?:[^<]|<(?!\/tr>))*){7}/.test(html));
   text.innerHTML = `${html}<p class="note source">Drawn from <a href="../${doc}">${doc}</a>, as it is written in the repository.</p>`;
   toc.innerHTML = headings
     .filter(heading => heading.level <= 3)
