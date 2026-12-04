@@ -50,6 +50,7 @@ code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 .prose p, .prose li { margin: 0 0 14px; }
 .prose ul, .prose ol { padding-left: 22px; margin: 0 0 14px; }
 .lead { font-size: 20px; color: var(--soft); }
+.motto { font: italic 19px/1.4 Charter, Georgia, serif; color: var(--accent); margin: -6px 0 18px; }
 .kicker { font: 600 12px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .1em; color: var(--accent); margin-bottom: 8px; }
 .claim { border-left: 3px solid var(--accent); padding: 4px 0 4px 16px; margin: 20px 0; font-size: 18px; }
 .note { font-size: 14px; color: var(--soft); }

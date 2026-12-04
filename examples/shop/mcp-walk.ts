@@ -5,10 +5,10 @@
  * Every message passes as JSON text, as it would over a process's input and output. The script uses no timer: the
  * server's waits run on a clock moved by hand, so it prints the same every time.
  *
- * Run it with `node examples/shop/mcp.ts`.
+ * Run it with `node examples/shop/mcp-walk.ts`.
  */
 import { mcp, pretty, readJson, serve, writeJson, type After, type Json, type JsonGroup, type SimpleServer } from '../../src/index.ts';
-import { openShop, type Seat } from './shop.ts';
+import { openShop, type Seat } from './app.ts';
 
 declare const console: { log(line: string): void };
 

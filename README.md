@@ -80,41 +80,18 @@ const server = serve(() => ({
 }));
 ```
 
-## The example
+## Examples, end to end
 
-[examples/shop](examples/shop) is a small shop: the order of spec 4.4, the list it is opened from, and a desk whose reply is written word by word. Its script walks one seat through it and prints what the seat reads and what changed after it acts. Every request and answer passes as JSON text, and the server's waits run on a clock that the script moves by hand, so it prints the same every time.
+Each example is an app and every way to use it, with a README that says what runs where.
 
-```bash
-node examples/shop/script.ts
-```
-
-A second script reaches the same shop through the binding for the Model Context Protocol, and prints the messages a model's host would send and what it is answered.
+- [examples/todo](examples/todo/README.md): the smallest app worth the name, a to-do list. One file for the app, one to serve it.
+- [examples/shop](examples/shop/README.md): a small shop, with several scenes and links, two seats, a talk whose reply is written word by word, a map of its scenes for a plain web API with an OpenAPI document, and a face of its own.
 
 ```bash
-node examples/shop/mcp.ts
+node examples/todo/server.ts
 ```
 
-The shop also runs as a server of that protocol, for a real host to start as a program. It speaks over its input and output, one message a line, and serves one seat: the customer, or with `clerk` the shop.
-
-```bash
-node node/shop.ts
-```
-
-And over HTTP, on port 8787, or on a Unix domain socket where a path is given. A request says its seat with `Authorization: Bearer customer` or `Authorization: Bearer clerk`, an example's fixed words.
-
-```bash
-node node/shop-http.ts
-```
-
-```bash
-curl -H 'Authorization: Bearer customer' http://127.0.0.1:8787/orders/42
-```
-
-The shop declares a map ([examples/shop/shop.ts](examples/shop/shop.ts), `SHOP_MAP`), so the same address also answers a program that knows nothing of Libretto, in plain JSON, and each action has a URL of its own. The API's OpenAPI document is at `/.libretto/openapi.json`.
-
-```bash
-curl -H 'Authorization: Bearer customer' -d '{"name":"Strainer"}' http://127.0.0.1:8787/orders/42/add
-```
+Then open http://127.0.0.1:8789.
 
 ## The terminal face
 
@@ -132,7 +109,7 @@ The HTTP server on Node gives a browser that asks for a page the browser face, a
 
 It needs no build and no framework. The face (`web/face.ts`, `web/face.css`) and the library's source it imports are served under `/.libretto/`, their types stripped by Node as they are served. That prefix is the face's while it is served, and `serveHttp(server, { face: false })` serves no face. The face asks for a token where the server asks who the person is, and keeps it in the browser.
 
-**Presenters.** An app may draw some scenes or parts its own way, as Vili's custom presenters do over its default one. A presenter is a function given a scene, by its address's template (`/orders/{number}`), or a named part, by its name, and it answers an element. It is given only the tree and `act`, `check`, `open` and `draw`, so whatever it lets a person do is an action of the tree, which every other door has too; `draw` hands any part back to the face. The shop draws an order as a receipt ([examples/shop/presenters.ts](examples/shop/presenters.ts)); `node node/shop-http.ts --plain` shows the face's own drawing instead. The face is a function, `mount(element, options)` in `web/face.ts`, so a page may hold several.
+**Presenters.** An app may draw some scenes or parts its own way, as Vili's custom presenters do over its default one. A presenter is a function given a scene, by its address's template (`/orders/{number}`), or a named part, by its name, and it answers an element. It is given only the tree and `act`, `check`, `open` and `draw`, so whatever it lets a person do is an action of the tree, which every other door has too; `draw` hands any part back to the face. The shop draws an order as a receipt ([examples/shop/presenters.ts](examples/shop/presenters.ts)); `node examples/shop/http.ts --plain` shows the face's own drawing instead. The face is a function, `mount(element, options)` in `web/face.ts`, so a page may hold several.
 
 In a browser that has WebMCP, the face also offers the scene it shows to an agent in the browser, as tools (bindings/webmcp.md): `read`, `open`, `act`, and one for each action, registered and taken back as the scene changes.
 

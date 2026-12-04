@@ -5,10 +5,10 @@
  * passes between them as JSON text, as a binding would carry it. It uses no timer: the server's waits run on a clock
  * that the script moves by hand, so the script prints the same every time, in any engine that has `console.log`.
  *
- * Run it with `node examples/shop/script.ts`.
+ * Run it with `node examples/shop/walk.ts`.
  */
 import { Reader, actions, at, get, overText, pretty, serve, writeJson, type ActAnswer, type After, type Json, type Seen, type SimpleServer } from '../../src/index.ts';
-import { openShop, type Seat } from './shop.ts';
+import { openShop, type Seat } from './app.ts';
 
 declare const console: { log(line: string): void };
 

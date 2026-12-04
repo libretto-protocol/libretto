@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Libretto: one description, every door</title>
-<meta name="description" content="An explainer for Libretto, a protocol in which an app describes each screen once, as state and actions, for people, models and programs alike.">
+<meta name="description" content="An explainer for Libretto, a protocol in which an app describes each scene once, as state and actions, for people, models and programs alike.">
 <link rel="stylesheet" href="explainer.css">
 </head>
 <body>
@@ -27,8 +27,9 @@
 <section class="row hero">
   <div class="prose">
     <div class="kicker">An explainer</div>
-    <h1>Describe each screen once. Let every door read it.</h1>
-    <p class="lead">An app has had two doors: a screen for people and an API for programs, written apart and drifting apart. Models are a third reader, and the protocols built for them repeat the drift. Libretto is a proposal to describe each screen of an app once, as what is so and what can be done, and to make every door from that one description.</p>
+    <h1>Describe each scene once. Let every door read it.</h1>
+    <p class="motto">One scene to rule them all, and in the JSON bind them.</p>
+    <p class="lead">An app has had two doors: an interface for people and an API for programs, written apart and drifting apart. Models are a third reader, and the protocols built for them repeat the drift. Libretto is a proposal to describe each scene of an app once, as what is so and what can be done, and to make every door from that one description.</p>
     <p>A person reads the description through a face that draws it. A model reads it and answers with an action. A program reads it and calls one. None of them is given more than the others, and what one can do, the others can do.</p>
     <p class="note">This is a working draft for people who work on standards, published with running code. "Libretto" is a working name. A libretto is the words of an opera, apart from any staging of them.</p>
     <div class="cta">
@@ -105,7 +106,7 @@
       <li><strong>For a program,</strong> as an API endpoint, documented apart, which answers <code>409</code> when the order is paid, with whatever body its author chose.</li>
       <li><strong>For a model,</strong> as a tool in a Model Context Protocol server, written apart again, with its own description and its own idea of when it may be used.</li>
     </ul>
-    <p>The three are written by different people at different times, and they drift. The screen gains a rule the API does not know. The tool's description goes stale. The model is told it may pay when the screen would have said no, and it cannot tell why it was refused, because the refusal was written for a program.</p>
+    <p>The three are written by different people at different times, and they drift. The interface gains a rule the API does not know. The tool's description goes stale. The model is told it may pay when the interface would have said no, and it cannot tell why it was refused, because the refusal was written for a program.</p>
     <p>The drift is not carelessness. It is what happens when one thing is described in three places. The remedy is not more care. It is one description.</p>
   </div>
   <div class="side"><div class="stick">
@@ -143,15 +144,15 @@
 <section class="row" id="idea">
   <div class="prose">
     <div class="kicker">2 · The idea</div>
-    <h2>The unit is the screen</h2>
-    <p>Libretto describes an app one screen at a time. A screen, here called a <em>scene</em>, is what one reader sees at one address at one moment: what is so, what can be done here, and why something cannot be done now.</p>
-    <p>The choice of the screen as the unit is the heart of the proposal, and it is not the obvious one.</p>
+    <h2>The unit is the scene</h2>
+    <p>Libretto describes an app one <em>scene</em> at a time. A scene is what one reader is shown at one address at one moment: what is so, what can be done here, and why something cannot be done now.</p>
+    <p>The choice of the scene as the unit is the heart of the proposal, and it is not the obvious one.</p>
     <ul>
       <li><strong>Not the action.</strong> A list of tools gives a model verbs with no sense of where it is. It can call <code>pay_order</code> but cannot see the order.</li>
       <li><strong>Not the data.</strong> A resource tells a reader what is so, not what it may do next, nor why not.</li>
-      <li><strong>The screen</strong> holds both, in the place they belong: the pay action sits beside the total it pays.</li>
+      <li><strong>The scene</strong> holds both, in the place they belong: the pay action sits beside the total it pays.</li>
     </ul>
-    <p class="claim">A model is nearer to a person than to a program. A program is written ahead, by someone who read the documents. A model arrives at run time and decides what to do next, as a person does. That is why the description is of a screen.</p>
+    <p class="claim">A model is nearer to a person than to a program. A program is written ahead, by someone who read the documents. A model arrives at run time and decides what to do next, as a person does. That is why the description is of a scene: what a person would be shown, given to every reader.</p>
     <p>A person and a model do not read the same <em>lines</em>: a person reads a face drawn from the tree. They read the same tree and have the same actions, and that is what keeps them equal.</p>
   </div>
   <div class="side"><div class="stick">
@@ -183,9 +184,9 @@
     <h2>What it is for, and what it leaves alone</h2>
     <h3>Goals</h3>
     <ul>
-      <li>One description of each screen, from which a person's face, a model's tools and a program's API are made at no extra cost.</li>
+      <li>One description of each scene, from which a person's face, a model's tools and a program's API are made at no extra cost.</li>
       <li>Every reader is equal: what one can do, the others can do, and each is told why not in the same words.</li>
-      <li>A screen that changes while it is read, such as a reply being written word by word, is followed cheaply, by small differences, by any reader.</li>
+      <li>A scene that changes while it is read, such as a reply being written word by word, is followed cheaply, by small differences, by any reader.</li>
       <li>A generic reader works with any app: a terminal, a browser face, a model's host need know nothing of the app ahead.</li>
       <li>A plain web API, for a program that knows nothing of the protocol, where the app wants one.</li>
     </ul>
@@ -318,6 +319,67 @@
 ]</pre>
     </div>
     <p>The last change: the desk can be asked again. An action going off and coming back is one small change.</p>
+  </div></div>
+</section>
+
+<section class="row">
+  <div class="prose">
+    <div class="kicker">4 · The proposal</div>
+    <h2>Where the differences come from</h2>
+    <p>An app never writes a difference. It says what a scene is <em>now</em>, as a whole tree, each time it is asked: a function of its state. The library makes everything else from that.</p>
+    <ul>
+      <li><strong>A version is made from the tree's content.</strong> It is not a date, nor a counter: the same scene gives the same version, on any server, after any restart. A reader keeps the version of the tree it holds and hands it back as <code>since</code>.</li>
+      <li><strong>A difference is made by comparing two trees:</strong> the one at the reader's version and the one now, rows matched by their <code>id</code>, text that grew at its end sent as <code>append</code>. It is the way from one state to the other, not a log of what happened between: ten changes to one value are one <code>set</code>.</li>
+      <li><strong>A server keeps a few recent trees, as a cache.</strong> That is all it keeps for a reader. Where it no longer has the tree at the reader's version, it answers the whole tree, which is always right and only larger. A reader that lost everything reads whole and is where it was.</li>
+    </ul>
+    <p>So it works over a stateless transport. Over HTTP a read is a plain <code>GET</code>, with the version as its entity tag; a reader that holds a version sends it, and the <code>GET</code> is answered with what changed, held until something did where the reader asked to wait. No session, and no log to replay.</p>
+    <p>An engine that already knows what changed, as a game's world does at every tick, may make the difference itself and hand it over; the protocol cares only that applying it gives the tree at the version it names.</p>
+  </div>
+  <div class="side"><div class="stick">
+    <div class="block">
+      <div class="label"><span>The app: the scene now, nothing more</span><span>TypeScript</span></div>
+<pre><span class="c">// The app says only what the scene is now, as a whole.</span>
+const app = (address, seat) =&gt; ({
+  tree: {
+    items: todos.map(todo =&gt; ({
+      id: todo.id,
+      text: todo.text,
+      done: action({ description: 'Marks it done.' },
+        () =&gt; { todo.done = true; }),
+    })),
+  },
+});
+
+<span class="c">// The library does the rest: versions, differences, waits.</span>
+const server = serve(app);</pre>
+    </div>
+    <div class="block">
+      <div class="label"><span>A reader that holds a version</span><span>HTTP</span></div>
+<pre>GET /todos
+Accept: application/vnd.libretto+json
+→ 200
+ETag: <span class="s">"9f3a…"</span>
+{
+  <span class="k">"version"</span>: <span class="s">"9f3a…"</span>,
+  <span class="k">"tree"</span>: { … }
+}
+
+GET /todos
+Accept: application/vnd.libretto+json
+Libretto-Since: 9f3a…
+Prefer: wait=25
+→ 200       (held until something changed)
+{
+  <span class="k">"version"</span>: <span class="s">"c41e…"</span>,
+  <span class="k">"since"</span>: <span class="s">"9f3a…"</span>,
+  <span class="k">"changes"</span>: [
+    {
+      <span class="k">"path"</span>: [<span class="s">"items"</span>, <span class="s">"t2"</span>, <span class="s">"text"</span>],
+      <span class="k">"set"</span>: <span class="s">"Buy rye bread"</span>
+    }
+  ]
+}</pre>
+    </div>
   </div></div>
 </section>
 
@@ -555,7 +617,7 @@ POST /orders/42/pay
     <h3>State that carries what can be done next</h3>
     <p>Roy Fielding's dissertation (2000) named the constraint <em>hypermedia as the engine of application state</em>: a client learns what it can do next from the representation it was given, and in 2008 he insisted that an API driven otherwise is not REST. The formats that followed carry it in JSON: <em>Siren</em> lists an entity's actions with their fields; <em>HAL</em> carries links, and <em>HAL-FORMS</em> adds forms; <em>Hydra</em> (Lanthaler and Gütl, 2013, and a W3C community group) describes the operations a resource supports. Siren's shape is close to a scene. None of them says why an action is not available, none sends a difference rather than the whole representation, none has a contract for drawing, and none was built for a model. The generic client they were waiting for never came; a model may be that client.</p>
     <h3>Describing an interface once, for many contexts</h3>
-    <p>Model-based user interfaces took the same ambition to the screen itself: the CAMELEON reference framework (Calvary and others, 2003) refines tasks into an abstract, a concrete and a final interface for each context of use; UsiXML (Limbourg and Vanderdonckt, 2004) wrote the levels in XML; a W3C incubator group (2010) and working group (Note, 2014) sought to standardise them. Their reader was a generator of screens, at design time. Libretto's is any reader, at run time, and its tree is the live scene, not the design.</p>
+    <p>Model-based user interfaces took the same ambition to the interface itself: the CAMELEON reference framework (Calvary and others, 2003) refines tasks into an abstract, a concrete and a final interface for each context of use; UsiXML (Limbourg and Vanderdonckt, 2004) wrote the levels in XML; a W3C incubator group (2010) and working group (Note, 2014) sought to standardise them. Their reader was a generator of screens, at design time. Libretto's is any reader, at run time, and its tree is the live scene, not the design.</p>
     <h3>The agent years</h3>
     <p>The newest work comes from the other side, and most of it puts a person's interface into a model's conversation, or a model's output into a person's interface:</p>
     <ul>
@@ -596,7 +658,7 @@ Siren / Hydra         ✓       ✓        –        –
 Accessibility tree    ✓       ✓        –        –
 Libretto              ✓       ✓        ✓        ✓</pre>
     </div>
-    <p>"Why not": an action that is there but cannot be done now, with a sentence. "Changes": a reader follows the screen by small differences.</p>
+    <p>"Why not": an action that is there but cannot be done now, with a sentence. "Changes": a reader follows the scene by small differences.</p>
     <div class="block refs-block">
       <div class="label"><span>Sources</span><span>read 4 December 2026</span></div>
 <pre class="refs-pre">Fowler 2004      martinfowler.com/eaaDev/PresentationModel.html
@@ -626,7 +688,7 @@ Playwright MCP   github.com/microsoft/playwright-mcp</pre>
     <div class="kicker">7 · What seems new</div>
     <h2>What this adds</h2>
     <ol>
-      <li><strong>The unit is the screen,</strong> for every reader. Not a list of verbs for models, not resources for programs, not a page for people, but one scene with its state and its actions together, read by all of them.</li>
+      <li><strong>The unit is the scene,</strong> for every reader. Not a list of verbs for models, not resources for programs, not a page for people, but one scene with its state and its actions together, read by all of them.</li>
       <li><strong>Every reader reads one tree.</strong> A person's face, a terminal, a model's host and a program each read the same tree and are given the same actions. No reader has a channel the others lack.</li>
       <li><strong>An action that cannot be done now says why,</strong> in the app's words, in the tree, where the action is. The same sentence greys out a button, steers a model, and refuses a program.</li>
       <li><strong>A scene is followed, not only fetched:</strong> versions, small differences, text appended a word at a time, and one sign for "more is coming", so that a reply being written reaches every reader as it is written.</li>
@@ -740,11 +802,11 @@ Playwright MCP   github.com/microsoft/playwright-mcp</pre>
 node node/site.ts
 
 <span class="c"># the shop, for a browser, a terminal and curl</span>
-node node/shop-http.ts
+node examples/shop/http.ts
 node node/terminal.ts http://127.0.0.1:8787 /orders/42 --token customer
 
 <span class="c"># the shop, for a model's host</span>
-node node/shop.ts</pre>
+node examples/shop/stdio.ts</pre>
     </div>
   </div></div>
 </section>

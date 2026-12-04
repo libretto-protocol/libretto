@@ -32,10 +32,10 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p test/tsconfig.json && tsc -p node/tsconfig.json && tsc -p web/tsconfig.json",
-    "example": "node examples/shop/script.ts",
-    "example:mcp": "node examples/shop/mcp.ts",
-    "shop": "node node/shop.ts",
-    "shop:http": "node node/shop-http.ts",
+    "example": "node examples/shop/walk.ts",
+    "example:mcp": "node examples/shop/mcp-walk.ts",
+    "shop": "node examples/shop/stdio.ts",
+    "shop:http": "node examples/shop/http.ts",
     "terminal": "node node/terminal.ts",
     "site": "node node/site.ts",
     "test": "node --test --test-reporter=spec test/*.test.ts"

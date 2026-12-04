@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { openShop } from '../examples/shop/shop.ts';
+import { openShop } from '../examples/shop/app.ts';
 import { conform, overText, serve, type Seated } from '../src/index.ts';
 
 test('the suite finds nothing in the library\'s own server, through text, with actions taken', async () => {

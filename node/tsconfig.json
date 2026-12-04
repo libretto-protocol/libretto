@@ -4,5 +4,6 @@
     "lib": ["ES2022"],
     "types": ["node"]
   },
-  "include": ["."]
+  "exclude": [],
+  "include": [".", "../examples/**/http.ts", "../examples/**/stdio.ts", "../examples/**/server.ts"]
 }

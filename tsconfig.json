@@ -17,5 +17,5 @@
     "skipLibCheck": true
   },
   "include": ["src", "examples", "measure"],
-  "exclude": ["examples/**/presenters.ts"]
+  "exclude": ["examples/**/presenters.ts", "examples/**/http.ts", "examples/**/stdio.ts", "examples/**/server.ts"]
 }

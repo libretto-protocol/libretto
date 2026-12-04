@@ -55,7 +55,7 @@ async function main(): Promise<void> {
   const given = process.argv.slice(2);
   const tokenAt = given.indexOf('--token');
   const token = tokenAt >= 0 ? given[tokenAt + 1] : undefined;
-  const plainArgs = given.filter((_word, index) => index !== tokenAt && index !== tokenAt + 1);
+  const plainArgs = tokenAt < 0 ? given : given.filter((_word, index) => index !== tokenAt && index !== tokenAt + 1);
   const server = plainArgs[0];
   if (server === undefined) {
     process.stderr.write('Give a server: an HTTP address, or the path of a Unix domain socket.\n  node node/terminal.ts http://127.0.0.1:8787 /orders --token customer\n');

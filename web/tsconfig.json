@@ -4,5 +4,6 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": []
   },
+  "exclude": [],
   "include": [".", "../examples/**/presenters.ts", "../site"]
 }

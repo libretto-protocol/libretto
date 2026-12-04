@@ -1,15 +1,15 @@
 /**
  * The example shop as a server of the Model Context Protocol, for a real host to start as a program.
  *
- *     node node/shop.ts            the customer's seat
- *     node node/shop.ts clerk      the shop's seat
+ *     node examples/shop/stdio.ts            the customer's seat
+ *     node examples/shop/stdio.ts clerk      the shop's seat
  *
  * The process serves that one seat. The desk writes its reply a word at a time, three words a second, so a read that
  * waits has something to wait for. The shop's state lasts as long as the process.
  */
-import { mcp, serve, type After, type SimpleServer } from '../src/index.ts';
-import { SHOP_MAP, openShop, type Seat } from '../examples/shop/shop.ts';
-import { serveStdio } from './stdio.ts';
+import { mcp, serve, type After, type SimpleServer } from '../../src/index.ts';
+import { SHOP_MAP, openShop, type Seat } from './app.ts';
+import { serveStdio } from '../../node/stdio.ts';
 
 const seat: Seat = process.argv[2] === 'clerk' ? 'clerk' : 'reader';
 

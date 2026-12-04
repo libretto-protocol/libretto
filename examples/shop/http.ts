@@ -1,17 +1,17 @@
 /**
  * The example shop over HTTP.
  *
- *     node node/shop-http.ts                      on http://127.0.0.1:8787
- *     node node/shop-http.ts 9000                 on another port
- *     node node/shop-http.ts /tmp/shop.sock       on a Unix domain socket
+ *     node examples/shop/http.ts                      on http://127.0.0.1:8787
+ *     node examples/shop/http.ts 9000                 on another port
+ *     node examples/shop/http.ts /tmp/shop.sock       on a Unix domain socket
  *
  * A request says its seat with `Authorization: Bearer customer` or `Authorization: Bearer clerk`. These are an
  * example's fixed words, not secrets: a real app checks a real credential here. The desk writes its reply a word at
  * a time, three words a second.
  */
-import { serve, type After, type SimpleServer } from '../src/index.ts';
-import { SHOP_MAP, openShop, type Seat } from '../examples/shop/shop.ts';
-import { serveHttp } from './http.ts';
+import { serve, type After, type SimpleServer } from '../../src/index.ts';
+import { SHOP_MAP, openShop, type Seat } from './app.ts';
+import { serveHttp } from '../../node/http.ts';
 
 const where = process.argv.slice(2).find(word => !word.startsWith('--')) ?? '8787';
 const socket = /^\d+$/.test(where) ? undefined : where;

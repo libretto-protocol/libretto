@@ -7,7 +7,7 @@
  * Nothing here is a server: the library's server, its bindings and its faces are plain code, and run in the page.
  */
 import { mcp, plain, serve, type ActAnswer, type After, type Json, type JsonGroup, type Server } from '../src/index.ts';
-import { SHOP_MAP, openShop, type Seat } from '../examples/shop/shop.ts';
+import { SHOP_MAP, openShop, type Seat } from '../examples/shop/app.ts';
 import '../examples/shop/presenters.ts';
 import { h, mount } from '../web/face.ts';
 import { presenters } from '../web/present.ts';
