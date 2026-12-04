@@ -85,6 +85,7 @@ Each example is an app and every way to use it, with a README that says what run
 
 - [examples/todo](examples/todo/README.md): the smallest app worth the name, a to-do list. One file for the app, one to serve it.
 - [examples/shop](examples/shop/README.md): a small shop, with several scenes and links, two seats, a talk whose reply is written word by word, a map of its scenes for a plain web API with an OpenAPI document, and a face of its own.
+- [examples/react](examples/react/README.md): the shop again, with a client written in React: a `useScene` hook over the reader, and the common jobs of a client (loading, mutations, disabled buttons, forms, live changes) done from the scene.
 
 ```bash
 node examples/todo/server.ts
