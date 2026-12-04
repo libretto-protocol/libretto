@@ -27,7 +27,7 @@
     "./conformance": "./src/conformance.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json && tsc -p test/tsconfig.json && tsc -p node/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p test/tsconfig.json && tsc -p node/tsconfig.json && tsc -p web/tsconfig.json",
     "example": "node examples/shop/script.ts",
     "example:mcp": "node examples/shop/mcp.ts",
     "shop": "node node/shop.ts",

@@ -4,7 +4,9 @@
  *
  * Which seat sent a request is the caller's to say, from the request's headers: the binding knows no credentials.
  */
+import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server as NodeServer, type ServerResponse } from 'node:http';
+import { stripTypeScriptTypes } from 'node:module';
 import { http, tagOf, type HttpRequest } from '../src/http.ts';
 import type { JsonGroup, ReadAnswer, Server } from '../src/types.ts';
 
@@ -20,7 +22,40 @@ export type HttpServeOptions<Seat> = {
   readonly longest?: number;
   /** The most bytes a request's body may hold. One mebibyte where it is not given. */
   readonly most?: number;
+  /** `false`: a browser that asks for a page is not given the face (web/face.ts). It is given it where this is not said. */
+  readonly face?: boolean;
 };
+
+/** Where the face's own files are served: a prefix no scene's address may have while the face is served. */
+export const FACE_PREFIX = '/.libretto/';
+const PACKAGE = new URL('../', import.meta.url);
+
+/** The page a browser is given at a scene's address: it loads the face, which reads the same address as JSON. */
+const FACE_PAGE = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Libretto</title>
+<link rel="stylesheet" href="${FACE_PREFIX}web/face.css">
+<script type="module" src="${FACE_PREFIX}web/face.ts"></script>
+</head>
+<body><main id="face"></main></body>
+</html>
+`;
+
+/** One of the face's files: the face, its look, and the library's own source it imports, its types taken out. */
+async function faceFile(path: string): Promise<{ readonly type: string; readonly body: string } | undefined> {
+  const match = /^(src|web)\/([a-z-]+)\.(ts|css)$/.exec(path);
+  if (match === null) return undefined;
+  let text: string;
+  try {
+    text = await readFile(new URL(path, PACKAGE), 'utf8');
+  } catch {
+    return undefined;
+  }
+  return match[3] === 'css' ? { type: 'text/css; charset=utf-8', body: text } : { type: 'text/javascript; charset=utf-8', body: stripTypeScriptTypes(text) };
+}
 
 const headersOf = (request: IncomingMessage): { [name: string]: string | undefined } => {
   const found: { [name: string]: string | undefined } = {};
@@ -94,6 +129,19 @@ export function serveHttp<Seat>(server: Server<Seat>, options: HttpServeOptions<
   const node = createServer((incoming, response) => {
     void (async () => {
       const headers = headersOf(incoming);
+      const target = incoming.url ?? '/';
+      const getting = (incoming.method ?? 'GET').toUpperCase() === 'GET';
+      if (options.face !== false && getting && target.startsWith(FACE_PREFIX)) {
+        const file = await faceFile(target.slice(FACE_PREFIX.length).split('?')[0] as string);
+        if (file === undefined) return problem(response, 404, 'There is no such file of the face.');
+        response.writeHead(200, { 'content-type': file.type, 'cache-control': 'no-cache' });
+        return response.end(file.body);
+      }
+      // A browser that asks for a page is given the face, which then reads this same address as JSON, as its seat.
+      if (options.face !== false && getting && (headers.accept ?? '').includes('text/html')) {
+        response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', vary: 'Accept' });
+        return response.end(FACE_PAGE);
+      }
       const seat = options.seat(headers);
       if (seat === undefined) return problem(response, 401, 'This request says no seat that the server knows.');
       const request: HttpRequest = { method: incoming.method ?? 'GET', target: incoming.url ?? '/', headers };

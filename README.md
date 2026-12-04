@@ -16,7 +16,7 @@ The design comes from Vili, a platform of apps, in whose engine it was worked ou
 - [bindings/http.md](bindings/http.md): how the requests travel over HTTP, over a port or a Unix domain socket, with a live stream of a scene's changes.
 - [bindings/mcp.md](bindings/mcp.md): how the requests travel over the Model Context Protocol, so that a model reads a scene and acts in it.
 
-Not here yet: the plain web API made from an app's declared routes, the binding for WebMCP, a face for a browser, a face that draws a tree for a person, and an explainer.
+Not here yet: the plain web API made from an app's declared routes, the binding for WebMCP, a face that draws a tree for a person, and an explainer.
 
 "Libretto" is a working name, and no licence has been chosen. Both are settled before anything is published.
 
@@ -29,7 +29,7 @@ A tree has two forms.
 - **The written form** is the JSON of spec section 4, held as the values `JSON.parse` gives: a group is a plain object, a list is an array, an action or a named part is an object with the member `$`. Reading, paths and differences all work on this form, so a tree is never wrapped or converted, and the engine's own `JSON.parse` and `JSON.stringify` read and write it. A plain object does not keep the place of a key that reads as a whole number, and spec 3.2 gives that place no meaning.
 - **The built form** is what a server makes a tree from: an action and a named part are objects of their own kind, and a server attaches what an action does to the action.
 
-Each part is an entry of its own and imports only what it uses. Two entries need Node and are kept outside `src`, where nothing else imports them: `libretto/node/stdio` and `libretto/node/http`. The terminal face's program, `node/terminal.ts`, is there too.
+Each part is an entry of its own and imports only what it uses. Two entries need Node and are kept outside `src`, where nothing else imports them: `libretto/node/stdio` and `libretto/node/http`. The terminal face's program, `node/terminal.ts`, is there too, and the browser face, which needs the DOM, is in `web`.
 
 | Entry | What it holds |
 | --- | --- |
@@ -104,6 +104,12 @@ node node/terminal.ts http://127.0.0.1:8787 /orders/42 --token customer
 ```
 
 A page is printed whole when it opens, and after that only what changed, as it changes. A command is an action's name: `/add Strainer`, `/items.remove 2` (a row by its number or its `id`), `/add name="Tea, 250 g" quantity=2`. What cannot be done now is listed with why. `/desk` opens a talk, where a line with no `/` is said. An action that cannot be undone asks first. The face's own commands start with `:`: `:open`, `:back`, `:redraw`, `:help`, `:quit`. Lines piped in play as a script.
+
+## The browser face
+
+The HTTP server on Node gives a browser that asks for a page the browser face, at the scene's own address; the face then reads that same address as JSON. So `http://127.0.0.1:8787/orders/42` opened in a browser is the order, drawn for a person from the tree alone: plain values as pairs, a list of plain rows as a table with its row actions, an action as a button or a form drawn from its `input`, a talk as a conversation whose reply grows word by word. A form is checked with the server as it is typed (spec 6.5); an action that is off is shown disabled with its sentence; an action that cannot be undone asks first; a link moves the page's URL, so back and forward work. While the page is open, a read is always held, and the page is drawn again as the scene changes, with what a person has typed kept.
+
+It needs no build and no framework. The face (`web/face.ts`, `web/face.css`) and the library's source it imports are served under `/.libretto/`, their types stripped by Node as they are served. That prefix is the face's while it is served, and `serveHttp(server, { face: false })` serves no face. The face asks for a token where the server asks who the person is, and keeps it in the browser.
 
 ## Working on it
 

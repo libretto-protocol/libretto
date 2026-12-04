@@ -109,6 +109,12 @@ Agreed with the author on 4 December 2026, as direction:
 
 How a route is declared, how the two forms share a URL, and how an action's URL is made are to be designed next, starting from what Vili declares.
 
+## 8a. The face for a browser
+
+A server MAY give a browser that asks for a page (`Accept` holding `text/html`) a face that draws the scene, at the scene's own address, in place of the scene's JSON. The face then reads that same address as a reader does. Nothing else changes: a request that does not ask for HTML is answered as sections 1 to 7 say. The reference library does so on Node, serving the face's own files under `/.libretto/`, which no scene's address may then start with.
+
+A face in a browser that holds a read and reads the same address again asks the browser not to use its cache: a browser holds back a request to a URL while another to that URL waits, and a held read waits by design.
+
 ## 9. Not yet
 
 - **A browser on another origin.** A face served from another origin needs the server to answer CORS. Nothing here does yet.
