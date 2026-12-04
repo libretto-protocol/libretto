@@ -1,0 +1,85 @@
+# Libretto
+
+A libretto is the words of an opera, apart from any staging of it.
+
+Libretto is a protocol for apps. An app shows each of its screens as one tree of state and actions, and everyone who uses the app reads that same tree: a person through a face that draws it, a model, a program. What one of them can do, the others can do.
+
+The design comes from Vili, a platform of apps, in whose engine it was worked out.
+
+**Status: working draft, version 0.** Nothing is stable. A reference library is written from the spec's text, with one example app. Its tests are drafted and have not been run yet.
+
+- [spec.md](spec.md): the data model, its JSON encoding, differences, the requests, and the parts that mean the same in every app.
+- [open-questions.md](open-questions.md): what is decided, what was adopted, what is left for a later version, and the work still to do.
+- [findings.md](findings.md): every place where the spec's text was not enough to build from, and what the library does meanwhile.
+- [library-requirements.md](library-requirements.md): what the first adopter needs of the library.
+
+Not here yet: the bindings (HTTP, the Model Context Protocol, WebMCP), a face that draws a tree for a person, and an explainer.
+
+"Libretto" is a working name, and no licence has been chosen. Both are settled before anything is published.
+
+## The library
+
+It is TypeScript with no dependency when it runs, and it uses nothing of Node and nothing of a browser, so it runs in both and in a bare JavaScript engine. It never makes code while it runs. Node 26 runs the source as it is, by stripping the types.
+
+A tree has two forms.
+
+- **The written form** is the JSON of spec section 4, held as the values `JSON.parse` gives: a group is a plain object, a list is an array, an action or a named part is an object with the member `$`. Reading, paths and differences all work on this form, so a tree is never wrapped or converted, and the engine's own `JSON.parse` and `JSON.stringify` read and write it. A plain object does not keep the place of a key that reads as a whole number, and spec 3.2 gives that place no meaning.
+- **The built form** is what a server makes a tree from: an action and a named part are objects of their own kind, and a server attaches what an action does to the action.
+
+Each part is an entry of its own and imports only what it uses.
+
+| Entry | What it holds |
+| --- | --- |
+| `libretto/apply` | Applying a difference, in two forms: `apply` shares whatever did not change with the tree it was given, and `applyInPlace` writes into it. It imports nothing that runs. |
+| `libretto/json` | Looking at a tree in the written form by the app's own keys, with the marks read and the `$` escape taken off. |
+| `libretto/build` | The built form: `action`, `part`, `link`, `talk` and the rest, `toJson`, `write` and `fromJson`. |
+| `libretto/path` | Finding what a path names, and listing a tree's actions with their names. |
+| `libretto/check` | A check that a tree fits spec section 3, each failure a sentence that names the path. |
+| `libretto/difference` | Making a difference from two trees. |
+| `libretto/arguments` | Checking arguments against an action's `input`, for the schemas of spec 3.4. |
+| `libretto/server` | A simple server for an app that has no versions, waits or cache of its own. |
+| `libretto/reader` | A reader: it holds a tree and its version, applies what it is answered, and reads whole where a difference does not fit. |
+| `libretto/text` | The three requests carried as JSON text, as a binding carries them. |
+| `libretto/conformance` | A suite that drives any server through its three functions and says where it departs from the spec. |
+
+A server is three functions, each called as one seat: read, act and check. The reader and every binding are built on those three. An engine that has its own versions and waits writes the three itself and uses the other parts. An app that has nothing of its own gives one function to `serve`:
+
+```ts
+import { action, serve } from 'libretto';
+
+let count = 0;
+const server = serve(() => ({
+  tree: {
+    count,
+    add: action({ description: 'Adds one to the count.' }, () => { count += 1; }),
+  },
+}));
+```
+
+## The example
+
+[examples/shop](examples/shop) is a small shop: the order of spec 4.4, the list it is opened from, and a desk whose reply is written word by word. Its script walks one seat through it and prints what the seat reads and what changed after it acts. Every request and answer passes as JSON text, and the server's waits run on a clock that the script moves by hand, so it prints the same every time.
+
+```bash
+node examples/shop/script.ts
+```
+
+## Working on it
+
+Node 26 and pnpm.
+
+```bash
+pnpm install
+```
+
+```bash
+pnpm typecheck
+```
+
+[measure/escape.ts](measure/escape.ts) measures what the `$` escape costs a writer, and what handing a value over with `raw()` saves. It is a measurement and not a test.
+
+The tests are in `test`, one file for each part, and run with Node's own runner:
+
+```bash
+node --test --test-reporter=spec test/*.test.ts
+```
