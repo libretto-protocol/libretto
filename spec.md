@@ -493,7 +493,7 @@ The answer says beside the tree what was left out:
 Rules:
 
 - **A version names the scene's state,** as always, and not the view's. A view is fully said by the version, the `part` and the `last`.
-- **A difference is between two views.** A reader that reads again gives `since` with the same `part` and `last`, and the changes it is answered take the view at `since` to the view now. A change outside the view is not sent. A row that has left the last rows is a `remove`, and one that has come is an `insert`. So no change names a row the reader was not sent.
+- **A difference is between two views.** A reader that reads again gives `since` with the same `part` and `last`, and the changes it is answered take the view at `since` to the view now. A change outside the view is not sent. A row that has left the last rows is taken out and one that has come is put in, said as a writer says any change (5.3). So no change names a row the reader was not sent.
 - A difference between two views MAY have no changes and a `version` that is not its `since`: the scene changed outside the view. A server SHOULD hold a read that waits (6.1) until the view changes.
 - An answer that carries `changes` carries `part` and `cut` as they are now.
 - A reader that changes `part` or `last` reads without `since`.

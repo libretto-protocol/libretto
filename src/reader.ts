@@ -23,8 +23,6 @@ export type Seen = {
   readonly refusal: ReadRefused | undefined;
   /** True where a difference did not fit and the scene was read whole in its place. */
   readonly reread: boolean;
-  /** The lists the answer said were shortened (spec 6.6), none where the tree is the whole scene. */
-  readonly cut: readonly Cut[];
 };
 
 /** How many times one read follows `moved` or reads again before it gives up. */
@@ -39,7 +37,7 @@ export class Reader {
   version: string | undefined;
   /** Whether the last answer said that more is coming. */
   busy: boolean;
-  /** The lists the last answer said were shortened (spec 6.6). */
+  /** The lists the last answer said were shortened (spec 6.6), none where the tree it holds is the whole scene. */
   cut: readonly Cut[];
   /** Which view of the scene it reads (spec 6.6). Empty: the whole scene. */
   private of: ViewOf;
@@ -101,7 +99,7 @@ export class Reader {
         this.version = answer.version;
         this.busy = busy;
         this.cut = cut;
-        return { address: this.address, tree: this.tree, version: this.version, changes: undefined, busy, refusal: undefined, reread, cut };
+        return { address: this.address, tree: this.tree, version: this.version, changes: undefined, busy, refusal: undefined, reread };
       }
       if (typeof answer.version === 'string' && Array.isArray(answer.changes)) {
         const changes = answer.changes as readonly Change[];
@@ -111,7 +109,7 @@ export class Reader {
           this.version = answer.version;
           this.busy = busy;
           this.cut = cut;
-          return { address: this.address, tree: this.tree, version: this.version, changes, busy, refusal: undefined, reread, cut };
+          return { address: this.address, tree: this.tree, version: this.version, changes, busy, refusal: undefined, reread };
         }
         // The difference is dropped whole, and the scene is read whole (spec 5.3).
         this.tree = undefined;
@@ -122,7 +120,7 @@ export class Reader {
       if (typeof answer.sentence === 'string') {
         this.open(this.address);
         const refusal: ReadRefused = typeof answer.code === 'string' ? { sentence: answer.sentence, code: answer.code } : { sentence: answer.sentence };
-        return { address: this.address, tree: undefined, version: undefined, changes: undefined, busy: false, refusal, reread, cut: [] };
+        return { address: this.address, tree: undefined, version: undefined, changes: undefined, busy: false, refusal, reread };
       }
       break;
     }

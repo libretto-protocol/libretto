@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { action, apply, same, serve, type App, type Difference, type JsonGroup, type Outcome, type ReadAnswer, type Taken, type Whole } from '../src/index.ts';
+import { action, apply, same, serve, talk, type App, type Difference, type JsonGroup, type Outcome, type ReadAnswer, type Taken, type Whole } from '../src/index.ts';
 import { flush, handClock } from './helpers.ts';
 
 /** A small app with one scene at `/`: a count, a note, and an action for each answer an act can get. */
@@ -181,4 +181,73 @@ test('a check answers what an act would be answered, and changes nothing', async
 
   assert.equal((await seat.read({ address: '/' }) as Whole).version, before);
   assert.deepEqual(state, { count: 0, note: 'start', busy: false });
+});
+
+test('an act or a check at an address that has moved is refused as gone and says where the scene is', async () => {
+  const server = serve(counter().app);
+  const refusal = { sentence: 'The scene is at / now.', code: 'gone', moved: '/' };
+  assert.deepEqual(await server.act('ada', { address: '/old', path: ['add'], input: { by: 1 } }), { taken: false, ...refusal });
+  assert.deepEqual(await server.check('ada', { address: '/old', path: ['add'] }), { ok: false, ...refusal });
+});
+
+/** An app with one scene at `/`: a note, and a talk whose lines are the ids given. */
+function desk(): { state: { note: string; lines: string[] }; app: App<string> } {
+  const state = { note: 'start', lines: ['l1', 'l2', 'l3'] };
+  const app: App<string> = () => ({
+    tree: { note: state.note, desk: talk({ lines: state.lines.map(id => ({ id, text: `line ${id}`, status: 'said' })) }) },
+  });
+  return { state, app };
+}
+const line = (id: string): JsonGroup => ({ id, text: `line ${id}`, status: 'said' });
+
+test('a read of a view from a version is answered that view\'s changes, and nothing from outside it', async () => {
+  const { state, app } = desk();
+  const seat = serve(app).seat('ada');
+  const asked = { address: '/', part: ['desk', 'lines'], last: 2 };
+  const first = await seat.read(asked) as Whole;
+  assert.deepEqual(first, { version: first.version, tree: { desk: { $: 'talk', lines: [line('l2'), line('l3')] } }, part: ['desk', 'lines'], cut: [{ path: ['desk', 'lines'], count: 3 }] });
+
+  // The scene changes outside the view only: no changes, at the scene's new version.
+  state.note = 'changed';
+  const outside = await seat.read({ ...asked, since: first.version }) as Difference;
+  assert.notEqual(outside.version, first.version);
+  assert.deepEqual(outside, { version: outside.version, since: first.version, changes: [], part: ['desk', 'lines'], cut: [{ path: ['desk', 'lines'], count: 3 }] });
+
+  // A line is said: the changes take the view that was read to the view now, and the count is the scene's.
+  state.lines.push('l4');
+  const next = await seat.read({ ...asked, since: first.version }) as Difference;
+  assert.deepEqual(next.cut, [{ path: ['desk', 'lines'], count: 4 }]);
+  assert.ok(next.changes.length > 0);
+  for (const change of next.changes) assert.deepEqual(change.path.slice(0, 2), ['desk', 'lines']);
+  const applied = apply(first.tree, next.changes);
+  assert.ok(applied.ok);
+  assert.deepEqual(applied.value, { desk: { $: 'talk', lines: [line('l3'), line('l4')] } });
+
+  // A part that is not there is refused, and so is a request that is not a view's.
+  assert.deepEqual(await seat.read({ address: '/', part: ['shelf'] }), { sentence: 'Nothing is at ["shelf"] now.', code: 'gone' });
+  assert.deepEqual(await seat.read({ address: '/', last: 0 }), { sentence: 'A `last` is a whole number above zero.', code: 'invalid' });
+});
+
+test('a read that waits on a view is held while only the rest of the scene changes', async () => {
+  const { state, app } = desk();
+  const clock = handClock();
+  const server = serve(app, { after: clock.after });
+  const seat = server.seat('ada');
+  const asked = { address: '/', part: ['desk'], last: 2 };
+  const first = await seat.read(asked) as Whole;
+
+  let answer: ReadAnswer | undefined;
+  const held = seat.read({ ...asked, since: first.version, wait: 30 }).then(given => { answer = given; });
+  await flush();
+  state.note = 'changed';
+  server.changed();
+  await flush();
+  assert.equal(answer, undefined);
+
+  state.lines.push('l4');
+  server.changed();
+  await held;
+  const applied = apply(first.tree, (answer as unknown as Difference).changes);
+  assert.ok(applied.ok);
+  assert.deepEqual(applied.value, { desk: { $: 'talk', lines: [line('l3'), line('l4')] } });
 });
