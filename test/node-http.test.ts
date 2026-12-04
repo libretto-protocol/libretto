@@ -136,7 +136,7 @@ test('a browser that asks for a page is given the face at a scene\'s address, wi
     const page = await raw(socket, '/orders/42', { accept: 'text/html,application/xhtml+xml' });
     assert.equal(page.status, 200);
     assert.match(page.type, /^text\/html/);
-    assert.match(page.body, /<script type="module" src="\/\.libretto\/web\/face\.ts"><\/script>/);
+    assert.match(page.body, /<script type="module" src="\/\.libretto\/web\/page\.ts"><\/script>/);
     const json = await raw(socket, '/', { accept: 'application/json', authorization: 'Bearer ada' });
     assert.equal(json.status, 200);
     assert.deepEqual((JSON.parse(json.body) as JsonGroup).tree, { count: 0 });
