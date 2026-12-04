@@ -111,6 +111,8 @@ Adopted on 4 December 2026 under decision 11, when the author left to the writer
 
 **From Vili's adoption**
 
+- **Vili's engine answers the three requests itself** (its session's report, 4 December 2026): read, act and check, with an address being a scene's route and its query. The library's conformance suite, run with the engine as its server on a small app, found nothing. That says nothing was found on what the suite reaches, not that the engine conforms (see the suite's own note).
+
 What the first adopter met while taking the library, each as it reported it.
 
 - **The library's differences measured against Vili's own walk** (4 December 2026, the library at its first delivered commit). On a real-time game's view at every tick (300 ticks in each of four windows, views of 25,000 to 56,000 bytes, the median of 30 passes, Node 26.12 on one laptop): every difference applied with `apply` gave the next view's JSON text exactly; the differences were 9 to 29 % smaller than Vili's; making one took about 1.5 times as long (115 to 299 microseconds against 85 to 168) and applying one 1.5 to 2 times as long (14 to 45 microseconds against 9 to 24). Comparing rows by `id` cost 10 to 20 % more to make than comparing by position and gave the same size. Not measured: QuickJS, a browser, a guest's device, and where the extra time goes. The adopter's own reading is that nothing here rules the library out for the tick path. Nothing in the library or the spec changed for it.
@@ -133,7 +135,12 @@ Nothing is waiting now. Two things are to be chosen before anything is published
 
 ## 5. Work to do
 
-- **The plain web API** made from an app's declared routes, with its OpenAPI document (bindings/http.md section 8): the declaration to be designed from what Vili declares.
+- **The plain web API** made from an app's declared routes, with its OpenAPI document (bindings/http.md section 8). What Vili knows before a scene opens, as its session read it in its code on 4 December 2026:
+  - *Routes:* all of them. Each scene declares a route as a template, a schema of each parameter, and the query it takes, and one request reads them all. A scene opened from code with parameters its route does not name has no address.
+  - *A scene's state:* only at run time. A scene's code returns it, and the build has no schema of it. What is declared is the schema of the data that code reads, which is not what a scene shows.
+  - *Actions:* mostly only at run time: what an action is, whether it is off, and a row's actions. An action's arguments' schema is made when the scene is described; whether the build keeps an action's whole signature is a lead not yet read. Nothing says that an action cannot be undone. The app's own server-side operations, by contrast, are declared whole.
+  - *Words:* a scene's title is declared; every other word is made at run time and per language. No value's format is declared.
+  So routes can be taken as they are, and a state's schema and the actions' signatures would have to be made by the build or declared by the app. That is the open part of the design.
 - **HTTP, still to do:** CORS for a face on another origin, calling off a held read, the Model Context Protocol over HTTP, and tests.
 - **Faces:** one for a terminal, with commands typed after a `/`, then one for a browser. Vili's terminal is read first, so that nothing it has is built twice. Vili's component kit is built on Solid and cannot be the reference; a few of its components may be shown as an example of a kit that fits.
 - **The bindings** (spec 8): WebMCP. Of the binding for the Model Context Protocol, still to do: the protocol over HTTP with its headers and authorization, trials in more hosts than the one that was tried once (its section 10), tools made from a pinned scene's actions, and a test of the transport over a process's input and output, which was tried by hand only.
