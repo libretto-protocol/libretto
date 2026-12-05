@@ -6,6 +6,9 @@
   "repository": "github:viliai/libretto",
   "description": "The reference library of Libretto, version 0: a scene as one tree of state and actions.",
   "type": "module",
+  "bin": {
+    "libretto": "./node/libretto.ts"
+  },
   "exports": {
     ".": "./src/index.ts",
     "./apply": "./src/apply.ts",

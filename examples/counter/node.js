@@ -1,25 +1,26 @@
 // The counter's scenes from Node, with no transport: first as plain calls,
 // then as live objects over the same calls.
-import {live, toCalls} from '@viliai/libretto'
+import {toCalls, toLive} from '@viliai/libretto'
 import {decrementScene, incrementScene} from './app.js'
 
 const
-    counter = toCalls([incrementScene, decrementScene]),
+    calls = toCalls([incrementScene, decrementScene]),
+    live = toLive([incrementScene, decrementScene]),
     context = {userName: 'Ada'},
 
     {version, tree} =
-        await counter.read(context, {address: '/increment'})
+        await calls.read(context, {address: '/increment'})
 
 console.log(tree.counter)                                  // 0
 
-console.log(await counter.act(context, {
+console.log(await calls.act(context, {
     address: '/increment',
     path: ['increment'],
     input: {step: 2},
     at: version,
 }))                                           // {taken: true, version}
 
-const up = await live(counter, context, '/increment')
+const up = await live.increment(context)
 
 console.log(up.counter)                                    // 2
 console.log(await up.increment({step: 3}))    // {taken: true, version}

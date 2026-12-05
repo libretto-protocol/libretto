@@ -14,7 +14,7 @@ export { versionOf } from './version.ts';
 export { asksView, view, viewProblem, viewed, type View } from './view.ts';
 export { serve, type After, type App, type Checked, type Does, type Outcome, type ServeOptions, type Shown, type SimpleServer, type StaleAsked, type Take } from './server.ts';
 export { Scene, scene, toCalls, toHTTP, type Calls, type Endpoint, type EndpointRequest, type EndpointResponse, type Handler } from './scenes.ts';
-export { Refused, live } from './live.ts';
+export { Refused, toLive, type Live } from './live.ts';
 export { Reader, type Seen } from './reader.ts';
 export { overText } from './text.ts';
 export { http, httpSeated, problem, tagOf, versionOfTag, type HttpBinding, type HttpOptions, type HttpRequest, type HttpResponse, type ReadOf } from './http.ts';

@@ -1,0 +1,80 @@
+#!/usr/bin/env node
+/**
+ * The `libretto` command. `libretto preview <door> <app>` opens an app's scenes for a developer: an app is a module
+ * whose exports include its scenes, which are taken by the names they are exported under, in that order.
+ *
+ *     libretto preview calls app.js                    a shell where `app` is toCalls(scenes)
+ *     libretto preview live app.js                     a shell where `app` is toLive(scenes)
+ *     libretto preview http app.js [--host] [--port]   an HTTP server over toHTTP(scenes)
+ *
+ * Over HTTP every request is made with the context given by `--context`, as JSON; `{}` where it is not given. A host
+ * with a `/` in it is a Unix domain socket's path, and the port is then not used.
+ */
+import { createServer } from 'node:http';
+import { start } from 'node:repl';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+import { Scene, toCalls, toHTTP } from '../src/scenes.ts';
+import { toLive } from '../src/live.ts';
+
+const USAGE = `Usage:
+  libretto preview calls <app>
+  libretto preview live <app>
+  libretto preview http <app> [--host 127.0.0.1] [--port 8790] [--context '{}']
+`;
+
+const fail = (sentence: string): never => {
+  process.stderr.write(`${sentence}\n\n${USAGE}`);
+  process.exit(2);
+};
+
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: {
+    host: { type: 'string', default: '127.0.0.1' },
+    port: { type: 'string', default: '8790' },
+    context: { type: 'string', default: '{}' },
+  },
+});
+
+const [command, door, path] = positionals;
+if (command !== 'preview' || door === undefined || path === undefined) fail('Say what to preview, and the app.');
+
+const module = await import(pathToFileURL(resolve(path as string)).href) as { readonly [name: string]: unknown };
+const scenes = Object.values(module).filter((each): each is Scene => each instanceof Scene);
+if (scenes.length === 0) fail(`${path} exports no scene.`);
+
+/** A shell with one variable, `app`. */
+const shell = (app: unknown): void => {
+  process.stdout.write(`${scenes.map(each => each.address).join(', ')}\n`);
+  const repl = start({ prompt: `${door}> ` });
+  repl.context.app = app;
+};
+
+if (door === 'calls') shell(toCalls(scenes));
+else if (door === 'live') shell(toLive(scenes));
+else if (door === 'http') {
+  let context: unknown;
+  try {
+    context = JSON.parse(values.context);
+  } catch {
+    fail('--context is JSON, such as \'{"userName": "Ada"}\'.');
+  }
+  const endpoints = toHTTP(scenes);
+  const server = createServer(async (req, res) => {
+    const route = `${req.method} ${(req.url ?? '/').split('?')[0]}`;
+    const endpoint = endpoints[route];
+    if (endpoint === undefined) return res.writeHead(404).end();
+    const body = (await Array.fromAsync(req.setEncoding('utf8'))).join('');
+    const [status, headers, said] = await endpoint(context, { body, headers: req.headers });
+    res.writeHead(status, headers).end(said);
+  });
+  const socket = values.host.includes('/');
+  if (socket) server.listen(values.host);
+  else server.listen(Number(values.port), values.host);
+  server.on('listening', () => {
+    const where = socket ? values.host : `http://${values.host}:${values.port}`;
+    process.stderr.write(`${scenes.map(each => each.address).join(', ')} on ${where}\n`);
+  });
+} else fail(`There is no door called ${door}: calls, live and http are.`);
