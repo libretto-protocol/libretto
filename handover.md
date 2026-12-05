@@ -107,7 +107,7 @@ await app.close()                                    // closes what it serves
 
 **Shapes** (`src/shape.ts`):
 - **How it's found:** a scene's handler is run once on an example of its context, built from the context's schema with two rows in every list. A value passed through from the context takes the context's schema (each example leaf has a unique value).
-- **Every later tree is held to the shape.** A member is always the same kind; `null` stands for "not there now". A tree that breaks this throws.
+- **Every later tree is held to the shape.** A member is always the same kind; `null` stands for "not there now". A tree that breaks this throws. Inside a row or a named part, a member may be absent, and one the example run never saw (a list empty then, a talk line's `own`) is taken and its kind learned and held from then on; a scene's own members stay strict. In the published schema, rows and a named part's members are not `required` (only `$`). A named part keeps the kind `part` in the skeleton (it used to be overwritten as `group`).
 - **Without a schema:** a handler with no parameter, or whose destructured properties all have defaults, needs none.
 - **`toOpenAPI(shapes, {title, version, base})`.**
 

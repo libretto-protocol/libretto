@@ -19,7 +19,7 @@ import { fits } from './arguments.ts';
 import type { ActAnswer, ActRequest, CheckAnswer, CheckRequest, Issues, Json, JsonGroup, Path, ReadAnswer, ReadRequest } from './types.ts';
 import { versionOf } from './version.ts';
 import { contextFromDefaults, inputOf } from './defaults.ts';
-import { exampleOf, fitsSkeleton, shapeOfTree, skeletonOf, type SceneShape, type Skeleton } from './shape.ts';
+import { exampleOf, fitsSkeleton, shapeOfTree, skeletonOf, type Kind, type SceneShape } from './shape.ts';
 
 /**
  * What a handler gives: a tree as it is built (build.ts), with two short forms. A function is an action that takes no
@@ -180,9 +180,9 @@ function written(scene: Scene<any>, tree: BuiltGroup): JsonGroup {
 }
 
 /** Each scene's shape, found once: by its handler run on an example of its context. */
-const shapes = new WeakMap<Scene<any>, Promise<{ shape: SceneShape; skeleton?: Skeleton }>>();
+const shapes = new WeakMap<Scene<any>, Promise<{ shape: SceneShape; skeleton?: Map<string, Kind> }>>();
 
-function shapeOf<Context>(scene: Scene<Context>): Promise<{ shape: SceneShape; skeleton?: Skeleton }> {
+function shapeOf<Context>(scene: Scene<Context>): Promise<{ shape: SceneShape; skeleton?: Map<string, Kind> }> {
   let found = shapes.get(scene);
   if (found === undefined) {
     found = (async () => {

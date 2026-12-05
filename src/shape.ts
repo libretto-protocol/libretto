@@ -136,11 +136,17 @@ export function shapeOfTree(tree: BuiltGroup, traced: Traced): { tree: JsonGroup
           required: ['$', 'to'],
         };
       }
+      // A named part may leave out any member of its own (spec section 7), so only its mark is required.
       const members = schemaOf(node.members, key, path);
-      return { ...members, properties: { $: { const: node.name }, ...(members.properties as JsonGroup) }, required: ['$', ...(members.required as string[])] };
+      return { ...members, properties: { $: { const: node.name }, ...(members.properties as JsonGroup) }, required: ['$'] };
     }
     if (node instanceof Raw) return {};
-    if (Array.isArray(node)) return { type: 'array', items: node.length === 0 ? {} : schemaOf(node[0] as Built, `${key}[]`, [...path, null]) };
+    if (Array.isArray(node)) {
+      // Rows are not all alike: what the first one holds says what a row may hold, not what each must.
+      if (node.length === 0) return { type: 'array', items: {} };
+      const { required: _required, ...row } = schemaOf(node[0] as Built, `${key}[]`, [...path, null]);
+      return { type: 'array', items: row };
+    }
     if (node !== null && typeof node === 'object') {
       const properties: { [key: string]: JsonGroup } = {};
       for (const name of Object.keys(node)) {
@@ -170,26 +176,55 @@ export function skeletonOf(tree: BuiltGroup): Map<string, Kind> {
       : 'value';
     if (key !== '') found.set(key, kind);
     if (Array.isArray(node)) for (const item of node) walk(item as Built, `${key}[]`);
-    else if (node instanceof Named && node.name !== 'link') walk(node.members, key);
-    else if (kind === 'group') for (const name of Object.keys(node as BuiltGroup)) walk((node as BuiltGroup)[name], key === '' ? name : `${key}.${name}`);
+    else if (node instanceof Named && node.name !== 'link') {
+      // A part keeps its own kind: its members are walked one by one, not as a group under its key.
+      for (const name of Object.keys(node.members)) walk(node.members[name], `${key}.${name}`);
+    } else if (kind === 'group') for (const name of Object.keys(node as BuiltGroup)) walk((node as BuiltGroup)[name], key === '' ? name : `${key}.${name}`);
   };
   walk(tree, '');
   return found;
 }
 
+/** The paths that hold a path, nearest first: `desk.lines[].own` is held by `desk.lines[]`, `desk.lines` and `desk`. */
+function holders(key: string): string[] {
+  const found: string[] = [];
+  let rest = key;
+  for (;;) {
+    if (rest.endsWith('[]')) rest = rest.slice(0, -2);
+    else if (rest.includes('.')) rest = rest.slice(0, rest.lastIndexOf('.'));
+    else break;
+    found.push(rest);
+  }
+  return found;
+}
+
+/**
+ * Whether a path is one whose members may come and go: one in a row, since a list's rows are not all alike and the
+ * example may have had none, or one in a named part, whose members the specification lets a part leave out.
+ */
+const loose = (key: string, kinds: ReadonlyMap<string, Kind>): boolean =>
+  key.includes('[]') || holders(key).some(each => kinds.get(each) === 'part');
+
 /**
  * Whether a tree keeps the kinds of its shape: each member of the same kind as in the shape, or `null`; each member
- * of the shape there, but in a row, which an empty list has none of, or under a member that is `null`.
+ * of the shape there, but in a row or a named part, or under a member that is `null`. A member in a row or a named part
+ * that the shape has not seen is taken, and its kind is learned into `shape` and held from then on: a member is
+ * always the same kind, whenever it is there.
  */
-export function fitsSkeleton(tree: BuiltGroup, shape: Skeleton): string | undefined {
+export function fitsSkeleton(tree: BuiltGroup, shape: Map<string, Kind>): string | undefined {
   const built = skeletonOf(tree);
   for (const [key, kind] of built) {
     const expected = shape.get(key);
-    if (expected === undefined) return `${key} is not in the scene's shape.`;
+    if (expected === undefined) {
+      if (!loose(key, shape) && !loose(key, built)) return `${key} is not in the scene's shape.`;
+      if (kind !== 'null') shape.set(key, kind);
+      continue;
+    }
     if (kind !== expected && kind !== 'null' && expected !== 'null') return `${key} is ${article(kind)} here, and ${article(expected)} in the scene's shape: a member is always the same kind.`;
+    if (expected === 'null' && kind !== 'null') shape.set(key, kind);
   }
   for (const key of shape.keys()) {
-    if (key.includes('[]') || built.has(key)) continue;
+    if (built.has(key) || loose(key, shape)) continue;
     const steps = key.split('.');
     const underNull = steps.some((_, index) => index > 0 && built.get(steps.slice(0, index).join('.')) === 'null');
     if (!underNull) return `${key} is missing here, and in the scene's shape: a member is always there, null where it has nothing.`;
