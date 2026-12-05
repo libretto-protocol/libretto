@@ -302,9 +302,16 @@ export type HTTPEndpointsOptions = {
   readonly swagger?: boolean;
   /** The document's title and version. */
   readonly info?: { readonly title?: string; readonly version?: string };
+  /**
+   * The Model Context Protocol over HTTP (its Streamable HTTP transport, answering with JSON) at `/.libretto/mcp`, as
+   * `toMCPHandler` with these options: a model's host reaches the app at that address, each message made with the
+   * context the request is given.
+   */
+  readonly mcp?: McpOptions<any>;
 };
 
 const OPENAPI = '/.libretto/openapi.json';
+const MCP = '/.libretto/mcp';
 const SWAGGER_PAGE = '/.libretto/api';
 const SWAGGER = 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14';
 
@@ -336,6 +343,23 @@ fetch('${OPENAPI}').then(response => response.json()).then(spec => {
  */
 export function toHTTPEndpoints<Context>(protocol: Protocol<Context>, options: HTTPEndpointsOptions = {}): { readonly [route: string]: Endpoint<Context> } {
   const endpoints: { [route: string]: Endpoint<Context> } = {};
+
+  if (options.mcp !== undefined) {
+    const handler = toMCPHandler(protocol, options.mcp);
+    endpoints[`POST ${MCP}`] = async (context, request = {}) => {
+      let message: Json;
+      try {
+        message = JSON.parse(request.body ?? '') as Json;
+      } catch {
+        return [400, { 'content-type': JSON_TYPE }, JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'The body is not JSON.' } })];
+      }
+      const answer = await handler.handle(context, message);
+      // A notification, or an answer from the client, is taken and needs no answer.
+      return answer === undefined ? [202, {}, ''] : [200, { 'content-type': JSON_TYPE }, JSON.stringify(answer)];
+    };
+    // Nothing is sent to a client unasked, so there is no stream to open.
+    endpoints[`GET ${MCP}`] = async () => [405, { allow: 'POST' }, ''];
+  }
 
   if (options.swagger === true) {
     endpoints[`GET ${OPENAPI}`] = async () => [200, { 'content-type': JSON_TYPE }, JSON.stringify(toOpenAPI(await protocol.shape(), options.info), null, 2)];
