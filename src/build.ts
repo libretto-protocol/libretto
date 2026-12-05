@@ -93,7 +93,8 @@ export type BuiltGroup = BuiltObject;
 /** A node of a tree as a server builds it. */
 export type Built = null | boolean | number | string | readonly Built[] | BuiltGroup | Action | Named | Raw;
 
-export const action = <Attached = unknown>(fields: ActionFields = {}, attached?: Attached): Action<Attached> => new Action(fields, attached);
+/** An action: what doing it does first, then its fields, all of which may be left out. */
+export const action = <Attached = unknown>(attached: Attached, fields: ActionFields = {}): Action<Attached> => new Action(fields, attached);
 export const part = (name: string, members: BuiltGroup): Named => new Named(name, members);
 export const raw = (json: Json): Raw => new Raw(json);
 
@@ -102,7 +103,8 @@ export const talk = (members: BuiltObject & { readonly lines: readonly Built[] }
 export const card = (members: BuiltObject & { readonly id: string; readonly summary: string }): Named => new Named('card', members);
 export const field = (members: BuiltObject & { readonly value: Built; readonly set: Action }): Named => new Named('field', members);
 export const image = (members: BuiltObject & { readonly description: string }): Named => new Named('image', members);
-export const link = (to: string, members: BuiltObject = {}): Named => new Named('link', { to, ...members });
+/** A link to a scene, or to an address. */
+export const link = (to: string | { readonly address: string }, members: BuiltObject = {}): Named => new Named('link', { to: typeof to === 'string' ? to : to.address, ...members });
 
 function actionJson(built: Action): JsonGroup {
   const entries: Array<[string, Json]> = [[MARK, 'action']];

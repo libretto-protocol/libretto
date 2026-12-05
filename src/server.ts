@@ -22,13 +22,13 @@ import { versionOf } from './version.ts';
 import { asksView, view, viewProblem, viewed } from './view.ts';
 
 /** What an app shows one seat at one address now: a tree, another address, or a refusal. */
-export type Scene =
+export type Shown =
   | { readonly tree: BuiltGroup; readonly busy?: boolean }
   | { readonly moved: string }
   | { readonly refused: string; readonly code?: string };
 
 /** An app: what a seat sees at an address now. */
-export type App<Seat> = (address: string, seat: Seat) => Scene | Promise<Scene>;
+export type App<Seat> = (address: string, seat: Seat) => Shown | Promise<Shown>;
 
 /** What taking an action gave: nothing more, a value, another address, work under way, or a refusal that only doing it found. */
 export type Outcome =

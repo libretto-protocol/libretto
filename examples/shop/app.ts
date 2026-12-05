@@ -8,7 +8,10 @@
  *
  * Nothing here knows of a transport, a version or a difference. The server in the library makes those.
  */
-import { LINK, action, link, talk, type App, type AppMap, type Built, type BuiltObject, type JsonGroup, type MappedAction, type Outcome } from '../../src/index.ts';
+import { LINK, action as actionFirst, link, talk, type App, type AppMap, type Built, type BuiltObject, type ActionFields, type JsonGroup, type MappedAction, type Outcome } from '../../src/index.ts';
+
+// Written before an action's handler came first; to be rewritten from the counter, feature by feature.
+const action = (fields: ActionFields, does: unknown) => actionFirst(does, fields);
 
 export type Seat = 'reader' | 'clerk';
 
