@@ -20,6 +20,7 @@ import { request as httpRequest } from 'node:http';
 import { httpHandlerOf, messageHandlerOf, socketOf, unreadableOf, type HTTPClient, type HTTPListen, type MessageBinding, type Messages, type Resources } from '../src/bindings.ts';
 import { appOf, protocolFor, type Libretto as Base, type LibrettoOptions } from '../src/libretto.ts';
 import { httpConnection, remoteOf, type Post } from '../src/remote.ts';
+import type { ProtocolOf } from '../src/watched.ts';
 import type { Protocol, Scene } from '../src/scenes.ts';
 import { httpServerOf } from './http-server.ts';
 import { serveStdio, stdioConnection } from './stdio.ts';
@@ -144,11 +145,12 @@ const postOnSocket: Post = (url, init) => new Promise((resolve, reject) => {
   sent.end(init.body);
 });
 
-/** An app, with `serve`: from its scenes, a server's over HTTP, or a program's over its input and output. */
+/** An app, with `serve`: from its scenes, a protocol of someone's own, a server's over HTTP, or a program's over its input and output. */
 export async function libretto<Context>(scenes: readonly Scene<Context>[], options?: LibrettoOptions): Promise<Libretto<Context>>;
+export async function libretto<Context>(protocol: ProtocolOf<Context>): Promise<Libretto<Context>>;
 export async function libretto<Context>(binding: Messages, transport: HTTPClient<Context>): Promise<Libretto<Context>>;
 export async function libretto(binding: Messages, transport: StdioClient): Promise<Libretto<void>>;
-export async function libretto<Context>(given: readonly Scene<Context>[] | Messages, other?: LibrettoOptions | HTTPClient<Context> | StdioClient): Promise<Libretto<Context>> {
+export async function libretto<Context>(given: readonly Scene<Context>[] | ProtocolOf<Context> | Messages, other?: LibrettoOptions | HTTPClient<Context> | StdioClient): Promise<Libretto<Context>> {
   if (!Array.isArray(given) && other !== undefined && 'command' in other) {
     if ((given as Messages).binding !== 'messages') throw new Error('An app is reached as messages().');
     const connection = stdioConnection(other.command);

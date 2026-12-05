@@ -4,11 +4,12 @@
  *
  * A connection carries one message and gives back its answer. One that stays open (stdio) also brings what the server
  * sends unasked, so a watch is the server's, and tells what others change. One that does not (HTTP) cannot be sent
- * anything, so a watch is kept here: its scene is read again after each action taken through this app, and on
- * `changed()`.
+ * anything, so a watch is kept on this side (watched.ts): its scene is read again after each action taken through this
+ * app, and on `changed()`.
  */
 import { isObject } from './json.ts';
 import type { Protocol, Watcher } from './scenes.ts';
+import { completed } from './watched.ts';
 import type { SceneShape } from './shape.ts';
 import type { ActAnswer, CheckAnswer, JsonGroup, ReadAnswer } from './types.ts';
 
@@ -49,19 +50,24 @@ export async function remoteOf<Context>(connection: Connection<Context>): Promis
     watch.watcher(answer);
   };
   let watched = 0;
-  const pushes = connection.listen !== undefined;
-  connection.listen?.(notice => {
+  const shape = async (): Promise<readonly SceneShape[]> => answerOf(await connection.call(undefined, { shape: {} })).shape as unknown as readonly SceneShape[];
+  const read: Protocol<Context>['read'] = (context, request) => ask(context, { read: request as unknown as JsonGroup }) as unknown as Promise<ReadAnswer>;
+  const check: Protocol<Context>['check'] = (context, request) => ask(context, { check: request as unknown as JsonGroup }) as unknown as Promise<CheckAnswer>;
+  const act: Protocol<Context>['act'] = (context, request) => ask(context, { act: request as unknown as JsonGroup }) as unknown as Promise<ActAnswer>;
+
+  // Where the server cannot send what changed, the watches are kept here (watched.ts).
+  if (connection.listen === undefined) return completed({ scenes, shape, read, act, check, close: connection.close });
+  connection.listen(notice => {
     const watch = byName.get(JSON.stringify(notice.watch));
     if (watch === undefined) return;
     const { watch: _watch, ...answer } = notice;
     tell(watch, answer as unknown as ReadAnswer);
   });
 
-  const read = (context: Context, address: string): Promise<ReadAnswer> => ask(context, { read: { address } }) as unknown as Promise<ReadAnswer>;
   let rereading: Promise<void> = Promise.resolve();
   const reread = (): Promise<void> => {
     const run = async (): Promise<void> => {
-      await Promise.all([...watches].map(async each => tell(each, await read(each.context, each.address))));
+      await Promise.all([...watches].map(async each => tell(each, await read(each.context, { address: each.address }))));
     };
     rereading = rereading.then(run, run);
     return rereading;
@@ -69,25 +75,14 @@ export async function remoteOf<Context>(connection: Connection<Context>): Promis
 
   return {
     scenes,
-    shape: async () => answerOf(await connection.call(undefined, { shape: {} })).shape as unknown as readonly SceneShape[],
-    read: (context, request) => ask(context, { read: request as unknown as JsonGroup }) as unknown as Promise<ReadAnswer>,
-    check: (context, request) => ask(context, { check: request as unknown as JsonGroup }) as unknown as Promise<CheckAnswer>,
-
-    async act(context, request) {
-      const answer = await ask(context, { act: request as unknown as JsonGroup }) as unknown as ActAnswer;
-      // Where the server cannot send what changed, what this app watches is read again here.
-      if (!pushes && answer.taken) await reread();
-      return answer;
-    },
+    shape,
+    read,
+    check,
+    act,
 
     async watch(context, request, watcher) {
       const watch: Watch = { context, address: request.address, watcher, told: undefined };
       watches.add(watch);
-      if (!pushes) {
-        tell(watch, await read(context, request.address));
-        if (watch.told === undefined) watches.delete(watch);
-        return () => { watches.delete(watch); };
-      }
       const id = `watch-${++watched}`;
       const named = JSON.stringify(id);
       watch.named = named;

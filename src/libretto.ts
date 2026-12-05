@@ -1,5 +1,6 @@
 /**
- * The way in: `await libretto(scenes)` connects to an app made of its scenes, here; `await libretto(messages(),
+ * The way in: `await libretto(scenes)` connects to an app made of its scenes, here; `await libretto(protocol)` to one
+ * whose protocol is someone's own (watched.ts); `await libretto(messages(),
  * http(url))` to one a server serves (remote.ts), and under Node `libretto(messages(), stdio([command]))` to one a
  * program serves. Either is the app's protocol (scenes.ts), with:
  *
@@ -20,6 +21,7 @@ import type { MessageHandler } from './messages.ts';
 import { toObjects, type Objects } from './objects.ts';
 import type { HTTPHandler, ResourcesHandler } from './resources.ts';
 import { httpConnection, remoteOf } from './remote.ts';
+import { completed, isProtocol, type ProtocolOf } from './watched.ts';
 import { protocolOf, withTypes, type Protocol, type Scene, type Types } from './scenes.ts';
 
 export interface Libretto<Context> extends Protocol<Context> {
@@ -65,7 +67,8 @@ export function appOf<Context>(protocol: Protocol<Context>): Libretto<Context> {
 }
 
 /** The protocol of an app: made of its scenes, or reached over HTTP. */
-export async function protocolFor<Context>(given: readonly Scene<Context>[] | Messages, other: LibrettoOptions | HTTPClient<Context> | undefined): Promise<Protocol<Context>> {
+export async function protocolFor<Context>(given: readonly Scene<Context>[] | ProtocolOf<Context> | Messages, other: LibrettoOptions | HTTPClient<Context> | undefined): Promise<Protocol<Context>> {
+  if (isProtocol(given)) return completed(given as ProtocolOf<Context>);
   if (Array.isArray(given)) {
     const options = (other ?? {}) as LibrettoOptions;
     return protocolOf(options.types === undefined ? given : withTypes(given, options.types));
@@ -78,9 +81,13 @@ export async function protocolFor<Context>(given: readonly Scene<Context>[] | Me
   return remoteOf(httpConnection(transport.url, transport.headers));
 }
 
-/** An app: from its scenes, or a server's over HTTP. */
+/**
+ * An app: from its scenes; from a protocol someone implements (watched.ts says what it may leave out); or a server's
+ * over HTTP.
+ */
 export async function libretto<Context>(scenes: readonly Scene<Context>[], options?: LibrettoOptions): Promise<Libretto<Context>>;
+export async function libretto<Context>(protocol: ProtocolOf<Context>): Promise<Libretto<Context>>;
 export async function libretto<Context>(binding: Messages, transport: HTTPClient<Context>): Promise<Libretto<Context>>;
-export async function libretto<Context>(given: readonly Scene<Context>[] | Messages, other?: LibrettoOptions | HTTPClient<Context>): Promise<Libretto<Context>> {
+export async function libretto<Context>(given: readonly Scene<Context>[] | ProtocolOf<Context> | Messages, other?: LibrettoOptions | HTTPClient<Context>): Promise<Libretto<Context>> {
   return appOf(await protocolFor(given, other));
 }
