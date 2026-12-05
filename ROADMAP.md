@@ -3,24 +3,34 @@
 Libretto keeps no issue tracker. This file is the list of what comes next, in order, and what waits. A piece of work
 that is done leaves it; the history says when.
 
-## Next
+## Next, in this order
 
-- **Tests,** designed once the API stands: none are written, run or changed before then.
-- **The docs:** the README, `bindings/*.md`, `open-questions.md`, the site and the spec still describe the layer that
-  was deleted, and link the showcase that was. The spec's section 6 does not define `watch` yet.
-  Talk and card stay in the core (decision 23): any document about them that went with decision 16 comes back.
+1. **Address parameters** (`/orders/{number}`): designed, waiting for the author's yes (handover section 4). Then the
+   shop at `/orders/{number}` and `/customers/{number}`, with its list of orders.
+2. **A fetch adapter:** a Web `Request` in and a `Response` out around `app.handler`, the shape Next.js route handlers,
+   Remix, Hono, Bun, Deno and Cloudflare Workers expect.
+3. **`useScene` for React, and an experiment with server rendering:** the counter in Next.js, a server component
+   reading the scene in-process and a client component going on from the same tree and version, to see whether one
+   definition for the interface, an agent and an API holds up in a framework. It needs a way to start a client from a
+   given tree. Prior art: `git show fec378e:examples/react/src/libretto.ts`.
+4. **The docs and the site:** the README, `open-questions.md` (decisions 17 to 22 are the unmerged branch's) and the
+   site still describe the layer that was deleted, and link the showcase that was. Talk and card stay in the core
+   (decision 23): any document about them that went with decision 16 comes back.
+5. **Tests,** designed last, which end this round: none are written, run or changed before then. Whether
+   `conformance` comes back is decided with them (a test of Vili's imports it).
 
 ## Waiting
 
-- **Live updates in browsers** (Vili needs none: its pages, agents and guests have their own channels, and its held reads wait inside a plain request): a server can send nothing unasked over HTTP's `POST`, so a browser's objects follow
-  only what they do themselves, and `changed()`. A WebSocket (Node has the client built in, not the server: a library
-  such as `ws`, or framing by hand) or an event stream beside `POST` would carry a watch's notices.
-- **`useScene` for React,** rebuilt on the new client. Prior art: `git show fec378e:examples/react/src/libretto.ts`.
-- **Reads of one part** (`part`) and of a long list's last rows (`last`), which the spec has and the new protocol does
-  not honour. The MCP binding's `read` tool still describes them.
-- **Address parameters** (`/orders/{number}`), and a `load` that brings per-request data (the order) into the context.
+- **Reads of one part** (`part`) and of a long list's last rows (`last`), which the spec has and the scene protocol
+  does not honour. The MCP binding's `read` tool still describes them.
+- **What the `resources` binding lacks:** `since` and held reads, `Idempotency-Key`, `HEAD` and `304`, CORS, and
+  addresses with queries.
+- **Value types in shapes:** a number and a string are the same kind to the skeleton.
+- **Asking before an action that cannot be undone** in the web presenter, as the terminal does.
+- **Live updates in browsers** (Vili needs none): a WebSocket or an event stream beside `POST` would carry a watch's
+  notices; until then a page rereads on focus, or as often as it chooses.
 - **An integer type for TypeScript inputs:** `number` lets `1.5` pass.
 - **The generator on TypeScript 7's own API,** once one exists.
 - **Choosing HTTP methods per action** (`DELETE` for `effect: 'destroy'`), which only the app could make REST.
-- **A presenter and a page on the client side:** the web face and the terminal presenter were deleted with the old
-  layer. Whether a server offers a `page` comes back here.
+- **Whether a server offers a `page`** for its scenes.
+- **Removing esbuild** from `devDependencies`: nothing uses it now.
