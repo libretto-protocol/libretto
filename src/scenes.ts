@@ -3,11 +3,13 @@
  * makes (who is asking, say).
  *
  * - `toCalls` answers the protocol's requests (spec section 6) as plain calls, with no transport: a read gives the
- *   scene's tree and version, an act takes one of its actions. Requests and answers are plain objects, so they can be
- *   carried by anything: a function call, a worker's messages, a process's input and output.
+ *   scene's tree and version, an act takes one of its actions, a check says whether an act would be taken. Requests
+ *   and answers are plain objects, so they can be carried by anything: a function call, a worker's messages, a
+ *   process's input and output.
  * - `toHTTP` serves the same calls over HTTP, as endpoints the app calls from its own server: who is asking, which
  *   routes are served and how a body is read stay the app's. An endpoint answers with the response as plain values,
  *   which the app writes, changing its status where it wants.
+ * - `toMCP` serves them to a model's host, over the Model Context Protocol.
  *
  * Nothing is remembered between calls. A version is made from the tree's content, so an action on a version that is
  * no longer the scene's is still refused; a read is answered whole, and at once.
@@ -16,8 +18,9 @@ import { actionAt, toJson, type Action, type Built, type BuiltGroup } from './bu
 import { check } from './check.ts';
 import { fits } from './arguments.ts';
 import { problem, tagOf, versionOfTag } from './http.ts';
+import { mcp, type McpBinding, type McpOptions } from './mcp.ts';
 import { isObject } from './json.ts';
-import type { ActAnswer, ActRequest, JsonGroup, NotTaken, ReadAnswer, ReadRequest } from './types.ts';
+import type { ActAnswer, ActRequest, CheckAnswer, CheckRequest, Issues, Json, JsonGroup, NotTaken, Path, ReadAnswer, ReadRequest } from './types.ts';
 import { versionOf } from './version.ts';
 
 /** What a scene's handler gives: its tree. */
@@ -42,10 +45,14 @@ export class Scene<Context = unknown> {
 
 export const scene = <Context>(name: string, handler: Handler<Context>): Scene<Context> => new Scene(name, handler);
 
-/** The protocol's requests as calls: a read of a scene, and an act on one of its actions. */
+/**
+ * The protocol's requests as calls: a read of a scene, an act on one of its actions, and a check of whether an act
+ * would be refused, which does nothing.
+ */
 export interface Calls<Context> {
   read(context: Context, request: ReadRequest): Promise<ReadAnswer>;
   act(context: Context, request: ActRequest): Promise<ActAnswer>;
+  check(context: Context, request: CheckRequest): Promise<CheckAnswer>;
 }
 
 /** A scene's tree, built and written, with its version. */
@@ -66,7 +73,24 @@ export function toCalls<Context>(scenes: readonly Scene<Context>[]): Calls<Conte
     if (byAddress.has(each.address)) throw new Error(`Two scenes are named ${each.name}.`);
     byAddress.set(each.address, each);
   }
-  const gone = (address: string) => ({ sentence: `There is no scene at ${address}.`, code: 'gone' });
+  type Refusal = { sentence: string; code: string; issues?: Issues };
+
+  /** Whether an action would be taken: the scene and the action, or why not. An act and a check judge alike. */
+  const judge = async (context: Context, address: string, path: Path, given: Json | undefined, at: string | undefined): Promise<Refusal | { scene: Scene<Context>; action: Action; input: JsonGroup }> => {
+    const found = byAddress.get(address);
+    if (found === undefined) return gone(address);
+    const { tree, version } = await build(found, context);
+    // The version the client acted on: an action on a scene that has changed since is refused.
+    if (at !== undefined && at !== version) return { sentence: 'The scene has changed since it was read.', code: 'stale' };
+    const action: Action | undefined = actionAt(tree, path);
+    if (action === undefined) return { sentence: `There is no action at ${JSON.stringify(path)} now.`, code: 'gone' };
+    if (action.off !== undefined) return { sentence: action.off, code: 'off' };
+    const input = given ?? {};
+    const misfit = fits(action.input, input);
+    if (misfit !== undefined) return misfit as Refusal;
+    return { scene: found, action, input: input as JsonGroup };
+  };
+  const gone = (address: string): Refusal => ({ sentence: `There is no scene at ${address}.`, code: 'gone' });
 
   return {
     async read(context, request) {
@@ -77,21 +101,18 @@ export function toCalls<Context>(scenes: readonly Scene<Context>[]): Calls<Conte
     },
 
     async act(context, request) {
-      const found = byAddress.get(request.address);
-      if (found === undefined) return { taken: false, ...gone(request.address) };
-      const { tree, version } = await build(found, context);
-      // The version the client acted on: an action on a scene that has changed since is refused.
-      if (request.at !== undefined && request.at !== version) return notTaken('The scene has changed since it was read.', 'stale');
-      const action: Action | undefined = actionAt(tree, request.path);
-      if (action === undefined) return notTaken(`There is no action at ${JSON.stringify(request.path)} now.`, 'gone');
-      if (action.off !== undefined) return notTaken(action.off, 'off');
-      const input = request.input ?? {};
-      const misfit = fits(action.input, input);
-      if (misfit !== undefined) return { taken: false, ...misfit };
-      if (typeof action.attached !== 'function') throw new Error(`The action at ${JSON.stringify(request.path)} of ${found.name} has nothing that does it.`);
-      const value = await (action.attached as (input: JsonGroup) => Built | void | Promise<Built | void>)(input as JsonGroup);
-      const now = await build(found, context);
+      const judged = await judge(context, request.address, request.path, request.input, request.at);
+      if ('sentence' in judged) return { taken: false, ...judged };
+      const { scene, action, input } = judged;
+      if (typeof action.attached !== 'function') throw new Error(`The action at ${JSON.stringify(request.path)} of ${scene.name} has nothing that does it.`);
+      const value = await (action.attached as (input: JsonGroup) => Built | void | Promise<Built | void>)(input);
+      const now = await build(scene, context);
       return { taken: true, version: now.version, ...(value === undefined ? {} : { value: toJson(value) }) };
+    },
+
+    async check(context, request) {
+      const judged = await judge(context, request.address, request.path, request.input, undefined);
+      return 'sentence' in judged ? { ok: false, ...judged } : { ok: true };
     },
   };
 }
@@ -147,6 +168,11 @@ export function toHTTP<Context>(scenes: readonly Scene<Context>[]): { readonly [
       // `If-Match` names the version the client acted on, as an entity tag; `*` names none.
       const matched = header(request, 'if-match')?.trim();
       const at = matched === undefined || matched === '*' ? undefined : versionOfTag(matched) ?? matched;
+      // A check is a POST that says so, and does nothing.
+      if ((header(request, 'libretto-request') ?? '').trim().toLowerCase() === 'check') {
+        const checked = await calls.check(context, { address, path: body.path as string[], ...(body.input === undefined ? {} : { input: body.input }) }) as CheckAnswer & JsonGroup;
+        return checked.ok === true ? [200, { 'content-type': JSON_TYPE }, JSON.stringify(checked)] : refusal(checked);
+      }
       const answer = await calls.act(context, {
         address,
         path: body.path as string[],
@@ -158,4 +184,14 @@ export function toHTTP<Context>(scenes: readonly Scene<Context>[]): { readonly [
     };
   }
   return endpoints;
+}
+
+/**
+ * Scenes for the Model Context Protocol, over their calls: its four tools, `read`, `act`, `destroy` and `check`
+ * (src/mcp.ts). The binding knows no transport: `handle(context, message)` answers one message, which the caller reads
+ * from wherever the model's host sends it, a process's input for one. A model reads the first scene first, unless
+ * `first` says another address.
+ */
+export function toMCP<Context>(scenes: readonly Scene<Context>[], options: McpOptions<Context>): McpBinding<Context> {
+  return mcp(toCalls(scenes), { ...(scenes[0] === undefined ? {} : { first: scenes[0].address }), ...options });
 }

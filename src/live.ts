@@ -1,7 +1,8 @@
 /**
  * Scenes as live objects, over their calls (`toCalls`), as HTTP is: `toLive(scenes)` gives a function for each scene,
  * by its name, which opens it for a context. An open scene holds its state as plain values, each action a function
- * that takes it, each link to another of the app's scenes a function that opens that scene. Every action goes through
+ * that takes it, with `check` to ask whether it would be taken, each link to another of the app's scenes a function
+ * that opens that scene. Every action goes through
  * the calls, so through the same checks as one sent over HTTP.
  *
  * An open scene stays current with what it does: after each of its actions, taken or refused, the scene is read again
@@ -13,7 +14,7 @@
 import { MARK } from './apply.ts';
 import { isList, isObject, partName } from './json.ts';
 import { toCalls, type Calls, type Scene } from './scenes.ts';
-import type { ActAnswer, Json, JsonGroup, Path, ReadAnswer } from './types.ts';
+import type { ActAnswer, CheckAnswer, Json, JsonGroup, Path, ReadAnswer } from './types.ts';
 
 /** A refusal of a read, as an error: its sentence, and its code. */
 export class Refused extends Error {
@@ -71,7 +72,12 @@ async function live<Context>(calls: Calls<Context>, context: Context, address: s
   const fresh = (node: Json, path: Path): unknown => {
     const kind = kindOf(node);
     if (kind === 'value') return node;
-    if (kind === 'action') return (input?: JsonGroup): Promise<ActAnswer> => act(path, input);
+    if (kind === 'action') {
+      const take = (input?: JsonGroup): Promise<ActAnswer> => act(path, input);
+      // `check` says whether the action would be taken with these arguments, and does nothing.
+      take.check = (input?: JsonGroup): Promise<CheckAnswer> => calls.check(context, { address: at, path, ...(input === undefined ? {} : { input }) });
+      return take;
+    }
     if (kind === 'link') return () => live(calls, context, (node as JsonGroup).to as string);
     const made = kind === 'list' ? [] : {};
     update(made, node, path);

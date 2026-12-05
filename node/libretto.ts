@@ -6,22 +6,26 @@
  *     libretto preview calls app.js                    a shell where `app` is toCalls(scenes)
  *     libretto preview live app.js                     a shell where `app` is toLive(scenes)
  *     libretto preview http app.js [--host] [--port]   an HTTP server over toHTTP(scenes)
+ *     libretto preview mcp app.js                      the Model Context Protocol over this process's input and output
  *
- * Over HTTP every request is made with the context given by `--context`, as JSON; `{}` where it is not given. A host
- * with a `/` in it is a Unix domain socket's path, and the port is then not used.
+ * Over HTTP and MCP every request is made with the context given by `--context`, as JSON; `{}` where it is not given.
+ * A host with a `/` in it is a Unix domain socket's path, and the port is then not used. Over MCP, the output carries
+ * the protocol's messages alone.
  */
 import { createServer } from 'node:http';
 import { start } from 'node:repl';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { Scene, toCalls, toHTTP } from '../src/scenes.ts';
+import { Scene, toCalls, toHTTP, toMCP } from '../src/scenes.ts';
+import { serveStdio } from './stdio.ts';
 import { toLive } from '../src/live.ts';
 
 const USAGE = `Usage:
   libretto preview calls <app>
   libretto preview live <app>
   libretto preview http <app> [--host 127.0.0.1] [--port 8790] [--context '{}']
+  libretto preview mcp <app> [--context '{}']
 `;
 
 const fail = (sentence: string): never => {
@@ -44,6 +48,15 @@ if (command !== 'preview' || door === undefined || path === undefined) fail('Say
 const module = await import(pathToFileURL(resolve(path as string)).href) as { readonly [name: string]: unknown };
 const scenes = Object.values(module).filter((each): each is Scene => each instanceof Scene);
 if (scenes.length === 0) fail(`${path} exports no scene.`);
+
+/** The context every request is made with, from `--context`. */
+function contextOf(given: string): unknown {
+  try {
+    return JSON.parse(given);
+  } catch {
+    return fail('--context is JSON, such as \'{"userName": "Ada"}\'.');
+  }
+}
 
 /** A shell with one variable, `app`. */
 const shell = (app: unknown): void => {
@@ -74,13 +87,12 @@ const EVERY_OBJECT = new Set(Object.getOwnPropertyNames(Object.prototype));
 
 if (door === 'calls') shell(toCalls(scenes));
 else if (door === 'live') shell(toLive(scenes));
-else if (door === 'http') {
-  let context: unknown;
-  try {
-    context = JSON.parse(values.context);
-  } catch {
-    fail('--context is JSON, such as \'{"userName": "Ada"}\'.');
-  }
+else if (door === 'mcp') {
+  const binding = toMCP(scenes, { name: 'libretto-preview', version: '0' });
+  const context = contextOf(values.context);
+  await serveStdio((message, peer) => binding.handle(context, message, peer));
+} else if (door === 'http') {
+  const context = contextOf(values.context);
   const endpoints = toHTTP(scenes);
   const server = createServer(async (req, res) => {
     const route = `${req.method} ${(req.url ?? '/').split('?')[0]}`;
@@ -97,4 +109,4 @@ else if (door === 'http') {
     const where = socket ? values.host : `http://${values.host}:${values.port}`;
     process.stderr.write(`${scenes.map(each => each.address).join(', ')} on ${where}\n`);
   });
-} else fail(`There is no door called ${door}: calls, live and http are.`);
+} else fail(`There is no door called ${door}: calls, live, http and mcp are.`);
