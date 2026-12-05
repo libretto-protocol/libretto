@@ -26,6 +26,16 @@ Each on 4 December 2026.
 14. **The repository names Vili** as where the design comes from.
 15. **A line says that a model said it** (spec 7.1): `ai`, in the talk for every app, so any face and any seat can tell.
 
+Decided on 5 December 2026, in one discussion, to be built in this order:
+
+16. **Talk and card leave the specification for extensions.** The core keeps action, field, image and link. `libretto.card` and `libretto.talk` are extensions, the second using the first for its questions; each has a document, a builder, a presenter for the web and one for the terminal. A reader that does not know one draws it as an ordinary group. They are published apart from the core. This replaces decision 15 and spec sections 7.1 and 7.2, and closes B6 (whose turn it is), B14 (who is here) and B13 (an answer of nothing): none of them is the protocol's.
+17. **The words** (spec section 2): app, scene, address, seat, server, door, reader, presenter, map, `serve` and `mount`. A door is a way in to a server over one transport (HTTP, the Model Context Protocol, WebMCP), and the word replaces "binding" everywhere, the folder `bindings/` too. A presenter draws a scene for a person, for every scene or for one route or named part. "Face" and "channel" go: what was a face is `mount` with a presenter, and the web or the terminal is said as such.
+18. **`serve` and `mount`, one shape each.** `serve(app, doors)` runs where the app runs and opens it through each door it is given, each with its own required options (`http(nodeServer, …)`, `mcp(process, …)`); Node's own `createServer` stays in the developer's hands. `mount(place, { from, presenter, routes, parts })` runs where a person is: it reads through a door and draws with a presenter. Nothing is drawn by a default nobody named: the presenter is always given, even for the pages the HTTP door serves.
+19. **The presenters are `webPresenter` and `terminalPresenter`,** each able to draw any node, so that it can be the presenter of every scene or be handed back a part by a presenter of one route.
+20. **One import line.** Everything a developer uses comes from `@viliai/libretto`, under Node and in a browser alike.
+21. **The terminal stays,** with presenters as the web has them, and an action is printed where it is declared, a row's on its row, not in a list of commands at the end.
+22. **The showcase** shows the web with its presenter, with an app's own on one route, and with an app's own everywhere; a Raw tab shows Libretto's JSON as it travels, with an act written by hand and its changes, and the React client beside it, as another reader of that JSON; every sample shows the server's file and the page's apart. The shop loses its desk and is written to be read in one sitting.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.
