@@ -1,0 +1,7 @@
+.counter-readout {
+  font-size: clamp(3rem, 12vw, 6rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}

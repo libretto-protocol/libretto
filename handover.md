@@ -18,9 +18,8 @@ sessions before it and cannot message the other agent sessions on this machine: 
 - **How the author works:** one step at a time. Do one step, show it (the code that matters, what you tried and what it
   gave), commit it, and wait. Where the author weighs a decision, bring a pick, a runner-up and a short trade-off, and
   do not decide for them. Build when asked, or when the author has said to go ahead on that topic.
-- **What is next:** the showcase comes first. Counter and Order run over HTTP messages in the default presenter.
-  Run `pnpm site` and open `/site/showcase.html`. The next step is the custom presenter, starting with the shop’s
-  receipt in `97580cc:examples/shop/presenters.ts`. The remaining work is in `ROADMAP.md`.
+- **What is next:** the showcase comes first. Counter and Order run over HTTP messages in both web presenters.
+  Run `pnpm site` and open `/site/showcase.html`. The next step is the terminal under Sys Admins. The remaining work is in `ROADMAP.md`.
 
 ## 2. The author's rules
 

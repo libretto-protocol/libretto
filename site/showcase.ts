@@ -17,6 +17,10 @@ const log = document.querySelector<HTMLOListElement>('#log')!;
 const status = document.querySelector<HTMLElement>('#activity-error')!;
 let selection = new AbortController();
 let size: ResizeObserver | undefined;
+const presenterTabs = ['default-tab', 'custom-tab'].map(id => document.getElementById(id)!);
+let presenterTab = presenterTabs[0]!;
+let presenterSource = new AbortController();
+const stylesheet = document.querySelector<HTMLAnchorElement>('#presenter-style')!;
 preview.onload = () => {
   size?.disconnect();
   const body = preview.contentDocument?.body;
@@ -100,20 +104,55 @@ function followLog(base: string, signal: AbortSignal): void {
   void read();
 }
 
+function showPresenter(name: AppName, address: string): void {
+  presenterSource.abort();
+  presenterSource = new AbortController();
+  const custom = presenterTab.id === 'custom-tab';
+  const file = name + (custom ? '-custom' : '-presenter');
+  void source('client-source', file + '.js', presenterSource.signal);
+  stylesheet.hidden = !custom;
+  stylesheet.href = file + '.css';
+  preview.title = picker.selectedOptions[0]!.text + ' · ' + presenterTab.textContent;
+  preview.src = '/showcase/' + name + (custom ? '/custom-presenter#' : '/presenter#') + address;
+}
+
+for (const tab of presenterTabs) {
+  tab.onclick = () => {
+    if (tab === presenterTab) return;
+    presenterTab = tab;
+    for (const each of presenterTabs) {
+      each.setAttribute('aria-selected', String(each === tab));
+      each.tabIndex = each === tab ? 0 : -1;
+    }
+    document.getElementById('presenter-panel')!.setAttribute('aria-labelledby', tab.id);
+    const name = picker.value as AppName;
+    const current = preview.contentWindow?.location;
+    const address = current?.pathname.startsWith('/showcase/' + name + '/')
+      ? current.hash.slice(1) : '';
+    showPresenter(name, address || apps[name].address);
+  };
+  tab.onkeydown = event => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const target = event.key === 'Home' ? presenterTabs[0] : event.key === 'End'
+      ? presenterTabs[1] : presenterTabs.find(each => each !== tab);
+    target?.focus();
+    target?.click();
+  };
+}
+
 function selectApp(name: AppName): void {
   selection.abort();
   selection = new AbortController();
   const { signal } = selection;
   const app = apps[name];
   const base = '/showcase/' + name;
-  void source('client-source', name + '-presenter.js', signal);
   document.getElementById('standalone-url')!.textContent = 'http://127.0.0.1:' + app.port + '/messages';
   picker.value = name;
   appTab.textContent = app.source;
   void source('app-source', '../examples/' + app.folder + '/' + app.source, signal);
   void source('server-source', '../examples/' + app.folder + '/server.ts', signal);
-  preview.title = picker.selectedOptions[0]!.text + ' · Default presenter';
-  preview.src = base + '/presenter#' + app.address;
+  showPresenter(name, app.address);
   log.replaceChildren();
   status.hidden = true;
   followLog(base, signal);

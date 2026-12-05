@@ -36,7 +36,8 @@ async function showcase(name: string, app: Libretto<Seat>): Promise<HTTPHandler<
       return [200, { 'content-type': 'application/json', 'cache-control': 'no-store' }, JSON.stringify(entries)];
     }
     if (request.method === 'GET' && request.path === base + '/client.js') return file('site/' + name + '-presenter.js', false);
-    if (request.method === 'GET' && request.path === base + '/presenter') return file('site/presenter.html', false);
+    if (request.method === 'GET' && request.path === base + '/custom-client.js') return file('site/' + name + '-custom.js', false);
+    if (request.method === 'GET' && [base + '/presenter', base + '/custom-presenter'].includes(request.path)) return file('site/presenter.html', false);
     return handle(seat, request);
   };
 }
@@ -66,9 +67,13 @@ const site: HTTPHandler<Seat> = async (_seat, request) => {
 
 const counter = await libretto<Seat>(counterScenes);
 const handlers = [await showcase('counter', counter), await showcase('order', order), site];
-httpServerOf(() => handlers, request => ({
-  door: request.headers?.['showcase-door'] === 'presenter' ? 'Humans · Default presenter' : 'Messages',
-  userName: 'Reader', seat: 'reader',
-})).listen(port, '127.0.0.1', () => {
+httpServerOf(() => handlers, request => {
+  const door = request.headers?.['showcase-door'];
+  return {
+    door: door === 'custom-presenter' ? 'Humans · Custom presenter'
+      : door === 'presenter' ? 'Humans · Default presenter' : 'Messages',
+    userName: 'Reader', seat: 'reader',
+  };
+}).listen(port, '127.0.0.1', () => {
   process.stderr.write(`The site is on http://127.0.0.1:${port}.\n`);
 });

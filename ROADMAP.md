@@ -5,7 +5,7 @@ that is done leaves it; the history says when.
 
 ## Next, in this order
 
-1. **The showcase:** port the shop’s receipt and show a custom counter presenter. Then connect the terminal under
+1. **The showcase:** connect the terminal under
    Sys Admins, Messages, Protocol, Objects and HTTP under Programs, and MCP tools under Models. MCP App and WebMCP
    await library support. Live source editing follows the working clients.
 2. **A fetch adapter:** a Web `Request` in and a `Response` out around `app.handler`, the shape Next.js route handlers,

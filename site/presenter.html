@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Libretto default presenter</title>
+<title>Libretto presenter</title>
 <link rel="stylesheet" href="/site/site.css">
 <link rel="stylesheet" href="/web/libretto.css">
 <script type="importmap">
@@ -28,7 +28,8 @@ locationChanged()
 
 const status = document.querySelector('#error')
 try {
-    const {app} = await import('./client.js')
+    const custom = location.pathname.endsWith('/custom-presenter')
+    const {app} = await import(custom ? './custom-client.js' : './client.js')
     async function refresh() {
         try {
             if (!document.hidden) await app.changed()

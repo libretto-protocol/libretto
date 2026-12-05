@@ -46,10 +46,10 @@
   </div>
   <section class="door web" id="humans" role="tabpanel" aria-labelledby="humans-tab">
     <div class="tabs switch" role="tablist" aria-label="Web presenter">
-      <button role="tab" id="default-tab" aria-selected="true" aria-controls="default">Default presenter</button>
-      <button role="tab" aria-selected="false" disabled>Custom presenter</button>
+      <button role="tab" id="default-tab" aria-selected="true" aria-controls="presenter-panel">Default presenter</button>
+      <button role="tab" id="custom-tab" aria-selected="false" aria-controls="presenter-panel" tabindex="-1">Custom presenter</button>
     </div>
-    <div class="door-pair" id="default" role="tabpanel" aria-labelledby="default-tab">
+    <div class="door-pair" id="presenter-panel" role="tabpanel" aria-labelledby="default-tab">
       <div class="door-main">
         <h2>A person, through the browser face</h2>
         <iframe id="preview" title="Default presenter"></iframe>
@@ -57,6 +57,7 @@
       <div class="door-code">
         <div class="code-label">The code for this door</div>
         <pre class="code" id="client-source" tabindex="0"></pre>
+        <a id="presenter-style" hidden>Presenter stylesheet</a>
         <p>Standalone server URL <code id="standalone-url"></code></p>
       </div>
     </div>
