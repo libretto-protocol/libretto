@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * The `libretto` command. `libretto preview <door> <app>` opens an app for a developer: an app is a module whose
- * default export is its list of scenes.
+ * default export is its list of scenes. The preview reads the types the app's code gives (types.ts), TypeScript's or
+ * those of its defaults, for the scenes' contexts and their actions' inputs.
  *
  *     libretto preview protocol app.js             a shell where `app` is libretto(scenes)
  *     libretto preview objects app.js              a shell where `app` is libretto(scenes).toObjects()
@@ -18,6 +19,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { Scene } from '../src/scenes.ts';
 import { libretto } from './index.ts';
+import { typesOf } from './types.ts';
 
 const USAGE = `Usage:
   libretto preview protocol <app>
@@ -48,7 +50,14 @@ const scenes = module.default;
 if (!Array.isArray(scenes) || scenes.length === 0 || !scenes.every(each => each instanceof Scene)) {
   fail(`${path} has no list of scenes as its default export, such as \`export default [homeScene]\`.`);
 }
-const app = libretto(scenes as Scene[]);
+// What the code says of its types (types.ts): a scene's own schemas win over the generator's.
+const types = typesOf(resolve(path as string));
+const app = libretto((scenes as Scene[]).map(each => {
+  const found = types[each.name];
+  if (found === undefined) return each;
+  const context = each.context ?? found.context;
+  return new Scene(each.name, each.handler, { address: each.address, ...(context === undefined ? {} : { context }), inputs: { ...found.inputs, ...each.inputs } });
+}));
 
 /** The context every request is made with, from `--context`. */
 function contextOf(given: string): unknown {

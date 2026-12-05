@@ -30,7 +30,7 @@ import { exampleOf, fitsSkeleton, shapeOfTree, skeletonOf, toOpenAPI, type Scene
  * arguments, `action(fn)`; a scene is a link to it, `link(scene)`.
  */
 export type Tree = { readonly [key: string]: Node | undefined };
-export type Node = Built | Scene<any> | (() => unknown) | readonly Node[] | Tree;
+export type Node = Built | Scene<any> | ((input: any) => unknown) | readonly Node[] | Tree;
 
 /** What a scene's handler gives: its tree, for a context. */
 export type Handler<Context> = (context: Context) => Tree | Promise<Tree>;
@@ -42,8 +42,16 @@ export type SceneOptions = {
    * the app's root; an app with no scene of that name has nothing there.
    */
   readonly address?: string;
-  /** The context's JSON Schema: what the handler is given. A scene without one has no shape known ahead. */
+  /**
+   * The context's JSON Schema: what the handler is given. A scene whose handler takes a context and that has no schema
+   * of it has no shape known ahead.
+   */
   readonly context?: JsonGroup;
+  /**
+   * The input schemas of actions written as functions that take arguments, by key (`increment`, `items[].rename`): such
+   * a function is then the action with that input. The generator (node/types.ts) finds them in the app's code.
+   */
+  readonly inputs?: { readonly [key: string]: JsonGroup };
 };
 
 const NAME = /^[a-z0-9-]+(\/[a-z0-9-]+)*$/;
@@ -52,11 +60,12 @@ const NAME = /^[a-z0-9-]+(\/[a-z0-9-]+)*$/;
 const HOME = 'home';
 
 /** A scene: a name, an address, what it holds now, and the schema of what it is given. */
-export class Scene<Context = unknown> {
+export class Scene<Context = any> {
   readonly name: string;
   readonly handler: Handler<Context>;
   readonly address: string;
   readonly context: JsonGroup | undefined;
+  readonly inputs: { readonly [key: string]: JsonGroup };
 
   constructor(name: string, handler: Handler<Context>, options: SceneOptions = {}) {
     if (!NAME.test(name)) throw new Error(`A scene's name is words of a-z, 0-9 and "-", joined by "/": ${JSON.stringify(name)} is not.`);
@@ -67,23 +76,41 @@ export class Scene<Context = unknown> {
     this.handler = handler;
     this.address = address;
     this.context = options.context;
+    this.inputs = options.inputs ?? {};
   }
 }
 
-export const scene = <Context>(name: string, handler: Handler<Context>, options: SceneOptions = {}): Scene<Context> => new Scene(name, handler, options);
+export const scene = <Context = any>(name: string, handler: Handler<Context>, options: SceneOptions = {}): Scene<Context> => new Scene(name, handler, options);
 
-/** A tree with its short forms made long: each function an action, each scene a link. */
-function long(node: Node | undefined, path: string): Built | undefined {
+type Inputs = { readonly [key: string]: JsonGroup };
+
+/** An action with an input it was not given, where the scene's inputs have one for its key. */
+function withInput(action: Action, input: JsonGroup): Action {
+  const { title, description, output, effect, off, more } = action;
+  return new Action({ title, description, input, output, effect, off, more }, action.attached);
+}
+
+/**
+ * A tree with its short forms made long: each function an action, each scene a link. A function that takes arguments
+ * is an action with the input the scene's inputs have for its key, rows under `[]`.
+ */
+function long(node: Node | undefined, key: string, inputs: Inputs): Built | undefined {
   if (typeof node === 'function') {
-    if (node.length > 0) throw new Error(`The function at ${path} takes arguments: a function in a tree is an action that takes none. Give action(fn, { input }) for one that does.`);
+    const input = inputs[key];
+    if (input !== undefined) return new Action({ input }, node);
+    if (node.length > 0) throw new Error(`The function at ${key} takes arguments, and its input is not known. Give action(fn, { input }), or type its argument and let the generator read it.`);
     return new Action({}, node);
   }
   if (node instanceof Scene) return new Named('link', { to: node.address });
-  if (node === null || typeof node !== 'object' || node instanceof Action || node instanceof Raw || node instanceof State) return node as Built | undefined;
-  if (Array.isArray(node)) return node.map((each, index) => long(each, `${path}[${index}]`) as Built);
-  if (node instanceof Named) return new Named(node.name, long(node.members as Tree, path) as BuiltGroup);
+  if (node instanceof Action) {
+    const input = inputs[key];
+    return node.input === undefined && input !== undefined ? withInput(node, input) : node;
+  }
+  if (node === null || typeof node !== 'object' || node instanceof Raw || node instanceof State) return node as Built | undefined;
+  if (Array.isArray(node)) return node.map(each => long(each, `${key}[]`, inputs) as Built);
+  if (node instanceof Named) return new Named(node.name, long(node.members as Tree, key, inputs) as BuiltGroup);
   const group: { [key: string]: Built | undefined } = {};
-  for (const key of Object.keys(node)) group[key] = long((node as Tree)[key], path === '' ? key : `${path}.${key}`);
+  for (const name of Object.keys(node)) group[name] = long((node as Tree)[name], key === '' ? name : `${key}.${name}`, inputs);
   return group;
 }
 
@@ -119,11 +146,13 @@ function shapeOf<Context>(scene: Scene<Context>): Promise<{ shape: SceneShape; s
   if (found === undefined) {
     found = (async () => {
       const { name, address } = scene;
-      if (scene.context === undefined) return { shape: { name, address, unknown: 'it says no schema of its context' } };
+      // A handler that takes no context needs no schema of it.
+      const takes = scene.handler.length > 0;
+      if (takes && scene.context === undefined) return { shape: { name, address, unknown: 'it says no schema of its context' } };
       try {
         const traced = new Map<string, JsonGroup | null>();
-        const example = exampleOf(scene.context, traced) as Context;
-        const tree = long(await scene.handler(example), '') as BuiltGroup;
+        const example = (scene.context === undefined ? undefined : exampleOf(scene.context, traced)) as Context;
+        const tree = long(await scene.handler(example), '', scene.inputs) as BuiltGroup;
         written(scene, tree);
         return { shape: { name, address, ...shapeOfTree(tree, traced) }, skeleton: skeletonOf(tree) };
       } catch (error) {
@@ -137,9 +166,9 @@ function shapeOf<Context>(scene: Scene<Context>): Promise<{ shape: SceneShape; s
 
 /** A scene's tree, built and written, with its version. A scene with a shape is held to it. */
 async function build<Context>(scene: Scene<Context>, context: Context): Promise<{ tree: BuiltGroup; json: JsonGroup; version: string }> {
-  const tree = long(await scene.handler(context), '') as BuiltGroup;
+  const tree = long(await scene.handler(context), '', scene.inputs) as BuiltGroup;
   const json = written(scene, tree);
-  if (scene.context !== undefined) {
+  if (scene.context !== undefined || scene.handler.length === 0) {
     const { skeleton } = await shapeOf(scene);
     const problem = skeleton === undefined ? undefined : fitsSkeleton(tree, skeleton);
     if (problem !== undefined) throw new Error(`The scene ${scene.name} built a tree that does not keep its shape: ${problem}`);

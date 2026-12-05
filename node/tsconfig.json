@@ -5,5 +5,5 @@
     "types": ["node"]
   },
   "exclude": [],
-  "include": [".", "../examples/**/http.ts", "../examples/**/stdio.ts", "../examples/**/server.ts"]
+  "include": [".", "../examples/**/http.ts", "../examples/**/stdio.ts", "../examples/**/server.ts", "../examples/counter/app.ts"]
 }
