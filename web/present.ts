@@ -210,8 +210,9 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
       for (const key of keysOf(group)) {
         const child = get(group, key) as Json;
         const kind = kindOf(child);
-        const labelled = !(kind === 'action' || partName(child) === 'link' || partName(child) === 'field');
-        list.append(h('div', { 'data-key': key }, labelled ? h('dt', {}, key) : undefined, h('dd', {}, at.draw(child, key, key))));
+        const part = partName(child);
+        const labelled = kind !== 'action' && part !== 'field' && (part !== 'link' || (isObject(child) && typeof child.title === 'string'));
+        list.append(h('div', { 'data-key': key, 'data-member': part ?? kind }, labelled ? h('dt', {}, key) : undefined, h('dd', {}, at.draw(child, key, key))));
       }
       return list;
     },
@@ -291,6 +292,7 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
         h('span', kindAttribute('text'), typeof line.text === 'string' ? line.text : ''),
         typeof line.reason === 'string' ? h('small', kindAttribute('reason'), line.reason) : undefined));
       }
+      if (lines.childElementCount === 0) section.append(h('p', kindAttribute('empty'), 'Nothing has been said yet.'));
       section.append(lines);
       if (typeof talk.error === 'string') section.append(h('p', kindAttribute('error'), talk.error));
       if (talk.open === false) section.append(h('p', kindAttribute('ended'), 'The talk has ended.'));

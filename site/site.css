@@ -1,4 +1,29 @@
-/* The site's own look, over the face's tokens (web/face.css). */
+/* The showcase and its scene share the original face palette. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f7f7f5, #141413);
+  --surface: light-dark(#fff, #1e1e1c);
+  --fg: light-dark(#1d1d1b, #ececea);
+  --muted: light-dark(#6b6b66, #9a9a94);
+  --line: light-dark(#e3e2de, #34342f);
+  --accent: light-dark(#2f5fd0, #7ea2f2);
+  --good: light-dark(#2e7d32, #81c784);
+  --danger: light-dark(#b3261e, #f2877e);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+h2 { margin: 0 0 8px; font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.muted, .code-label { color: var(--muted); }
+.app-picker { display: flex; gap: 12px; align-items: center; }
+.app-picker select { min-width: 10rem; font: inherit; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 5px 10px; }
+body.showcase .intro { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.tabs button:disabled { opacity: .55; cursor: default; }
+#preview { width: 100%; height: 230px; max-height: 560px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.preview { padding: 0 12px 12px; }
+.scene-bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 10px 0; color: var(--muted); background: var(--bg); border-bottom: 1px solid var(--line); }
+.scene-bar button { padding: 4px 10px; font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 6px; }
+.scene-bar button:disabled { opacity: .45; }
+
 body.showcase { background: var(--bg); }
 .intro { max-width: 1280px; margin: 0 auto; padding: 18px 32px 4px; font-size: 16px; display: grid; gap: 12px; justify-items: start; }
 .intro p { margin: 0; }
@@ -33,7 +58,7 @@ details summary { cursor: pointer; font-size: 16px; color: var(--muted); }
 pre.source { max-height: 480px; }
 ul.tools { margin: 8px 0 0; padding-left: 18px; font-size: 16px; }
 ol.log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 240px; overflow: auto; font-size: 16px; }
-ol.log li { display: grid; grid-template-columns: 90px minmax(0, 1fr) minmax(0, 1.2fr); gap: 10px; padding: 6px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+ol.log li { display: grid; grid-template-columns: minmax(8em, .7fr) minmax(0, 1fr) minmax(0, 1.2fr); gap: 10px; padding: 6px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
 ol.log li .door { font-weight: 600; }
 ol.log li code { overflow-wrap: anywhere; }
 ol.log li.taken .outcome { color: var(--good); }
@@ -45,7 +70,7 @@ ol.log:empty::before { content: "Nothing yet. Do something through any door abov
 .door[hidden], pre[hidden] { display: none; }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); }
 .tabs [role="tab"] { font: 16px system-ui, sans-serif; padding: 8px 14px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--muted); cursor: pointer; margin-bottom: -1px; }
-.tabs [role="tab"]:hover { color: var(--fg); }
+.tabs [role="tab"]:hover:enabled { color: var(--fg); }
 .tabs [role="tab"][aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent, #2f5fd0); font-weight: 600; }
 .code-label { margin-top: 10px; font-size: 16px; color: var(--muted); }
 /* Code is dark in both themes and coloured as the explainer's is. */

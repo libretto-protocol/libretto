@@ -1,28 +1,65 @@
-/* The presenter's look: plain, and keyed on data-kind alone, so an app's own stylesheet can change any of it. */
-[data-kind="scene"] { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; }
-[data-kind="group"] { margin: 0; }
+/* The default web presenter, styled by the kinds in the scene. */
+[data-kind="scene"] {
+  color-scheme: light dark;
+  --paper: light-dark(#fff, #1e1e1c);
+  --page: light-dark(#f7f7f5, #141413);
+  --ink: light-dark(#1d1d1b, #ececea);
+  --quiet: light-dark(#6b6b66, #9a9a94);
+  --edge: light-dark(#e3e2de, #34342f);
+  --blue: light-dark(#2f5fd0, #7ea2f2);
+  --on-blue: light-dark(#fff, #0d1424);
+  --red: light-dark(#b3261e, #f2877e);
+  max-width: 760px; color: var(--ink); background: var(--page); padding: 16px 0 0;
+  font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+[data-kind="scene"] a { color: var(--blue); }
+[data-kind="scene"] :is(dt, th, legend, button)::first-letter { text-transform: uppercase; }
+[data-kind="group"] { margin: 0; min-width: 0; }
 [data-kind="group"] > div { display: flex; gap: .75rem; align-items: baseline; margin: .25rem 0; }
-[data-kind="group"] dt { color: #666; min-width: 8rem; }
-[data-kind="group"] dd { margin: 0; }
-[data-kind="list"] { padding-left: 1.25rem; }
-[data-kind="action"] fieldset { border: 1px solid #ccc; border-radius: 6px; display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
+[data-kind="group"] dt { min-width: 6rem; color: var(--quiet); }
+[data-kind="group"] dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+[data-kind="scene"] > dl { display: grid; gap: 14px; }
+[data-kind="scene"] > dl > div { display: block; margin: 0; }
+[data-kind="scene"] > dl > div:is([data-member="string"], [data-member="boolean"], [data-member="number"], [data-member="null"], [data-member="link"]) {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px;
+  background: var(--paper); border: 1px solid var(--edge); border-radius: 8px; padding: 8px 14px;
+}
+[data-kind="scene"] > dl > div > dt:has(+ dd > :is(dl, ul, table, section)) {
+  margin: 0 0 7px; font-size: 15px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em;
+}
+[data-kind="scene"] dd > :is(dl, ul, table, section, form), [data-kind="scene"] [data-kind="card"] {
+  background: var(--paper); border: 1px solid var(--edge); border-radius: 8px;
+}
+[data-kind="scene"] dd > :is(dl, section, form), [data-kind="scene"] [data-kind="card"] { padding: 12px 14px; }
+[data-kind="scene"] dd > ul { padding: 12px 14px 12px 32px; }
+[data-kind="rows"] { width: 100%; border-spacing: 0; border-collapse: separate; }
+[data-kind="rows"] :is(th, td) { padding: 8px 12px; text-align: left; vertical-align: baseline; }
+[data-kind="rows"] td { border-top: 1px solid var(--edge); }
+[data-kind="rows"] th { color: var(--quiet); font-size: 15px; font-weight: 600; }
+[data-kind="row-actions"] { text-align: right; }
+[data-kind="row-actions"] > * + * { margin-left: .5rem; }
+[data-kind="scene"] button { font: inherit; padding: 6px 14px; border: 1px solid var(--blue); border-radius: 6px; background: var(--blue); color: var(--on-blue); cursor: pointer; }
+[data-kind="scene"] button:disabled { opacity: .45; cursor: default; }
+[data-kind="scene"] button[data-effect="destroy"] { color: var(--red); border-color: var(--red); background: transparent; }
+[data-kind="scene"] fieldset { display: grid; min-width: 0; padding: 0; margin: 0; border: 0; gap: 8px; }
+[data-kind="scene"] legend { padding: 0; font-weight: 650; }
+[data-kind="scene"] :is(input, select, textarea) { box-sizing: border-box; width: 100%; color: var(--ink); background: var(--page); border: 1px solid var(--edge); border-radius: 6px; padding: 6px 8px; font: inherit; }
+[data-kind="scene"] input[type="checkbox"] { width: auto; }
+[data-kind="scene"] :is([data-kind="off"], label > span, [data-kind="empty"]) { color: var(--quiet); }
+[data-kind="empty"] { margin: 0 0 8px; }
+[data-kind="scene"] [data-kind="talk"] form fieldset { display: flex; align-items: end; }
+[data-kind="talk"] form label { flex: 1; }
+[data-kind="talk"] [data-kind="line"] { background: var(--page); border-radius: 6px; padding: 6px 10px; }
 [data-kind="action"] label, [data-kind="field"] { display: inline-flex; flex-direction: column; gap: .15rem; }
-[data-kind="action"] label > span, [data-kind="field"] > span { font-size: .85em; color: #666; }
-[data-effect="destroy"] button, button[data-effect="destroy"] { color: #a00; }
+[data-kind="action"] label > span, [data-kind="field"] > span { font-size: .85em; }
 [data-kind="off"], [data-kind="refusal"], [data-kind="issue"], [data-kind="reason"] { display: block; font-size: .85em; }
-[data-kind="off"] { color: #666; }
-[data-kind="refusal"], [data-kind="issue"] { color: #a00; }
-[data-kind="talk"] [data-kind="lines"] { list-style: none; padding: 0; }
+[data-kind="refusal"], [data-kind="issue"] { color: var(--red, #b3261e); }
+[data-kind="lines"] { list-style: none; padding: 0; margin: 0; }
 [data-kind="line"] { margin: .25rem 0; }
 [data-kind="line"][data-own] { text-align: right; }
 [data-kind="speaker"] { font-weight: 600; margin-right: .5rem; }
-[data-kind="only"] { color: #666; margin-right: .5rem; }
-[data-kind="line"][data-status="writing"] [data-kind="text"]::after { content: " …"; color: #666; }
-[data-kind="line"][data-status="failed"] [data-kind="text"], [data-kind="line"][data-status="cut"] [data-kind="text"] { color: #666; text-decoration: line-through; }
-[data-kind="card"] { border: 1px solid #ccc; border-radius: 6px; padding: .5rem .75rem; margin: .5rem 0; }
+[data-kind="only"] { color: var(--quiet); margin-right: .5rem; }
+[data-kind="line"][data-status="writing"] [data-kind="text"]::after { content: " …"; color: var(--quiet); }
+[data-kind="line"]:is([data-status="failed"], [data-status="cut"]) [data-kind="text"] { color: var(--quiet); text-decoration: line-through; }
 [data-kind="image"] img { max-width: 100%; }
-[data-kind="ended"], [data-kind="error"] { color: #666; font-style: italic; }
-[data-kind="rows"] { border-collapse: collapse; }
-[data-kind="rows"] th { text-align: left; color: #666; font-weight: normal; padding: .25rem .75rem .25rem 0; }
-[data-kind="rows"] td { padding: .25rem .75rem .25rem 0; border-top: 1px solid #eee; vertical-align: baseline; }
-[data-kind="row-actions"] > * + * { margin-left: .5rem; }
+[data-kind="ended"], [data-kind="error"] { color: var(--quiet); font-style: italic; }

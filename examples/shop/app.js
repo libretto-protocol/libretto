@@ -106,11 +106,11 @@ export const
                 ? undefined : 'The order is already paid.'
 
             return {
-                orders: link(homeScene, {title: 'All orders'}),
                 customer: link(customerScene, {
                     params: {number: order.customer},
                     title: customers.get(order.customer),
                 }),
+                orders: link(homeScene, {title: 'All orders'}),
                 order: {
                     number: order.number,
                     status: order.status,

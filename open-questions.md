@@ -43,6 +43,10 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     `scenes` and `shape`. The author can supply representative `shapeParams`, and a refused example leaves the shape
     unknown. In HTTP the longest scene prefix wins, with literal segments first at equal depth. Equivalent templates
     are rejected, and a refusal does not fall through to another route.
+25. **The showcase** uses the layout from `97580cc`. This replaces decision 22. A visitor selects Counter or Order,
+    sees its app and server source, and uses the running app through an audience tab. Humans has the web presenters,
+    Sys Admins the terminal, Programs the programming interfaces, and Models the model tools. The client source sits
+    beside its output and one log records actions across the doors. Source editing follows the working clients.
 
 ## 2. Adopted on the author's instruction
 

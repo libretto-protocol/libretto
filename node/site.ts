@@ -1,46 +1,72 @@
 /**
- * The site served for working on it: the explainer at `/`, and the library's source, the examples and the
- * site's own files by their place in this package, a TypeScript file with its types stripped as it is served, or as
- * it is written where `?raw` is asked. It serves no app.
- *
- *     node node/site.ts [port]       on http://127.0.0.1:8788
+ * The documentation and the live showcase on one HTTP server. Each demo shares its app and its activity log
+ * across clients. TypeScript is stripped for the browser and served verbatim when a reader asks for ?raw.
  */
 import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
 import { stripTypeScriptTypes } from 'node:module';
+import { app as counter } from '../examples/counter/server.ts';
+import { app as order } from '../examples/shop/server.ts';
+import { http, libretto, messages, type HTTPHandler, type HTTPResponse, type Libretto } from './index.ts';
+import { httpServerOf } from './http-server.ts';
 
 const PACKAGE = new URL('../', import.meta.url);
-const port = Number(process.argv[2] ?? '8788');
-const TYPES: { readonly [extension: string]: string } = { md: 'text/plain; charset=utf-8', html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', ts: 'text/javascript; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json', svg: 'image/svg+xml' };
+const port = Number(process.argv[2] ?? process.env.PORT ?? '8788');
+const TYPES: Record<string, string> = { md: 'text/plain; charset=utf-8', html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', ts: 'text/javascript; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json', svg: 'image/svg+xml' };
+type Seat = { door: string; userName: string; seat: string };
+type Entry = { door: string; address: string; action: string; taken: boolean; outcome: string };
 
-createServer((request, response) => {
-  void (async () => {
-    const [path, query] = (request.url ?? '/').split('?') as [string, string | undefined];
-    // The explainer is at its own place, so that what it names beside itself is found there.
-    if (path === '/') {
-      response.writeHead(302, { location: '/site/index.html' });
-      return response.end();
+async function showcase(name: string, app: Libretto<Seat>): Promise<HTTPHandler<Seat>> {
+  const base = `/showcase/${name}`;
+  const entries: Entry[] = [];
+  const observed = await libretto<Seat>({
+    ...app,
+    async act(seat, request) {
+      const answer = await app.act(seat, request);
+      entries.unshift({
+        door: seat.door, address: request.address, action: request.path.join('.'),
+        taken: answer.taken, outcome: answer.taken ? 'Taken' : answer.sentence,
+      });
+      if (entries.length > 100) entries.pop();
+      return answer;
+    },
+  });
+  const handle = observed.handler(messages(), http({ path: base + '/messages' }));
+  return async (seat, request) => {
+    if (request.method === 'GET' && request.path === base + '/activity') {
+      return [200, { 'content-type': 'application/json', 'cache-control': 'no-store' }, JSON.stringify(entries)];
     }
-    const wanted = path.slice(1);
-    // Only these folders, and never a step up.
-    // The specification and the bindings are read as they are written.
-    const match = /^(src|examples|site)\/([a-z0-9-]+\/)*[a-z0-9-]+\.(html|css|ts|js|json|svg)$/.exec(wanted) ?? /^(bindings\/|examples\/[a-z0-9-]+\/)?[a-zA-Z0-9-]+\.(md)$/.exec(wanted);
-    if (match === null) {
-      response.writeHead(404, { 'content-type': 'text/plain' });
-      return response.end('Not here.');
-    }
-    let text: string;
-    try {
-      text = await readFile(new URL(wanted, PACKAGE), 'utf8');
-    } catch {
-      response.writeHead(404, { 'content-type': 'text/plain' });
-      return response.end('Not here.');
-    }
-    const extension = wanted.slice(wanted.lastIndexOf('.') + 1);
-    const raw = query === 'raw';
-    response.writeHead(200, { 'content-type': raw ? 'text/plain; charset=utf-8' : TYPES[extension] ?? 'text/plain', 'cache-control': 'no-cache' });
-    response.end(extension === 'ts' && !raw ? stripTypeScriptTypes(text) : text);
-  })();
-}).listen(port, '127.0.0.1', () => {
+    if (request.method === 'GET' && request.path === base + '/presenter') return file('site/presenter.html', false);
+    return handle(seat, request);
+  };
+}
+
+async function file(wanted: string, raw: boolean): Promise<HTTPResponse | undefined> {
+  let text: string;
+  try {
+    text = await readFile(new URL(wanted, PACKAGE), 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+  const extension = wanted.slice(wanted.lastIndexOf('.') + 1);
+  return [200, { 'content-type': raw ? 'text/plain; charset=utf-8' : TYPES[extension] ?? 'text/plain', 'cache-control': 'no-cache' },
+    extension === 'ts' && !raw ? stripTypeScriptTypes(text) : text];
+}
+
+const site: HTTPHandler<Seat> = async (_seat, request) => {
+  const [path, query] = request.path.split('?');
+  if (path === '/') return [302, { location: '/site/index.html' }, ''];
+  const wanted = path?.slice(1) ?? '';
+  const asset = /^(src|web|examples|site)\/([a-z0-9-]+\/)*[a-z0-9-]+\.(html|css|ts|js|json|svg)$/;
+  const document = /^(bindings\/|examples\/[a-z0-9-]+\/)?[a-zA-Z0-9-]+\.md$/;
+  if (asset.test(wanted) || document.test(wanted)) return file(wanted, query === 'raw');
+  return undefined;
+};
+
+const handlers = [await showcase('counter', counter), await showcase('order', order), site];
+httpServerOf(() => handlers, request => ({
+  door: request.headers?.['showcase-door'] === 'presenter' ? 'Humans · Default presenter' : 'Messages',
+  userName: 'Reader', seat: 'reader',
+})).listen(port, '127.0.0.1', () => {
   process.stderr.write(`The site is on http://127.0.0.1:${port}.\n`);
 });

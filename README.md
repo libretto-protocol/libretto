@@ -20,9 +20,11 @@ The design comes from Vili, a platform of apps, in whose engine it was worked ou
 
 The library is to be published as `@viliai/libretto` on npm, from [github.com/viliai/libretto](https://github.com/viliai/libretto). It is licensed under the [Apache License 2.0](LICENSE), the specification as well as the code. Not here yet: the publishing itself.
 
-## Every door, on one page
+## The showcase
 
-[site/showcase.html](site/showcase.html) runs the example shop in the page itself and shows every door to it side by side: the browser face, the shop's own presenter, a React client (built once from [examples/react](examples/react/README.md)), a terminal drawn in the page, the plain web API with its OpenAPI document, the Model Context Protocol's messages, and WebMCP (or a stand-in for it where the browser has none). Every door reads the same app, so what is done through one shows in all the others, and a log says what was done through which. Nothing in it is a server: the library's server, bindings and faces are plain code, and run in the page.
+Choose Counter or Order to read its source and use it through the default web presenter. The site serves both apps
+over HTTP messages. Each app keeps its state and activity log until the site server stops.
+[Open the showcase on the local server](http://127.0.0.1:8788/site/showcase.html).
 
 ```bash
 node node/site.ts

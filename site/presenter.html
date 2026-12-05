@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Libretto default presenter</title>
+<link rel="stylesheet" href="/site/site.css">
+<link rel="stylesheet" href="/web/libretto.css">
+<script type="importmap">
+{"imports":{"@viliai/libretto":"/src/index.ts","@viliai/libretto/web":"/web/index.ts"}}
+</script>
+</head>
+<body class="preview">
+<header class="scene-bar"><button type="button" aria-label="Back">←</button><code id="address"></code></header>
+<main aria-label="Scene"></main>
+<p role="status" id="error" hidden></p>
+<script type="module">
+import {openPresenter} from '/site/default-presenter.js'
+
+const back = document.querySelector('button')
+const first = location.hash
+function locationChanged() {
+    document.querySelector('#address').textContent = location.hash.slice(1) || '/'
+    back.disabled = location.hash === first
+}
+back.onclick = () => history.back()
+window.addEventListener('hashchange', locationChanged)
+locationChanged()
+
+const status = document.querySelector('#error')
+try {
+    const app = await openPresenter(document.querySelector('main'), 'messages')
+    async function refresh() {
+        try {
+            if (!document.hidden) await app.changed()
+            status.hidden = true
+        } catch (error) {
+            status.textContent = error.message
+            status.hidden = false
+        } finally {
+            setTimeout(refresh, 1000)
+        }
+    }
+    setTimeout(refresh, 1000)
+} catch (error) {
+    status.textContent = error.message
+    status.hidden = false
+}
+</script>
+</body>
+</html>

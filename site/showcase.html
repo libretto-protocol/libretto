@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Showcase · Libretto</title>
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="bar.css">
+<script type="module" src="showcase.ts"></script>
+</head>
+<body class="showcase">
+<header class="site-bar">
+  <a class="home" href="index.html">Libretto</a>
+  <nav>
+    <a href="library.html">Library</a>
+    <a href="showcase.html" aria-current="page">Showcase</a>
+    <a href="compare.html">Compare</a>
+    <a href="spec.html?doc=prior-art.md">Review</a>
+    <a href="spec.html">Spec</a>
+    <a href="https://github.com/viliai/libretto">Code</a>
+  </nav>
+  <span class="status">Working draft · version 0</span>
+</header>
+
+<div class="intro">
+  <label class="app-picker">App
+    <select id="app"><option value="counter">Counter</option><option value="order">Order</option></select>
+  </label>
+  <button type="button" class="show-app" aria-expanded="false" aria-controls="app-code">Show the app’s code</button>
+  <div id="app-code" class="app-code" hidden>
+    <div class="tabs switch" role="tablist" aria-label="Server files">
+      <button type="button" id="app-tab" role="tab" aria-selected="true" aria-controls="app-source">app.ts</button>
+      <button type="button" id="server-tab" role="tab" aria-selected="false" aria-controls="server-source" tabindex="-1">server.ts</button>
+    </div>
+    <pre class="code" id="app-source" role="tabpanel" aria-labelledby="app-tab" tabindex="0"></pre>
+    <pre class="code" id="server-source" role="tabpanel" aria-labelledby="server-tab" tabindex="0" hidden></pre>
+  </div>
+</div>
+
+<main class="doors">
+  <div class="tabs" role="tablist" aria-label="Audience">
+    <button role="tab" id="humans-tab" aria-selected="true" aria-controls="humans">Humans</button>
+    <button role="tab" aria-selected="false" disabled>Sys Admins</button>
+    <button role="tab" aria-selected="false" disabled>Programs</button>
+    <button role="tab" aria-selected="false" disabled>Models</button>
+  </div>
+  <section class="door web" id="humans" role="tabpanel" aria-labelledby="humans-tab">
+    <div class="tabs switch" role="tablist" aria-label="Web presenter">
+      <button role="tab" id="default-tab" aria-selected="true" aria-controls="default">Default presenter</button>
+      <button role="tab" aria-selected="false" disabled>Custom presenter</button>
+    </div>
+    <div class="door-pair" id="default" role="tabpanel" aria-labelledby="default-tab">
+      <div class="door-main">
+        <h2>A person, through the browser face</h2>
+        <iframe id="preview" title="Default presenter"></iframe>
+      </div>
+      <div class="door-code">
+        <div class="code-label">The code for this door</div>
+        <pre class="code" id="client-source" tabindex="0"></pre>
+      </div>
+    </div>
+  </section>
+  <section class="door wide" aria-labelledby="activity-title">
+    <h2 id="activity-title">What was done, through which door</h2>
+    <ol id="log" class="log"></ol>
+    <p id="activity-error" role="status" hidden></p>
+  </section>
+</main>
+</body>
+</html>
