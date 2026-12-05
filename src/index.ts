@@ -5,7 +5,7 @@
 export type * from './types.ts';
 export { apply, applyInPlace } from './apply.ts';
 export { get, isList, isObject, keyOf, keysOf, kindOf, nameOf, partName, pretty, readJson, same, writeJson, type Kind } from './json.ts';
-export { Action, Named, Raw, action, card, field, fromJson, image, link, part, raw, talk, toJson, write, type ActionFields, type Built, type BuiltGroup, type BuiltObject } from './build.ts';
+export { Action, Named, Raw, State, action, card, field, fromJson, image, link, part, raw, state, talk, toJson, write, type ActionFields, type Built, type BuiltGroup, type BuiltObject } from './build.ts';
 export { actionAt, actions, at } from './path.ts';
 export { check, isName } from './check.ts';
 export { difference, type DifferenceOptions } from './difference.ts';
@@ -14,7 +14,7 @@ export { versionOf } from './version.ts';
 export { asksView, view, viewProblem, viewed, type View } from './view.ts';
 export { serve, type After, type App, type Checked, type Does, type Outcome, type ServeOptions, type Shown, type SimpleServer, type StaleAsked, type Take } from './server.ts';
 export { libretto, type Libretto } from './libretto.ts';
-export { Scene, scene, toHTTPEndpoints, toMCPHandler, type Endpoint, type EndpointRequest, type EndpointResponse, type Handler, type Protocol, type SceneOf } from './scenes.ts';
+export { Scene, scene, toHTTPEndpoints, toMCPHandler, type Endpoint, type EndpointRequest, type EndpointResponse, type Handler, type Node, type Protocol, type SceneOf, type SceneOptions, type Tree } from './scenes.ts';
 export { Refused, toObjects, type Live, type Objects } from './objects.ts';
 export { Reader, type Seen } from './reader.ts';
 export { overText } from './text.ts';

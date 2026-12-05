@@ -19,13 +19,14 @@ console.log(await app.act(context, {
     at: version,
 }))                                           // {taken: true, version}
 
-const up = await app.toObjects().increment(context)
+const home = await app.toObjects().home(context)
+
+console.log(home.greeting)                             // Welcome Ada
+
+const up = await home.incrementScene()
 
 console.log(up.counter)                                    // 2
 console.log(await up.increment({step: 3}))    // {taken: true, version}
 console.log(up.counter)                                    // 5
-
-const down = await up.decrementScene()
-
-console.log(down.greeting, down.counter)          // Welcome Ada 100
-console.log(await down.decrement.check({step: 0}))   // {ok: false, ...}
+console.log(await up.reset(), up.counter)       // {taken: true, ...} 0
+console.log(await up.increment.check({step: 0}))     // {ok: false, ...}

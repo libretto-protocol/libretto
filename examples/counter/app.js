@@ -1,8 +1,14 @@
-// Two scenes, each with a counter of its own: one goes up from 0, the other
-// down from 100.
-import {action, link, scene} from '@viliai/libretto'
+// A home and two counters, each with a count of its own: one goes up from 0,
+// the other down from 100.
+import {action, scene, state} from '@viliai/libretto'
 
 const
+    CONTEXT = {
+        type: 'object',
+        properties: {userName: {type: 'string'}},
+        required: ['userName'],
+    },
+
     STEP = {
         type: 'object',
         properties: {step: {type: 'integer', minimum: 1}},
@@ -12,27 +18,37 @@ const
     db = {up: 0, down: 100}
 
 export const
+    homeScene =
+        scene('home', ({userName}) => ({
+            greeting: state('Welcome ' + userName, {
+                type: 'string',
+                title: 'Greeting',
+            }),
+            incrementScene,
+            decrementScene,
+        }), {address: '/', context: CONTEXT}),
+
     incrementScene =
-        scene('increment', ({userName}) => ({
-            greeting: 'Welcome ' + userName,
-            counter: db.up,
+        scene('increment', () => ({
+            counter: state(db.up, {type: 'integer', title: 'Count'}),
             increment:
                 action(({step}) => { db.up += step }, {input: STEP}),
-            decrementScene: link(decrementScene),
-        })),
+            reset: () => { db.up = 0 },
+            homeScene,
+        }), {context: CONTEXT}),
 
     decrementScene =
-        scene('decrement', ({userName}) => ({
-            greeting: 'Welcome ' + userName,
-            counter: db.down,
+        scene('decrement', () => ({
+            counter: state(db.down, {type: 'integer', title: 'Count'}),
             decrement:
                 action(({step}) => { db.down -= step }, {input: STEP}),
-            incrementScene: link(incrementScene),
-        })),
+            reset: () => { db.down = 100 },
+            homeScene,
+        }), {context: CONTEXT}),
 
     unauthorizedScene =
         scene('unauthorized', ({userName}) => ({
             greeting: 'Not you, ' + userName,
         }))
 
-export default [incrementScene, decrementScene, unauthorizedScene]
+export default [homeScene, incrementScene, decrementScene, unauthorizedScene]

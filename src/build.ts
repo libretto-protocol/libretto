@@ -87,16 +87,35 @@ export class Raw {
   }
 }
 
+/**
+ * A value of the scene's state with what it says of itself: a JSON Schema, with its `title` and `description` among
+ * the rest. Only the value is written: what it says of itself is for the scene's shape, which presenters and
+ * documents read.
+ */
+export class State {
+  readonly value: Built;
+  readonly schema: JsonGroup;
+
+  constructor(value: Built, schema: JsonGroup) {
+    if (value instanceof Action || value instanceof State) throw new Error('A state holds a value, not an action or another state.');
+    if (schema === null || typeof schema !== 'object' || Array.isArray(schema)) throw new Error('What a state says of itself is a JSON Schema, an object.');
+    this.value = value;
+    this.schema = schema;
+  }
+}
+
 /** A group where a tree is built: a plain object. A member that is undefined is left out. */
 export interface BuiltObject { readonly [key: string]: Built | undefined }
 export type BuiltGroup = BuiltObject;
 /** A node of a tree as a server builds it. */
-export type Built = null | boolean | number | string | readonly Built[] | BuiltGroup | Action | Named | Raw;
+export type Built = null | boolean | number | string | readonly Built[] | BuiltGroup | Action | Named | Raw | State;
 
 /** An action: what doing it does first, then its fields, all of which may be left out. */
 export const action = <Attached = unknown>(attached: Attached, fields: ActionFields = {}): Action<Attached> => new Action(fields, attached);
 export const part = (name: string, members: BuiltGroup): Named => new Named(name, members);
 export const raw = (json: Json): Raw => new Raw(json);
+/** A value of the state, with its title, description and schema. */
+export const state = (value: Built, schema: JsonGroup = {}): State => new State(value, schema);
 
 /** The five parts this version defines (spec section 7), each with the members it always has. */
 export const talk = (members: BuiltObject & { readonly lines: readonly Built[] }): Named => new Named('talk', members);
@@ -136,6 +155,7 @@ export function toJson(built: Built): Json {
     throw new Error(`A tree cannot hold ${typeof built === 'undefined' ? 'undefined' : `a ${typeof built}`}.`);
   }
   if (built instanceof Raw) return built.json;
+  if (built instanceof State) return toJson(built.value);
   if (isList(built)) return (built as readonly Built[]).map(toJson);
   if (built instanceof Action) return actionJson(built);
   if (built instanceof Named) return groupJson(built.members, built.name);
@@ -233,7 +253,7 @@ export function actionAt(tree: Built, path: Path): Action | undefined {
   for (const step of path) {
     if (typeof step !== 'string') return undefined;
     if (here instanceof Named) here = here.members;
-    if (here === null || here === undefined || typeof here !== 'object' || here instanceof Action || here instanceof Raw) return undefined;
+    if (here === null || here === undefined || typeof here !== 'object' || here instanceof Action || here instanceof Raw || here instanceof State) return undefined;
     if (isList(here)) here = step === '' ? undefined : rowOf(here as readonly Built[], step);
     else here = own(here, step) ? (here as BuiltObject)[step] : undefined;
   }

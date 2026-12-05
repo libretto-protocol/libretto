@@ -1,6 +1,6 @@
 /**
  * Scenes, their protocol, and the doors that need no transport. A scene is a name and a handler: what the scene holds
- * now, for a context the app makes (who is asking, say).
+ * now, for a context the app makes (who is asking, say); and, where it says so, its address and the context's schema.
  *
  * - `protocolOf(scenes)` answers the protocol's requests (spec section 6) as plain calls: a read gives a scene's tree
  *   and version, an act takes one of its actions, a check says whether an act would be taken. Requests and answers are
@@ -15,7 +15,7 @@
  * between calls. A version is made from the tree's content, so an action on a version that is no longer the scene's
  * is still refused; a read is answered whole, and at once.
  */
-import { actionAt, toJson, type Action, type Built, type BuiltGroup } from './build.ts';
+import { Action, Named, Raw, State, actionAt, toJson, type Built, type BuiltGroup } from './build.ts';
 import { check } from './check.ts';
 import { fits } from './arguments.ts';
 import { problem, tagOf, versionOfTag } from './http.ts';
@@ -24,27 +24,61 @@ import { isObject } from './json.ts';
 import type { ActAnswer, ActRequest, CheckAnswer, CheckRequest, Issues, Json, JsonGroup, NotTaken, Path, ReadAnswer, ReadRequest } from './types.ts';
 import { versionOf } from './version.ts';
 
-/** What a scene's handler gives: its tree. */
-export type Handler<Context> = (context: Context) => BuiltGroup | Promise<BuiltGroup>;
+/**
+ * What a handler gives: a tree as it is built (build.ts), with two short forms. A function is an action that takes no
+ * arguments, `action(fn)`; a scene is a link to it, `link(scene)`.
+ */
+export type Tree = { readonly [key: string]: Node | undefined };
+export type Node = Built | Scene<any> | (() => unknown) | readonly Node[] | Tree;
 
-/** A scene: a name, which makes its address, and what it holds now. */
+/** What a scene's handler gives: its tree, for a context. */
+export type Handler<Context> = (context: Context) => Tree | Promise<Tree>;
+
+/** What a scene says beyond its name and handler. */
+export type SceneOptions = {
+  /** Where the scene is read and acted on: `/` and its name where it is not given. `/` is the app's root. */
+  readonly address?: string;
+  /** The context's JSON Schema: what the handler is given. A scene without one has no shape known ahead. */
+  readonly context?: JsonGroup;
+};
+
+const NAME = /^[a-z0-9-]+(\/[a-z0-9-]+)*$/;
+
+/** A scene: a name, an address, what it holds now, and the schema of what it is given. */
 export class Scene<Context = unknown> {
   readonly name: string;
   readonly handler: Handler<Context>;
+  readonly address: string;
+  readonly context: JsonGroup | undefined;
 
-  constructor(name: string, handler: Handler<Context>) {
+  constructor(name: string, handler: Handler<Context>, options: SceneOptions = {}) {
+    if (!NAME.test(name)) throw new Error(`A scene's name is words of a-z, 0-9 and "-", joined by "/": ${JSON.stringify(name)} is not.`);
+    const address = options.address ?? `/${name}`;
+    if (address !== '/' && !(address.startsWith('/') && NAME.test(address.slice(1)))) throw new Error(`A scene's address is "/" or "/" and words of a-z, 0-9 and "-", joined by "/": ${JSON.stringify(address)} is not.`);
+    if (options.context !== undefined && (options.context === null || typeof options.context !== 'object' || Array.isArray(options.context))) throw new Error('A scene\'s context is a JSON Schema, an object.');
     this.name = name;
     this.handler = handler;
-    if (!/^[a-z0-9-]+(\/[a-z0-9-]+)*$/.test(name)) throw new Error(`A scene's name is words of a-z, 0-9 and "-", joined by "/": ${JSON.stringify(name)} is not.`);
-  }
-
-  /** Where the scene is read and acted on. */
-  get address(): string {
-    return `/${this.name}`;
+    this.address = address;
+    this.context = options.context;
   }
 }
 
-export const scene = <Context>(name: string, handler: Handler<Context>): Scene<Context> => new Scene(name, handler);
+export const scene = <Context>(name: string, handler: Handler<Context>, options: SceneOptions = {}): Scene<Context> => new Scene(name, handler, options);
+
+/** A tree with its short forms made long: each function an action, each scene a link. */
+function long(node: Node | undefined, path: string): Built | undefined {
+  if (typeof node === 'function') {
+    if (node.length > 0) throw new Error(`The function at ${path} takes arguments: a function in a tree is an action that takes none. Give action(fn, { input }) for one that does.`);
+    return new Action({}, node);
+  }
+  if (node instanceof Scene) return new Named('link', { to: node.address });
+  if (node === null || typeof node !== 'object' || node instanceof Action || node instanceof Raw || node instanceof State) return node as Built | undefined;
+  if (Array.isArray(node)) return node.map((each, index) => long(each, `${path}[${index}]`) as Built);
+  if (node instanceof Named) return new Named(node.name, long(node.members as Tree, path) as BuiltGroup);
+  const group: { [key: string]: Built | undefined } = {};
+  for (const key of Object.keys(node)) group[key] = long((node as Tree)[key], path === '' ? key : `${path}.${key}`);
+  return group;
+}
 
 /** A scene as a protocol knows it: its name and its address. */
 export type SceneOf = { readonly name: string; readonly address: string };
@@ -62,7 +96,7 @@ export interface Protocol<Context> {
 
 /** A scene's tree, built and written, with its version. */
 async function build<Context>(scene: Scene<Context>, context: Context): Promise<{ tree: BuiltGroup; json: JsonGroup; version: string }> {
-  const tree = await scene.handler(context);
+  const tree = long(await scene.handler(context), '') as BuiltGroup;
   const json = toJson(tree) as JsonGroup;
   const problems = check(json);
   if (problems.length > 0) throw new Error(`The scene ${scene.name} built a tree that is not Libretto's: ${problems.join(' ')}`);
@@ -75,7 +109,8 @@ const notTaken = (sentence: string, code: string): NotTaken => ({ taken: false, 
 export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol<Context> {
   const byAddress = new Map<string, Scene<Context>>();
   for (const each of scenes) {
-    if (byAddress.has(each.address)) throw new Error(`Two scenes are named ${each.name}.`);
+    if (byAddress.has(each.address)) throw new Error(`Two scenes are at ${each.address}.`);
+    if (scenes.some(other => other !== each && other.name === each.name)) throw new Error(`Two scenes are named ${each.name}.`);
     byAddress.set(each.address, each);
   }
   type Refusal = { sentence: string; code: string; issues?: Issues };
