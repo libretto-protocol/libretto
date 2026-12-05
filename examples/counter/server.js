@@ -1,5 +1,6 @@
-// The counter's scenes over HTTP, mounted at http://127.0.0.1:8790/libretto.
-// The server, who is asking and what is served beside the app are its own.
+// A server that has endpoints of its own, with the counter's scenes added
+// beside them under /libretto, on http://127.0.0.1:8790. The server, who is
+// asking and everything outside /libretto are its own.
 import {createServer} from 'node:http'
 import {libretto} from '@viliai/libretto'
 import scenes from './app.js'
@@ -9,6 +10,10 @@ const
 
     server =
         createServer(async (req, res) => {
+            // The server's own endpoints, as they were before Libretto.
+            if (req.method === 'GET' && req.url === '/health')
+                return res.writeHead(200).end('ok')
+
             const
                 userName = req.headers.authorization ?? 'stranger',
                 context = {userName},
@@ -23,6 +28,7 @@ const
                 return res.writeHead(401, headers).end(said)
             }
 
+            // Libretto answers what is under /libretto, and nothing else.
             const answer = await handle(context, {
                 method: req.method,
                 path: req.url,
