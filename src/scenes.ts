@@ -23,6 +23,7 @@ import { mcp, type McpBinding, type McpOptions } from './mcp.ts';
 import { isObject } from './json.ts';
 import type { ActAnswer, ActRequest, CheckAnswer, CheckRequest, Issues, Json, JsonGroup, NotTaken, Path, ReadAnswer, ReadRequest } from './types.ts';
 import { versionOf } from './version.ts';
+import { contextFromDefaults, inputOf } from './defaults.ts';
 import { exampleOf, fitsSkeleton, shapeOfTree, skeletonOf, toOpenAPI, type SceneShape, type Skeleton } from './shape.ts';
 
 /**
@@ -84,6 +85,14 @@ export const scene = <Context = any>(name: string, handler: Handler<Context>, op
 
 type Inputs = { readonly [key: string]: JsonGroup };
 
+/** The input a function's defaults say (defaults.ts), read once for each text of it. */
+const readInputs = new Map<string, JsonGroup | undefined>();
+function read(fn: Function): JsonGroup | undefined {
+  const text = Function.prototype.toString.call(fn);
+  if (!readInputs.has(text)) readInputs.set(text, inputOf(fn));
+  return readInputs.get(text);
+}
+
 /** An action with an input it was not given, where the scene's inputs have one for its key. */
 function withInput(action: Action, input: JsonGroup): Action {
   const { title, description, output, effect, off, more } = action;
@@ -96,15 +105,16 @@ function withInput(action: Action, input: JsonGroup): Action {
  */
 function long(node: Node | undefined, key: string, inputs: Inputs): Built | undefined {
   if (typeof node === 'function') {
-    const input = inputs[key];
+    const input = inputs[key] ?? (node.length > 0 ? read(node) : undefined);
     if (input !== undefined) return new Action({ input }, node);
-    if (node.length > 0) throw new Error(`The function at ${key} takes arguments, and its input is not known. Give action(fn, { input }), or type its argument and let the generator read it.`);
+    if (node.length > 0) throw new Error(`The function at ${key} takes arguments, and its input is not known. Give action(fn, { input }), take its arguments apart with defaults, or type them and let the generator read them.`);
     return new Action({}, node);
   }
   if (node instanceof Scene) return new Named('link', { to: node.address });
   if (node instanceof Action) {
-    const input = inputs[key];
-    return node.input === undefined && input !== undefined ? withInput(node, input) : node;
+    const fn = node.attached;
+    const input = node.input !== undefined ? undefined : inputs[key] ?? (typeof fn === 'function' && fn.length > 0 ? read(fn) : undefined);
+    return input === undefined ? node : withInput(node, input);
   }
   if (node === null || typeof node !== 'object' || node instanceof Raw || node instanceof State) return node as Built | undefined;
   if (Array.isArray(node)) return node.map(each => long(each, `${key}[]`, inputs) as Built);
@@ -146,12 +156,18 @@ function shapeOf<Context>(scene: Scene<Context>): Promise<{ shape: SceneShape; s
   if (found === undefined) {
     found = (async () => {
       const { name, address } = scene;
-      // A handler that takes no context needs no schema of it.
-      const takes = scene.handler.length > 0;
-      if (takes && scene.context === undefined) return { shape: { name, address, unknown: 'it says no schema of its context' } };
+      // A handler that takes no context needs no schema of it; one whose defaults make all of its context is run on an
+      // empty one, the defaults filling it in.
+      let empty = false;
+      if (scene.handler.length > 0 && scene.context === undefined) {
+        const defaults = contextFromDefaults(scene.handler);
+        if (defaults === undefined) return { shape: { name, address, unknown: 'it says no schema of its context' } };
+        if (!defaults.ok) return { shape: { name, address, unknown: `it says no schema of its context, and ${defaults.missing.join(', ')} ${defaults.missing.length === 1 ? 'has' : 'have'} no default` } };
+        empty = true;
+      }
       try {
         const traced = new Map<string, JsonGroup | null>();
-        const example = (scene.context === undefined ? undefined : exampleOf(scene.context, traced)) as Context;
+        const example = (empty ? {} : scene.context === undefined ? undefined : exampleOf(scene.context, traced)) as Context;
         const tree = long(await scene.handler(example), '', scene.inputs) as BuiltGroup;
         written(scene, tree);
         return { shape: { name, address, ...shapeOfTree(tree, traced) }, skeleton: skeletonOf(tree) };
@@ -168,11 +184,9 @@ function shapeOf<Context>(scene: Scene<Context>): Promise<{ shape: SceneShape; s
 async function build<Context>(scene: Scene<Context>, context: Context): Promise<{ tree: BuiltGroup; json: JsonGroup; version: string }> {
   const tree = long(await scene.handler(context), '', scene.inputs) as BuiltGroup;
   const json = written(scene, tree);
-  if (scene.context !== undefined || scene.handler.length === 0) {
-    const { skeleton } = await shapeOf(scene);
-    const problem = skeleton === undefined ? undefined : fitsSkeleton(tree, skeleton);
-    if (problem !== undefined) throw new Error(`The scene ${scene.name} built a tree that does not keep its shape: ${problem}`);
-  }
+  const { skeleton } = await shapeOf(scene);
+  const problem = skeleton === undefined ? undefined : fitsSkeleton(tree, skeleton);
+  if (problem !== undefined) throw new Error(`The scene ${scene.name} built a tree that does not keep its shape: ${problem}`);
   return { tree, json, version: versionOf(json) };
 }
 
