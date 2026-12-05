@@ -45,7 +45,7 @@ WebMCP's hints differ from the Model Context Protocol's. The draft names four: `
 | an action whose `effect` is `destroy` | `consequentialHint` |
 | `act`, which may take any action | `consequentialHint` |
 
-The draft's own sentence for each hint was not read whole (section 6); this mapping is the writer's reading of the names, to be checked against it.
+The draft's own sentence for each hint was not read whole (section 6); this mapping is the writer's reading of the names, to be checked against it. Chrome 158 takes all four by these names (section 6).
 
 ## 5. The person at the page
 
@@ -55,6 +55,17 @@ The page asks the person before an agent's call takes an action whose `effect` i
 
 Read on 4 December 2026, through a tool that fetches a page and reports on it: the draft's interface (`document.modelContext`; `registerTool` with a tool's `name`, `title`, `description`, `inputSchema`, `outputSchema`, `execute` and `annotations`, and an `AbortSignal` that takes the tool back; `getTools`; `executeTool`; `waitForToolsUntil`), its rule for a name (1 to 128 of ASCII letters, digits, `_`, `-` and `.`), that a name registered twice is refused, that `execute` is given the arguments and an options object with a signal and may answer a promise of any value that JSON can carry, and the names of its four hints. About half of the draft's text was read; the rest, its section on security among it, was not.
 
-Tried on 4 December 2026, in a browser without WebMCP, with a stand-in for `document.modelContext` put into the page that follows the rules above: the three tools and the scene's own, taken back and registered again as the page moved between scenes and as an item list emptied and filled; an action started from a tool that moved the page; a refusal of the app's, a refusal by argument, a missing and an unknown row `id`, all answered as values; an action that cannot be undone declined by the person; an action by its path through `act`; and a refused scene, after which only the three tools were left. **No browser with WebMCP was tried.** Chrome's origin trial needs a token for the page's origin, which was not taken.
+Tried on 4 December 2026, in a browser without WebMCP, with a stand-in for `document.modelContext` put into the page that follows the rules above: the three tools and the scene's own, taken back and registered again as the page moved between scenes and as an item list emptied and filled; an action started from a tool that moved the page; a refusal of the app's, a refusal by argument, a missing and an unknown row `id`, all answered as values; an action that cannot be undone declined by the person; an action by its path through `act`; and a refused scene, after which only the three tools were left. No browser with WebMCP was tried that day.
+
+**Tried in Chrome 158 on 5 December 2026,** which has WebMCP of its own, on the example shop's face served on `127.0.0.1` with no origin trial token (whether a setting of that browser or Chrome's own default made it available there was not checked). The calls were made from the page with Chrome's own `getTools` and `executeTool`, as an agent in the browser would make them; no agent of Chrome's own was asked to use the page.
+
+- `document.modelContext` is Chrome's own (`ModelContext`, its methods native), and `registerTool` took every tool the face registers, with no error.
+- `getTools` answered each tool with its `name`, `title`, `description`, `inputSchema` and `annotations` as registered, and the page's `window` and `origin`. The annotations came back with all four hints, each `true` or `false`.
+- `executeTool` takes the `Tool` object that `getTools` answered, not a name, and the arguments as an object; a string of JSON is refused. It answered each call with the tool's value as a string of JSON.
+- The list followed the scene: on the shop's orders, `read`, `open`, `act` and `start`; after `open` of an order, `add`, `pay`, `items.remove` and `desk.say` in place of `start`, `pay` and `act` with `consequentialHint`. Chrome sent `toolchange` events as it changed.
+- `add` with an item the shop does not sell, and with none, was answered as a value: `invalid`, with the sentence and `issues` by argument. `add` with one it sells was taken, with its value and the changes, and the page drew the new row as for the person's own act. `items.remove` with that row's `_id` took it out again; with an `id` no row has, `gone`, as a value.
+- No error in the page's console.
+
+Not tried: an action whose `effect` is `destroy` (`pay`), so section 5's question to the person was not seen in Chrome; and an agent of the browser's own choosing which tool to call.
 
 Found while trying, and fixed: while the page read a scene again whole, between two trees, every action's tool was taken back for a moment and registered again, and an agent's call in that moment found no tool. The tools now stay as they were until the next tree.
