@@ -1,6 +1,7 @@
 /**
- * The way in: `await libretto(scenes)` connects to an app, here a local one made of its scenes. It is the app's
- * protocol (scenes.ts), with:
+ * The way in: `await libretto(scenes)` connects to an app made of its scenes, here; `await libretto(messages(),
+ * http(url))` to one a server serves (remote.ts), and under Node `libretto(messages(), stdio([command]))` to one a
+ * program serves. Either is the app's protocol (scenes.ts), with:
  *
  *     app.toObjects()                              the protocol as objects, a program's own view of it
  *     app.handler(resources(), http({ path }))     a binding as a function a server of one's own calls
@@ -14,10 +15,11 @@
  *
  * Under Node, the app also has `serve`, which listens on a transport of its own (node/index.ts).
  */
-import { httpHandlerOf, messageHandlerOf, type HTTPMount, type MessageBinding, type Resources } from './bindings.ts';
+import { httpHandlerOf, messageHandlerOf, type HTTPClient, type HTTPMount, type MessageBinding, type Messages, type Resources } from './bindings.ts';
 import type { MessageHandler } from './messages.ts';
 import { toObjects, type Objects } from './objects.ts';
 import type { HTTPHandler, ResourcesHandler } from './resources.ts';
+import { httpConnection, remoteOf } from './remote.ts';
 import { protocolOf, withTypes, type Protocol, type Scene, type Types } from './scenes.ts';
 
 export interface Libretto<Context> extends Protocol<Context> {
@@ -62,7 +64,22 @@ export function appOf<Context>(protocol: Protocol<Context>): Libretto<Context> {
   };
 }
 
-/** An app, from its scenes. */
-export async function libretto<Context>(scenes: readonly Scene<Context>[], options: LibrettoOptions = {}): Promise<Libretto<Context>> {
-  return appOf(protocolOf(options.types === undefined ? scenes : withTypes(scenes, options.types)));
+/** The protocol of an app: made of its scenes, or reached over HTTP. */
+export async function protocolFor<Context>(given: readonly Scene<Context>[] | Messages, other: LibrettoOptions | HTTPClient<Context> | undefined): Promise<Protocol<Context>> {
+  if (Array.isArray(given)) {
+    const options = (other ?? {}) as LibrettoOptions;
+    return protocolOf(options.types === undefined ? given : withTypes(given, options.types));
+  }
+  const transport = other as HTTPClient<Context> | undefined;
+  if ((given as Messages).binding !== 'messages' || transport?.transport !== 'http' || typeof transport.url !== 'string') {
+    throw new Error('An app is reached as messages(), over http(url) or, under Node, stdio([command]).');
+  }
+  return remoteOf(httpConnection(transport.url, transport.headers));
+}
+
+/** An app: from its scenes, or a server's over HTTP. */
+export async function libretto<Context>(scenes: readonly Scene<Context>[], options?: LibrettoOptions): Promise<Libretto<Context>>;
+export async function libretto<Context>(binding: Messages, transport: HTTPClient<Context>): Promise<Libretto<Context>>;
+export async function libretto<Context>(given: readonly Scene<Context>[] | Messages, other?: LibrettoOptions | HTTPClient<Context>): Promise<Libretto<Context>> {
+  return appOf(await protocolFor(given, other));
 }

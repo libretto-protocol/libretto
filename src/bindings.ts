@@ -7,7 +7,9 @@
  *
  *     http({ path })       HTTP, under a path: a server of one's own calls the handler
  *     http({ port, context, path })   HTTP, on a server of the library's own (Node)
+ *     http(url, { headers })          HTTP, to a server: `libretto(messages(), http(url))`
  *     stdio({ context })   a process's input and output, one message to a line (Node)
+ *     stdio([command, ...arguments])  a program started, spoken to on its input and output (Node)
  *
  * The message bindings, `messages` and `mcp`, ride any transport that carries JSON. `resources` needs HTTP's own
  * shape, a method, a path and a status, and rides only `http`.
@@ -62,10 +64,27 @@ export type HTTPListenOptions<Context> = HTTPMountOptions & ({
   readonly context: (request: HTTPRequest) => Context | Promise<Context>;
 };
 
-/** HTTP: under a path for a server of one's own, or, with a place to listen and a context, a server of the library's own. */
+/** HTTP to a server, at a URL: what `libretto` connects over, in a browser too. */
+export type HTTPClient<Context> = { readonly transport: 'http'; readonly url: string; readonly headers?: (context: Context) => { readonly [name: string]: string } };
+
+export type HTTPClientOptions<Context> = {
+  /**
+   * The headers a request is sent with, from the context it is made as: who is asking, say. A browser sends its
+   * cookies with a request to its own origin by itself. The scene list and the shapes are asked with none.
+   */
+  readonly headers?: (context: Context) => { readonly [name: string]: string };
+};
+
+/**
+ * HTTP: to a server at a URL; under a path for a server of one's own; or, with a place to listen and a context, a
+ * server of the library's own.
+ */
+export function http<Context = void>(url: string, options?: HTTPClientOptions<Context>): HTTPClient<Context>;
 export function http(options?: HTTPMountOptions): HTTPMount;
 export function http<Context>(options: HTTPListenOptions<Context>): HTTPListen<Context>;
-export function http<Context>(options: HTTPMountOptions | HTTPListenOptions<Context> = {}): HTTPMount | HTTPListen<Context> {
+export function http<Context>(given: string | HTTPMountOptions | HTTPListenOptions<Context> = {}, client: HTTPClientOptions<Context> = {}): HTTPClient<Context> | HTTPMount | HTTPListen<Context> {
+  if (typeof given === 'string') return { transport: 'http', url: given, ...(client.headers === undefined ? {} : { headers: client.headers }) };
+  const options = given;
   const listens = 'port' in options || 'socket' in options;
   if (listens && !('context' in options)) throw new Error('A server of the library\'s own gives each request a context: give `context`, a function of the request.');
   if ('port' in options && 'socket' in options) throw new Error('Give a port or a socket, and not both.');

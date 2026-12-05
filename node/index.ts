@@ -10,13 +10,19 @@
  *
  * `serve` resolves once it serves, with `close()` and `closed`, and over HTTP the `url` it listens at. `app.close()`
  * ends everything the app serves.
+ *
+ *     const remote = await libretto(messages(), stdio(['node', 'server.js']))
+ *
+ * connects to an app a program serves on its input and output: the program is started, and ended by `close()`. The
+ * program's process has one context, so a remote over stdio is given none: its objects open as `home()`.
  */
 import { createServer, type IncomingMessage } from 'node:http';
-import { httpHandlerOf, messageHandlerOf, unreadableOf, type HTTPListen, type MessageBinding, type Resources } from '../src/bindings.ts';
-import { appOf, type Libretto as Base, type LibrettoOptions } from '../src/libretto.ts';
+import { httpHandlerOf, messageHandlerOf, unreadableOf, type HTTPClient, type HTTPListen, type MessageBinding, type Messages, type Resources } from '../src/bindings.ts';
+import { appOf, protocolFor, type Libretto as Base, type LibrettoOptions } from '../src/libretto.ts';
+import { remoteOf } from '../src/remote.ts';
 import type { HTTPRequest } from '../src/resources.ts';
-import { protocolOf, withTypes, type Protocol, type Scene } from '../src/scenes.ts';
-import { serveStdio } from './stdio.ts';
+import type { Protocol, Scene } from '../src/scenes.ts';
+import { serveStdio, stdioConnection } from './stdio.ts';
 
 export * from '../src/index.ts';
 
@@ -31,8 +37,19 @@ export type Stdio<Context> = {
 
 export type StdioOptions<Context> = Omit<Stdio<Context>, 'transport'>;
 
-/** A process's input and output: a model's host, or a program, starts the process for one context. */
-export const stdio = <Context>(options: StdioOptions<Context>): Stdio<Context> => ({ ...options, transport: 'stdio' });
+/** A program to start, and speak to over its input and output: the program, then each argument. */
+export type StdioClient = { readonly transport: 'stdio'; readonly command: readonly string[] };
+
+/**
+ * A process's input and output: this one's, which a model's host or a program starts for one context; or, given a
+ * command, a program's, which this process starts.
+ */
+export function stdio(command: readonly string[]): StdioClient;
+export function stdio<Context>(options: StdioOptions<Context>): Stdio<Context>;
+export function stdio<Context>(given: readonly string[] | StdioOptions<Context>): StdioClient | Stdio<Context> {
+  if (Array.isArray(given)) return { transport: 'stdio', command: [...given] };
+  return { ...given as StdioOptions<Context>, transport: 'stdio' };
+}
 
 /** What a transport serves, once it does. */
 export type Serving = {
@@ -130,7 +147,21 @@ function servingOf<Context>(protocol: Protocol<Context>): Libretto<Context> {
   };
 }
 
-/** An app, from its scenes, with `serve`. */
-export async function libretto<Context>(scenes: readonly Scene<Context>[], options: LibrettoOptions = {}): Promise<Libretto<Context>> {
-  return servingOf(protocolOf(options.types === undefined ? scenes : withTypes(scenes, options.types)));
+/** An app, with `serve`: from its scenes, a server's over HTTP, or a program's over its input and output. */
+export async function libretto<Context>(scenes: readonly Scene<Context>[], options?: LibrettoOptions): Promise<Libretto<Context>>;
+export async function libretto<Context>(binding: Messages, transport: HTTPClient<Context>): Promise<Libretto<Context>>;
+export async function libretto(binding: Messages, transport: StdioClient): Promise<Libretto<void>>;
+export async function libretto<Context>(given: readonly Scene<Context>[] | Messages, other?: LibrettoOptions | HTTPClient<Context> | StdioClient): Promise<Libretto<Context>> {
+  if (!Array.isArray(given) && other !== undefined && 'command' in other) {
+    if ((given as Messages).binding !== 'messages') throw new Error('An app is reached as messages().');
+    const connection = stdioConnection(other.command);
+    // A program that cannot be started, or does not answer as the binding does, ends here.
+    try {
+      return servingOf(await remoteOf(connection) as Protocol<Context>);
+    } catch (error) {
+      await connection.close().catch(() => {});
+      throw error;
+    }
+  }
+  return servingOf(await protocolFor(given, other as LibrettoOptions | HTTPClient<Context> | undefined));
 }

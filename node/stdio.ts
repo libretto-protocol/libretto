@@ -7,8 +7,10 @@
  *
  * Nothing but the protocol's messages is written to the output. What a person should read goes to the error stream.
  */
+import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import type { Peer } from '../src/mcp.ts';
+import type { Connection } from '../src/remote.ts';
 import type { Json, JsonGroup } from '../src/types.ts';
 
 export type StdioOptions = {
@@ -109,4 +111,58 @@ export function serveStdio(handle: (message: Json, peer: Peer) => Promise<Json |
     void Promise.allSettled([...pending]).then(() => ended());
   });
   return { closed, close: () => { lines.close(); return closed; } };
+}
+
+/**
+ * A program started, and spoken to over its input and output, one message a line: the client's side of what
+ * `serveStdio` serves. The command is a list, the program and then each argument, never split from a string. What the
+ * program writes to its error stream goes to this process's. Each message is given an `id`, and its answer is the one
+ * that comes back with it; a line with no `id` is handed to `listen`.
+ */
+export function stdioConnection(command: readonly string[]): Connection<unknown> {
+  const [program, ...args] = command;
+  if (program === undefined) throw new Error('stdio([...]) is given a command: the program, then each argument.');
+  const child = spawn(program, args, { stdio: ['pipe', 'pipe', 'inherit'] });
+  const waiting = new Map<string, { resolve: (answer: JsonGroup) => void; reject: (error: Error) => void }>();
+  let notice: ((message: JsonGroup) => void) | undefined;
+  let sent = 0;
+  let gone: Error | undefined;
+  const exited = new Promise<void>(resolve => {
+    const end = (why: string): void => {
+      gone ??= new Error(why);
+      for (const waiter of waiting.values()) waiter.reject(gone);
+      waiting.clear();
+      resolve();
+    };
+    child.once('error', error => end(`${program} could not be started: ${error.message}`));
+    child.once('exit', code => end(`${program} ended${code === null ? '' : `, with ${code}`}.`));
+  });
+  createInterface({ input: child.stdout, crlfDelay: Infinity }).on('line', line => {
+    let message: unknown;
+    try {
+      message = JSON.parse(line);
+    } catch {
+      return; // A line that is not JSON is not the binding's.
+    }
+    if (message === null || typeof message !== 'object' || Array.isArray(message)) return;
+    const group = message as JsonGroup;
+    const waiter = typeof group.id === 'string' ? waiting.get(group.id) : undefined;
+    if (waiter === undefined) return notice?.(group);
+    waiting.delete(group.id as string);
+    waiter.resolve(group);
+  });
+  child.stdin.on('error', () => { /* the program went: its exit says so */ });
+  return {
+    call: (_context, message) => new Promise<JsonGroup>((resolve, reject) => {
+      if (gone !== undefined) return reject(gone);
+      const id = typeof message.id === 'string' ? message.id : `m-${++sent}`;
+      waiting.set(id, { resolve, reject });
+      child.stdin.write(`${JSON.stringify({ ...message, id })}\n`);
+    }),
+    listen: taker => { notice = taker; },
+    close: async () => {
+      child.stdin.end();
+      await exited;
+    },
+  };
 }

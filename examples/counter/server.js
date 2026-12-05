@@ -1,9 +1,11 @@
 // A server that has endpoints of its own, with the counter's scenes added
 // beside them under /libretto, and in its own OpenAPI document and Swagger UI,
-// and the counter for a model's host at /mcp, on http://127.0.0.1:8790, or the
-// port PORT says. The server, who is asking and everything else are its own.
+// the counter for a model's host at /mcp, and as messages at /messages, on
+// http://127.0.0.1:8790, or the port PORT says. The server, who is asking and
+// everything else are its own.
 import {createServer} from 'node:http'
-import {http, libretto, mcp, resources, swaggerUI} from '@viliai/libretto'
+import {http, libretto, mcp, messages, resources, swaggerUI}
+    from '@viliai/libretto'
 import scenes from './app.js'
 
 const
@@ -18,6 +20,8 @@ const
         mcp({name: 'counter', version: '1'}),
         http({path: '/mcp'}),
     ),
+
+    byMessage = app.handler(messages(), http({path: '/messages'})),
 
     // The server's own OpenAPI document, the counter's paths put beside its
     // own, each under the handler's base.
@@ -61,8 +65,8 @@ const
                 return res.writeHead(401, headers).end(said)
             }
 
-            // Libretto answers what is under /libretto and at /mcp, and
-            // nothing else.
+            // Libretto answers what is under /libretto, at /mcp and at
+            // /messages, and nothing else.
             const
                 request = {
                     method: req.method,
@@ -73,6 +77,7 @@ const
                 answer =
                     await handle(context, request)
                     ?? await model(context, request)
+                    ?? await byMessage(context, request)
 
             if (!answer)
                 return res.writeHead(404).end()
@@ -89,6 +94,7 @@ server.listen(port, '127.0.0.1', () => {
     console.log('Its OpenAPI document is on ' + at + '/openapi.json')
     console.log('Swagger UI for all of it is on ' + at + '/docs')
     console.log('A model\'s host reaches it on ' + at + '/mcp')
+    console.log('Its messages are on ' + at + '/messages')
     if (handle.swagger)
         console.log('Swagger UI for the counter alone is on '
             + at + handle.swagger)
