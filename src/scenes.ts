@@ -37,13 +37,19 @@ export type Handler<Context> = (context: Context) => Tree | Promise<Tree>;
 
 /** What a scene says beyond its name and handler. */
 export type SceneOptions = {
-  /** Where the scene is read and acted on: `/` and its name where it is not given. `/` is the app's root. */
+  /**
+   * Where the scene is read and acted on: `/` and its name where it is not given. The scene named `home` is at `/`,
+   * the app's root; an app with no scene of that name has nothing there.
+   */
   readonly address?: string;
   /** The context's JSON Schema: what the handler is given. A scene without one has no shape known ahead. */
   readonly context?: JsonGroup;
 };
 
 const NAME = /^[a-z0-9-]+(\/[a-z0-9-]+)*$/;
+
+/** The name of the scene at the app's root. */
+const HOME = 'home';
 
 /** A scene: a name, an address, what it holds now, and the schema of what it is given. */
 export class Scene<Context = unknown> {
@@ -54,7 +60,7 @@ export class Scene<Context = unknown> {
 
   constructor(name: string, handler: Handler<Context>, options: SceneOptions = {}) {
     if (!NAME.test(name)) throw new Error(`A scene's name is words of a-z, 0-9 and "-", joined by "/": ${JSON.stringify(name)} is not.`);
-    const address = options.address ?? `/${name}`;
+    const address = options.address ?? (name === HOME ? '/' : `/${name}`);
     if (address !== '/' && !(address.startsWith('/') && NAME.test(address.slice(1)))) throw new Error(`A scene's address is "/" or "/" and words of a-z, 0-9 and "-", joined by "/": ${JSON.stringify(address)} is not.`);
     if (options.context !== undefined && (options.context === null || typeof options.context !== 'object' || Array.isArray(options.context))) throw new Error('A scene\'s context is a JSON Schema, an object.');
     this.name = name;

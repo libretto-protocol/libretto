@@ -26,7 +26,7 @@ export const
             }),
             incrementScene,
             decrementScene,
-        }), {address: '/', context: CONTEXT}),
+        }), {context: CONTEXT}),
 
     incrementScene =
         scene('increment', () => ({
