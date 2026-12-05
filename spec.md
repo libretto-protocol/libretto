@@ -305,7 +305,7 @@ RFC 6902 does much of this and is not used, for three reasons. It names an item 
 
 ## 6. Requests
 
-There are three requests: read, act and check. Each is described here by its members. A binding says how they travel (section 8).
+Three requests are always there: read, act and check. A server MAY answer three more: watch (6.8), and scenes and shape (6.9); its binding says how a reader learns that it does not. Each request is described here by its members. A binding says how they are written (section 8).
 
 Every request is made as one seat. A server answers a seat only what that seat may see, and takes from it only what that seat may do.
 
@@ -520,6 +520,59 @@ One more thing is expected, and a binding SHOULD leave room for it. It is not pa
 
 - **An answer of nothing:** a seat saying that it has read a version and does nothing, for a server that steps only when the seats it asked have answered, as a test's clock does.
 
+### 6.8 Watch
+
+A watch asks to be told each time a scene changes, for as long as the seat wants, with no read sent again.
+
+| Member | |
+| --- | --- |
+| `address` | The scene to watch. |
+
+It is answered at once as a read without `since` is (6.1): the whole tree, another address, or a refusal. Each time the scene's version moves after that, the server sends the seat a **notice**, unasked: the answer a read of the address would be given now. The watch lasts until the seat stops it, or until the binding's connection ends.
+
+Rules:
+
+- A notice is sent only where the version moved, and each notice names a version the seat was not told before. A server MAY send a difference from the version it last told (5.2) in place of the whole tree, and a reader MUST accept either.
+- Notices of one watch come in the order of the versions they name.
+- A watch whose first answer is not a tree (a refusal, another address) watches nothing, and needs no stopping.
+- A notice is what the watching seat may see, as any answer is.
+- A server that offers watches tells a watch of every change it knows of: an action taken by any seat, and a change from outside the app's seats, such as a clock or another program, where it knows of it.
+- Where the scene can no longer be read by the seat, the notice is that read's answer, a refusal or another address. The watch goes on: where the scene can be read again, the next notice is its tree.
+- Only a binding that lets the server send what is not asked for carries a watch (section 8). Elsewhere a reader that follows a scene reads it again, with `since` and `wait` where the server holds reads.
+
+A watch says nothing of `busy` (6.4): a scene that is busy and changes nothing sends no notice.
+
+### 6.9 The scenes and their shapes
+
+Two requests describe an app rather than one scene. Neither has members, and neither is made as a seat: what they answer is the same for every seat.
+
+**Scenes** lists the scenes a reader can open by an address known ahead, each by a name and its address:
+
+```json
+{ "scenes": [{ "name": "home", "address": "/" }, { "name": "increment", "address": "/increment" }] }
+```
+
+It is not every address the app answers: a scene whose address carries a value (`/orders/42`) is reached by a link, not listed. A listed scene may still be refused to a seat. A name is a word for a program, such as a function's name in a reader's code, and is unique in the list.
+
+**Shape** says, for each listed scene, what its tree can ever hold and offer:
+
+```json
+{ "shape": [{ "name": "increment", "address": "/increment", "tree": { "type": "object", … }, "actions": { "increment": { "path": ["increment"], "input": { … } } } }] }
+```
+
+| Member of a scene's shape | |
+| --- | --- |
+| `name`, `address` | As `scenes` gives them. |
+| `tree` | A JSON Schema of the scene's tree as section 4 writes it, with each action and named part as an object whose `$` is a constant. |
+| `actions` | Each action the scene can ever offer, by a key made of its path's steps joined by `.`, with `[]` after a list's key where a row's `id` is: `items[].remove`. Each has `path`, its steps with `null` where a row's `id` goes, and the fields an action says of itself (3.4) but `off`, which only the tree can say, now. |
+| `unknown` | In place of `tree` and `actions`, where the server cannot say the scene's shape ahead: why, as a sentence. |
+
+Rules:
+
+- **The shape is the same for every seat.** It says what could exist, never what a seat may do: a server refuses what a seat may not do whatever the shape showed. So an app keeps out of a shape what is not for all to know.
+- Every tree a server gives at a scene's address fits that scene's shape, where it has one.
+- A reader uses the shape to know a scene before reading it: to make a typed client, an API's document, or a list of tools.
+
 ## 7. The named parts
 
 Each is a group with the members below. A named part MAY hold other members, which are the app's own.
@@ -603,13 +656,12 @@ A link is state. Opening it is a read of its address (6.1) and changes nothing. 
 
 ## 8. Bindings
 
-A binding says how the requests of section 6 are written; a transport carries what it writes. A binding of messages, such as the Model Context Protocol's, rides any transport that carries them: a process's input and output, HTTP, a socket. A binding written in HTTP's own methods, paths and statuses rides only HTTP. Each binding is a document of its own. Three are intended, and all three are written, as working drafts: [bindings/http.md](bindings/http.md), [bindings/mcp.md](bindings/mcp.md) and [bindings/webmcp.md](bindings/webmcp.md).
+A binding says how the requests of section 6 are written; a transport carries what it writes. A binding of messages rides any transport that carries them: a process's input and output, HTTP, a socket. A binding written in HTTP's own methods, paths and statuses rides only HTTP. Each binding is a document of its own, a working draft:
 
-- **HTTP:** an address is a resource. A read is a `GET`, an act is a `POST`, and a refusal maps to a problem document (RFC 9457). A scene's changes may be followed as an event stream. An app that declares its routes may also be offered as a plain web API with an OpenAPI document; that form is not written.
-- **The Model Context Protocol:** four tools that are the same in every app carry the three requests, and a scene's state is what a tool answers. A scene whose address is known ahead may also offer its actions as tools of their own, each with its `input` as the tool's schema, an action in a row being one tool for its list.
-- **WebMCP:** a page registers the open scene's actions as its tools, and takes them back as the scene changes, beside three that are always there: read the scene, open another, and act by a path.
-
-A description of everything an app could ever show (its addresses, each scene's state as a schema, each action's signature) would let a binding offer a fixed list of tools and a generated API document. It is not part of version 0.
+- **[Messages](bindings/messages.md):** each request a JSON object named by its one member, `{"id": 1, "read": {"address": "/"}}`, and each answer the protocol's own with the request's `id`. It carries every request of section 6, a watch's notices included where its transport can send them.
+- **[HTTP](bindings/http.md):** a scene is a resource at its address, read with a `GET`, and each of its actions a resource under it, taken with a `POST` whose body is the action's arguments. A refusal is a problem document (RFC 9457). An OpenAPI document is made from the scenes' shapes (6.9).
+- **[The Model Context Protocol](bindings/mcp.md):** four tools that are the same in every app carry read, act and check, so that a model in any host reads a scene and acts in it.
+- **[WebMCP](bindings/webmcp.md):** a page registers the open scene's actions as its tools, and takes them back as the scene changes, beside three that are always there: read the scene, open another, and act by a path.
 
 ## 9. Conformance
 
@@ -617,7 +669,8 @@ A server conforms when:
 
 - every tree it gives fits section 3 and is written as section 4 says;
 - every difference it gives, applied to the tree at the version it starts from, gives the tree at the version it names, but for the place of a key that reads as a whole number;
-- it answers read, act and check as section 6 says.
+- it answers read, act and check as section 6 says, and watch, scenes and shape as 6.8 and 6.9 say where it answers them;
+- every tree it gives at a scene's address fits that scene's shape, where it gives one.
 
 A reader conforms when:
 
