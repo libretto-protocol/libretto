@@ -1,7 +1,8 @@
 /**
  * Scenes, and their endpoints over HTTP. A scene is a name and a handler: what the scene holds now, for a context the
  * app makes (who is asking, say). `toHTTP` turns scenes into endpoints, a `GET` and a `POST` for each, which the app
- * calls from its own server: who is asking, which routes are served and how a body is read stay the app's.
+ * calls from its own server: who is asking, which routes are served and how a body is read stay the app's. An
+ * endpoint answers with the response as plain values, which the app writes, changing its status where it wants.
  *
  * An endpoint remembers nothing. A version is made from the tree's content, so an action on a version that is no
  * longer the scene's is still refused; a read is answered whole, and at once.
@@ -40,8 +41,6 @@ export const scene = <Context>(name: string, handler: Handler<Context>): Scene<C
 export type EndpointRequest = {
   readonly body?: string;
   readonly headers?: { readonly [name: string]: string | readonly string[] | undefined };
-  /** The status a read is answered with. 200 where it is not given. An action's answer has a status of its own. */
-  readonly status?: number;
 };
 
 export type EndpointResponse = [status: number, headers: { readonly [name: string]: string }, body: string];
@@ -69,9 +68,9 @@ async function build<Context>(scene: Scene<Context>, context: Context): Promise<
   return { tree, json, version: versionOf(json) };
 }
 
-const read = <Context>(scene: Scene<Context>): Endpoint<Context> => async (context, request = {}) => {
+const read = <Context>(scene: Scene<Context>): Endpoint<Context> => async context => {
   const { json, version } = await build(scene, context);
-  return [request.status ?? 200, { 'content-type': JSON_TYPE, etag: tagOf(version), 'cache-control': 'private, no-cache' }, JSON.stringify({ version, tree: json })];
+  return [200, { 'content-type': JSON_TYPE, etag: tagOf(version), 'cache-control': 'private, no-cache' }, JSON.stringify({ version, tree: json })];
 };
 
 const act = <Context>(scene: Scene<Context>): Endpoint<Context> => async (context, request = {}) => {

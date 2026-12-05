@@ -15,11 +15,11 @@ const
                 context = {userName},
                 endpoint = endpoints[req.method + ' ' + req.url]
 
-            if (userName === 'Jar Jar')
-                return send(res, await endpoints['GET /unauthorized'](
-                    context,
-                    {status: 401},
-                ))
+            if (userName === 'Jar Jar') {
+                const [, headers, body] =
+                    await endpoints['GET /unauthorized'](context)
+                return res.writeHead(401, headers).end(body)
+            }
 
             if (!endpoint)
                 return res.writeHead(404).end()
