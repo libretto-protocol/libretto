@@ -4,9 +4,10 @@
  * that takes it, each link to another of the app's scenes a function that opens that scene. Every action goes through
  * the calls, so through the same checks as one sent over HTTP.
  *
- * A live scene is the scene as it was read: an action answers what the protocol answers, and the scene is read again
- * to see what changed. An action is taken on the version that was read, so one taken after the scene changed is
- * refused as `stale`.
+ * An open scene stays current with what it does: after each of its actions, taken or refused, the scene is read again
+ * and the object is brought up to date in place, its groups and rows too, a row matched by its `id`, so a reference to
+ * any of them still holds. An action is taken on the scene as it is when the action arrives, not on the version last
+ * read, so it is never refused as `stale`. What others change shows after the scene's next action.
  */
 import { MARK } from './apply.ts';
 import { isList, isObject, partName } from './json.ts';
@@ -23,28 +24,82 @@ export class Refused extends Error {
   }
 }
 
-/** Opens the scene at `address` as live objects. A refused read throws `Refused`; a scene that moved is followed. */
-async function live<Context>(calls: Calls<Context>, context: Context, address: string): Promise<Live> {
-  const answer = await calls.read(context, { address }) as ReadAnswer & JsonGroup;
-  if (typeof answer.moved === 'string') return live(calls, context, answer.moved);
-  if (typeof answer.version !== 'string') throw new Refused(answer.sentence as string, answer.code as string | undefined);
-  const at = answer.version;
-
-  const alive = (node: Json, path: Path): unknown => {
-    if (isList(node)) return node.map((item, index) => alive(item, [...path, isObject(item) && typeof item.id === 'string' ? item.id : String(index)]));
-    if (!isObject(node)) return node;
-    const name = node[MARK] === 'action' ? 'action' : partName(node);
-    if (name === 'action') return (input?: JsonGroup): Promise<ActAnswer> => calls.act(context, { address, path, at, ...(input === undefined ? {} : { input }) });
-    if (name === 'link' && typeof node.to === 'string' && node.to.startsWith('/')) return () => live(calls, context, node.to as string);
-    const out: { [key: string]: unknown } = {};
-    for (const key of Object.keys(node)) if (key !== MARK) out[key] = alive(node[key] as Json, [...path, key]);
-    return out;
-  };
-  return alive(answer.tree as Json, []) as Live;
-}
-
 /** An open scene: its state as values, its actions and links as functions. */
 export type Live = { readonly [key: string]: unknown };
+
+type Group = { [key: string]: unknown };
+
+/** Reads a scene's tree. A refused read throws `Refused`; a scene that moved is followed. */
+async function readTree<Context>(calls: Calls<Context>, context: Context, address: string): Promise<{ address: string; tree: Json }> {
+  const answer = await calls.read(context, { address }) as ReadAnswer & JsonGroup;
+  if (typeof answer.moved === 'string') return readTree(calls, context, answer.moved);
+  if (typeof answer.version !== 'string') throw new Refused(answer.sentence as string, answer.code as string | undefined);
+  return { address, tree: answer.tree as Json };
+}
+
+/** What a node of a tree is, for a live object. */
+const kindOf = (node: Json): 'value' | 'list' | 'group' | 'action' | 'link' => {
+  if (isList(node)) return 'list';
+  if (!isObject(node)) return 'value';
+  if (node[MARK] === 'action') return 'action';
+  return partName(node) === 'link' && typeof node.to === 'string' && node.to.startsWith('/') ? 'link' : 'group';
+};
+
+/** A row's step in a path: its `id`, or its place where it has none. */
+const stepOf = (item: unknown, index: number): string =>
+  isObject(item as Json) && typeof (item as Group).id === 'string' ? (item as Group).id as string : String(index);
+
+/** Opens the scene at `address` as live objects. */
+async function live<Context>(calls: Calls<Context>, context: Context, address: string): Promise<Live> {
+  const first = await readTree(calls, context, address);
+  const at = first.address;
+  const root: Group = {};
+
+  const act = async (path: Path, input?: JsonGroup): Promise<ActAnswer> => {
+    const answer = await calls.act(context, { address: at, path, ...(input === undefined ? {} : { input }) });
+    update(root, (await readTree(calls, context, at)).tree, []);
+    return answer;
+  };
+
+  /** A node as live: a value as it is, an action or a link as a function, a group or a list as a new object. */
+  const fresh = (node: Json, path: Path): unknown => {
+    const kind = kindOf(node);
+    if (kind === 'value') return node;
+    if (kind === 'action') return (input?: JsonGroup): Promise<ActAnswer> => act(path, input);
+    if (kind === 'link') return () => live(calls, context, (node as JsonGroup).to as string);
+    const made = kind === 'list' ? [] : {};
+    update(made, node, path);
+    return made;
+  };
+
+  /** What `node` is at `path` as live, reusing `kept` where it is the same kind: an object updated, a function as it is. */
+  const into = (kept: unknown, node: Json, path: Path): unknown => {
+    const kind = kindOf(node);
+    if ((kind === 'action' || kind === 'link') && typeof kept === 'function') return kept;
+    if ((kind === 'group' || kind === 'list') && typeof kept === 'object' && kept !== null && Array.isArray(kept) === (kind === 'list')) {
+      update(kept, node, path);
+      return kept;
+    }
+    return fresh(node, path);
+  };
+
+  /** Brings a live group or list up to date with `node`, in place. */
+  function update(was: unknown, node: Json, path: Path): void {
+    if (Array.isArray(was)) {
+      const byStep = new Map(was.map((item, index) => [stepOf(item, index), item]));
+      const now = (node as Json[]).map((item, index) => into(byStep.get(stepOf(item, index)), item, [...path, stepOf(item, index)]));
+      was.splice(0, was.length, ...now);
+      return;
+    }
+    const group = was as Group;
+    const members = node as JsonGroup;
+    for (const key of Object.keys(group)) if (!Object.prototype.hasOwnProperty.call(members, key)) delete group[key];
+    for (const key of Object.keys(members)) if (key !== MARK) group[key] = into(group[key], members[key] as Json, [...path, key]);
+  }
+
+  update(root, first.tree, []);
+  return root;
+}
 
 /** Scenes as live objects: for each scene, by its name, a function that opens it for a context. */
 export function toLive<Context>(scenes: readonly Scene<Context>[]): { readonly [name: string]: (context: Context) => Promise<Live> } {

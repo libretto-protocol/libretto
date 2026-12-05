@@ -54,7 +54,9 @@ const shell = (app: unknown): void => {
   type Done = (error: Error | null, result: [string[], string]) => void;
   const shown = repl as unknown as { completer: (line: string, done: Done) => void };
   const complete = shown.completer;
-  shown.completer = (line, done) => complete.call(repl, line, (error, [found, part]) => done(error, [ownOnly(found), part]));
+  // Node's completer takes `await app.inc` for one word; what follows the last `await` is completed instead.
+  shown.completer = (line, done) => complete.call(repl, line.replace(/^[^]*\bawait\s+/, ''), (error, [found, part]) =>
+    done(error, [ownOnly(found), part]));
 };
 
 /** Completions without what every object has. An empty string parts groups of them, and is kept only between two. */
