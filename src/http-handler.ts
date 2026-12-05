@@ -35,8 +35,16 @@ export type HTTPRequest = {
 
 export type HTTPResponse = [status: number, headers: { readonly [name: string]: string }, body: string];
 
-/** The app over HTTP: the response to a request, or undefined where its path is none of the app's. */
-export type HTTPHandler<Context> = (context: Context, request: HTTPRequest) => Promise<HTTPResponse | undefined>;
+/**
+ * The app over HTTP: the response to a request, or undefined where its path is none of the app's. It also says the
+ * paths it serves beside the scenes, where it serves them, for the server to tell where they are: Swagger UI, the
+ * OpenAPI document, and MCP.
+ */
+export type HTTPHandler<Context> = ((context: Context, request: HTTPRequest) => Promise<HTTPResponse | undefined>) & {
+  readonly swagger?: string;
+  readonly openapi?: string;
+  readonly mcp?: string;
+};
 
 export type HTTPHandlerOptions = {
   /**
@@ -148,7 +156,7 @@ export function toHTTPHandler<Context>(protocol: Protocol<Context>, options: HTT
     return found;
   };
 
-  return async (context, request) => {
+  const handle = async (context: Context, request: HTTPRequest): Promise<HTTPResponse | undefined> => {
     const method = request.method.toUpperCase();
     const full = request.path.split('?')[0] as string;
     // Only what is under the base is the app's; the base itself is its root.
@@ -210,4 +218,8 @@ export function toHTTPHandler<Context>(protocol: Protocol<Context>, options: HTT
     if (answer.taken !== true) return refusal(answer);
     return [200, { 'content-type': JSON_TYPE, etag: tagOf(answer.version as string) }, json(answer)];
   };
+  return Object.assign(handle, {
+    ...(options.swagger === true ? { swagger: `${base}${SWAGGER_PAGE}`, openapi: `${base}${OPENAPI}` } : {}),
+    ...(mcp === undefined ? {} : { mcp: `${base}${MCP}` }),
+  });
 }

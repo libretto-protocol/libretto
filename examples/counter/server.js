@@ -8,7 +8,7 @@ import scenes from './app.js'
 
 const
     app = libretto(scenes),
-    handle = app.toHTTPHandler({base: '/libretto'}),
+    handle = app.toHTTPHandler({swagger: true, base: '/libretto'}),
 
     // The server's own OpenAPI document, the counter's paths put beside its
     // own, each under /libretto.
@@ -63,7 +63,9 @@ const
 
 const port = Number(process.env.PORT ?? 8790)
 
-server.listen(port, '127.0.0.1', () => console.log(
-    'The server is on http://127.0.0.1:' + port
-        + ', the counter under /libretto',
-))
+server.listen(port, '127.0.0.1', () => {
+    const at = 'http://127.0.0.1:' + port
+    console.log('The server is on ' + at + ', the counter under /libretto')
+    if (handle.swagger)
+        console.log('Swagger UI is on ' + at + handle.swagger)
+})
