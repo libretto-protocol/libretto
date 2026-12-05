@@ -6,6 +6,8 @@
  *     app.handler(resources(), http({ path }))     a binding as a function a server of one's own calls
  *     app.handler(mcp({ name, version }), http({ path }))
  *     app.handler(messages())                      (context, message) → answer
+ *     await app.watch(context, { address }, answer => …)   → stop
+ *     await app.changed()                          reads every watched scene again
  *     await app.close()
  *
  * `libretto(scenes, { types })` gives the scenes the types their code says (`libretto types`).
@@ -28,7 +30,7 @@ export interface Libretto<Context> extends Protocol<Context> {
   handler(binding: Resources, http?: HTTPMount): ResourcesHandler<Context>;
   handler(binding: MessageBinding<Context>, http: HTTPMount): HTTPHandler<Context>;
   handler(binding: MessageBinding<Context>): MessageHandler<Context>;
-  /** Ends what the app holds open. */
+  /** Ends what the app holds open: its watches, and under Node what it serves. */
   close(): Promise<void>;
 }
 
@@ -50,11 +52,13 @@ export function appOf<Context>(protocol: Protocol<Context>): Libretto<Context> {
     read: protocol.read,
     act: protocol.act,
     check: protocol.check,
+    watch: protocol.watch,
+    changed: protocol.changed,
     scenes: protocol.scenes,
     shape: protocol.shape,
     toObjects: () => toObjects(protocol),
     handler: handler as Libretto<Context>['handler'],
-    close: async () => {},
+    close: protocol.close,
   };
 }
 

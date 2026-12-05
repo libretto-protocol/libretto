@@ -67,12 +67,17 @@ export type Reply = { readonly action: 'accept' | 'decline' | 'cancel'; readonly
 export type Ask = (question: Question) => Promise<Reply>;
 
 /**
- * What a transport that keeps a connection gives the binding, for a client of a revision before 2026-07-28: a way to
- * send a request of the server's own and wait for its answer, and the capabilities the client declared when it began.
+ * What a transport that keeps a connection gives a binding: a way to send a message unasked, and to know when the
+ * connection ends; and for MCP's clients of a revision before 2026-07-28, a way to send a request of the server's own
+ * and wait for its answer, and the capabilities the client declared when it began.
  */
 export type Peer = {
   readonly request: (method: string, params: JsonGroup) => Promise<Json>;
   readonly capabilities: JsonGroup | undefined;
+  /** Sends a message unasked, such as a watched scene that changed. */
+  readonly send: (message: Json) => void;
+  /** Resolves once the connection has ended. */
+  readonly closed: Promise<void>;
 };
 
 const INPUT_REQUIRED = Symbol.for('libretto.mcp.inputRequired');

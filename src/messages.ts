@@ -10,6 +10,14 @@
  *     {"id": 3, "check": {"address": "/increment", "path": ["increment"], "input": {"step": 0}}}
  *     {"id": 4, "scenes": {}}             the scenes there are, by name and address
  *     {"id": 5, "shape": {}}              each scene's shape, known ahead
+ *     {"id": 6, "watch": {"address": "/increment"}}
+ *     {"id": 6, "version": "…", "tree": {…}}          the scene at once, and then, unasked, each time it changes:
+ *     {"watch": 6, "version": "…", "tree": {…}}
+ *     {"id": 7, "unwatch": {"watch": 6}}
+ *     {"id": 7, "stopped": true}
+ *
+ * A watch needs an `id`, which names it, and a transport that keeps a connection, such as stdio, to send what changes;
+ * its watches end with the connection.
  *
  * A message that is none of these is answered with `error`, a sentence.
  */
@@ -24,11 +32,24 @@ import type { ActRequest, CheckRequest, Json, JsonGroup, ReadRequest } from './t
  */
 export type MessageHandler<Context> = (context: Context, message: Json, peer?: Peer) => Promise<Json | undefined>;
 
-const REQUESTS = ['read', 'act', 'check', 'scenes', 'shape'] as const;
+const REQUESTS = ['read', 'act', 'check', 'watch', 'unwatch', 'scenes', 'shape'] as const;
 
 /** A protocol as messages. */
 export function messagesHandler<Context>(protocol: Protocol<Context>): MessageHandler<Context> {
-  return async (context, message) => {
+  // Each connection's watches, by their ids, as each id is written.
+  const watching = new WeakMap<Peer, Map<string, () => void>>();
+  const watchesOf = (peer: Peer): Map<string, () => void> => {
+    let found = watching.get(peer);
+    if (found === undefined) {
+      const made = new Map<string, () => void>();
+      watching.set(peer, made);
+      void peer.closed.then(() => { for (const stop of made.values()) stop(); made.clear(); });
+      found = made;
+    }
+    return found;
+  };
+
+  return async (context, message, peer) => {
     const id = isObject(message) && message.id !== undefined ? { id: message.id as Json } : {};
     const said = (answer: object): JsonGroup => ({ ...id, ...answer } as JsonGroup);
     if (!isObject(message)) return said({ error: 'A message is a JSON object, such as {"read": {"address": "/"}}.' });
@@ -38,9 +59,31 @@ export function messagesHandler<Context>(protocol: Protocol<Context>): MessageHa
     const request = message[kind];
     if (!isObject(request)) return said({ error: `"${kind}" holds an object, its request's members.` });
     if (kind === 'scenes') return said({ scenes: protocol.scenes });
+    if (kind === 'unwatch') {
+      const stop = peer === undefined ? undefined : watchesOf(peer).get(JSON.stringify(request.watch));
+      if (stop === undefined) return said({ error: '"unwatch" names a watch of this connection by its id: {"watch": 6}.' });
+      stop();
+      watchesOf(peer as Peer).delete(JSON.stringify(request.watch));
+      return said({ stopped: true });
+    }
     if (kind === 'shape') return said({ shape: await protocol.shape() });
     if (typeof request.address !== 'string') return said({ error: `"${kind}" names its scene by "address", such as "/".` });
     if (kind === 'read') return said(await protocol.read(context, request as ReadRequest));
+    if (kind === 'watch') {
+      if (peer === undefined) return said({ error: 'A watch needs a transport that keeps a connection, such as stdio.' });
+      if (!('id' in id)) return said({ error: 'A watch needs an "id", which names it.' });
+      const key = JSON.stringify(id.id);
+      const watches = watchesOf(peer);
+      if (watches.has(key)) return said({ error: `A watch of this connection is already named ${key}.` });
+      // The first answer is the request's; each after it is sent unasked, named by the watch.
+      let first: JsonGroup | undefined;
+      const stop = await protocol.watch(context, { address: request.address }, answer => {
+        if (first === undefined) first = said(answer);
+        else peer.send({ watch: id.id, ...answer } as JsonGroup);
+      });
+      if (first !== undefined && typeof first.version === 'string') watches.set(key, stop);
+      return first;
+    }
     if (!Array.isArray(request.path) || !request.path.every(step => typeof step === 'string')) {
       return said({ error: `"${kind}" names its action by "path", a list of strings such as ["increment"].` });
     }

@@ -1,15 +1,21 @@
 /**
- * A protocol as objects, as HTTP is a protocol over HTTP: `toObjects(protocol)` gives a function for each scene, by its
- * name, which opens it for a context, and the protocol itself as `$protocol`. An open scene holds its state as plain values, each action a function
- * that takes it, with `check` to ask whether it would be taken, each link to another of the app's scenes a function
- * that opens that scene. Every action goes through
- * the protocol, so through the same checks as one sent over HTTP.
+ * A protocol as objects: `toObjects(protocol)` gives a function for each scene, by its name, which opens it for a
+ * context; `$open(address, context)`, which opens any address; and the protocol itself as `$protocol`. An open scene
+ * holds its state as plain values, each action a function that takes it, with `check` to ask whether it would be
+ * taken, each link to another of the app's scenes a function that opens that scene. Every action goes through the
+ * protocol, so through the same checks as one sent over HTTP.
  *
- * An open scene stays current with what it does: after each of its actions, taken or refused, the scene is read again
- * and the object is brought up to date in place, its groups and rows too, a row matched by its `id`, so a reference to
- * any of them still holds. An action is taken on the scene as it is when the action arrives, not on the version last
- * read, so it is never refused as `stale`. What others change shows after the scene's next action, or once the scene's
- * `$refresh()` reads it again.
+ * An open scene watches itself: whenever its version moves, by its own action, another's, or `changed()`, the object is
+ * brought up to date in place, its groups and rows too, a row matched by its `id`, so a reference to any of them still
+ * holds. After one of its own actions it is up to date by the time the action answers. An action is taken on the scene
+ * as it is when the action arrives, not on the version last read, so it is never refused as `stale`.
+ *
+ * `$version` is the version it holds, and `$subscribe(callback)` calls back each time it changes, until the function
+ * it gives is called: what a framework needs to follow it (React's `useSyncExternalStore`).
+ *
+ * Opening an address that is open already for the same context gives the same object, counted; `$close()` gives it up,
+ * and the last to give it up stops its watch. Contexts are the same where their JSON is, or, where a context has no
+ * JSON, where they are one value.
  */
 import { MARK } from './apply.ts';
 import { isList, isObject, partName } from './json.ts';
@@ -31,13 +37,8 @@ export type Live = { readonly [key: string]: unknown };
 
 type Group = { [key: string]: unknown };
 
-/** Reads a scene's tree. A refused read throws `Refused`; a scene that moved is followed. */
-async function readTree<Context>(protocol: Protocol<Context>, context: Context, address: string): Promise<{ address: string; tree: Json }> {
-  const answer = await protocol.read(context, { address }) as ReadAnswer & JsonGroup;
-  if (typeof answer.moved === 'string') return readTree(protocol, context, answer.moved);
-  if (typeof answer.version !== 'string') throw new Refused(answer.sentence as string, answer.code as string | undefined);
-  return { address, tree: answer.tree as Json };
-}
+/** An open scene's own members beside its tree. A member's name starts with a letter, so none is called so. */
+type Own = { readonly $version: string; $subscribe(callback: () => void): () => void; $close(): void };
 
 /** What a node of a tree is, for a live object. */
 const kindOf = (node: Json): 'value' | 'list' | 'group' | 'action' | 'link' => {
@@ -51,22 +52,35 @@ const kindOf = (node: Json): 'value' | 'list' | 'group' | 'action' | 'link' => {
 const stepOf = (item: unknown, index: number): string =>
   isObject(item as Json) && typeof (item as Group).id === 'string' ? (item as Group).id as string : String(index);
 
-/** Opens the scene at `address` as live objects. */
-async function live<Context>(protocol: Protocol<Context>, context: Context, address: string): Promise<Live> {
-  const first = await readTree(protocol, context, address);
-  const at = first.address;
+/** What opens a scene, shared by every scene of one set of objects: the open ones, by address and context. */
+type Opener<Context> = { readonly protocol: Protocol<Context>; readonly open: (address: string, context: Context) => Promise<Live> };
+
+/** Opens the scene at `address` as live objects, watching it. A refused read throws `Refused`; a scene that moved is followed. */
+async function live<Context>(opener: Opener<Context>, context: Context, address: string, close: () => void, forget: () => void): Promise<Live & Own> {
+  const { protocol } = opener;
   const root: Group = {};
+  const callbacks = new Set<() => void>();
+  let version = '';
+  // What the watch said before the object was made: the first answer, or a newer one.
+  let ready = false;
+  let first: ReadAnswer & JsonGroup | undefined;
 
-  const refresh = async (): Promise<Live> => {
-    update(root, (await readTree(protocol, context, at)).tree, []);
-    return root;
-  };
+  const stop = await protocol.watch(context, { address }, given => {
+    const answer = given as ReadAnswer & JsonGroup;
+    if (!ready) { first = answer; return; }
+    // A scene that is no longer there keeps what it last held.
+    if (typeof answer.version !== 'string') return;
+    version = answer.version;
+    update(root, answer.tree as Json, []);
+    for (const callback of callbacks) callback();
+  });
+  const answer = first as ReadAnswer & JsonGroup;
+  // Where the scene moved, or is not there, nothing is open at this address.
+  if (typeof answer.moved === 'string') { stop(); forget(); return opener.open(answer.moved, context) as Promise<Live & Own>; }
+  if (typeof answer.version !== 'string') { stop(); forget(); throw new Refused(answer.sentence as string, answer.code as string | undefined); }
 
-  const act = async (path: Path, input?: JsonGroup): Promise<ActAnswer> => {
-    const answer = await protocol.act(context, { address: at, path, ...(input === undefined ? {} : { input }) });
-    await refresh();
-    return answer;
-  };
+  const act = (path: Path, input?: JsonGroup): Promise<ActAnswer> =>
+    protocol.act(context, { address, path, ...(input === undefined ? {} : { input }) });
 
   /** A node as live: a value as it is, an action or a link as a function, a group or a list as a new object. */
   const fresh = (node: Json, path: Path): unknown => {
@@ -75,10 +89,10 @@ async function live<Context>(protocol: Protocol<Context>, context: Context, addr
     if (kind === 'action') {
       const take = (input?: JsonGroup): Promise<ActAnswer> => act(path, input);
       // `check` says whether the action would be taken with these arguments, and does nothing.
-      take.check = (input?: JsonGroup): Promise<CheckAnswer> => protocol.check(context, { address: at, path, ...(input === undefined ? {} : { input }) });
+      take.check = (input?: JsonGroup): Promise<CheckAnswer> => protocol.check(context, { address, path, ...(input === undefined ? {} : { input }) });
       return take;
     }
-    if (kind === 'link') return () => live(protocol, context, (node as JsonGroup).to as string);
+    if (kind === 'link') return () => opener.open((node as JsonGroup).to as string, context);
     const made = kind === 'list' ? [] : {};
     update(made, node, path);
     return made;
@@ -109,24 +123,75 @@ async function live<Context>(protocol: Protocol<Context>, context: Context, addr
     for (const key of Object.keys(members)) if (key !== MARK) group[key] = into(group[key], members[key] as Json, [...path, key]);
   }
 
-  update(root, first.tree, []);
-  // `$refresh` reads the scene again, for what others changed. A member's name starts with a letter, so none is called
-  // so; it is not enumerable, so the scene prints as its tree.
-  Object.defineProperty(root, '$refresh', { value: refresh });
-  return root;
+  version = answer.version;
+  update(root, answer.tree as Json, []);
+  ready = true;
+  // The scene's own members are not enumerable, so it prints as its tree.
+  Object.defineProperties(root, {
+    $version: { get: () => version },
+    $subscribe: { value: (callback: () => void) => { callbacks.add(callback); return () => { callbacks.delete(callback); }; } },
+    $close: { value: () => close() },
+  });
+  stopOf.set(root, stop);
+  return root as Live & Own;
 }
 
-/** The objects of an app: a function for each scene, by its name, which opens it; and `$protocol`, which they use. */
-export type Objects<Context> = { readonly [name: string]: (context: Context) => Promise<Live> } & { readonly $protocol: Protocol<Context> };
+/** Each open scene's watch, stopped by its last user. */
+const stopOf = new WeakMap<object, () => void>();
+
+let counted = 0;
+
+/** A context as a key: its JSON, or where it has none, the value itself. */
+function keyOf(context: unknown, others: WeakMap<object, number>): string {
+  try {
+    return `json:${JSON.stringify(context, (_key, value: unknown) => {
+      if (typeof value === 'function' || typeof value === 'symbol' || typeof value === 'bigint') throw new Error('no JSON');
+      return value;
+    })}`;
+  } catch {
+    const value = context as object;
+    if (!others.has(value)) others.set(value, ++counted);
+    return `value:${others.get(value)}`;
+  }
+}
 
 /**
- * A protocol as objects: for each scene, by its name, a function that opens it for a context. `$protocol` is the
- * protocol underneath, for its requests as they are; no scene can be called so, as a scene's name starts with a
- * letter, and it is not enumerable, so the app prints as its scenes.
+ * The objects of an app: a function for each scene, by its name, which opens it; `$open`, which opens any address; and
+ * `$protocol`, which they use.
+ */
+export type Objects<Context> = { readonly [name: string]: (context: Context) => Promise<Live> } & {
+  readonly $open: (address: string, context: Context) => Promise<Live & Own>;
+  readonly $protocol: Protocol<Context>;
+};
+
+/**
+ * A protocol as objects: for each scene, by its name, a function that opens it for a context, and `$open` for any
+ * address. `$protocol` is the protocol underneath, for its requests as they are. Neither can be a scene's name, as a
+ * scene's name starts with a letter, and neither is enumerable, so the app prints as its scenes.
  */
 export function toObjects<Context>(protocol: Protocol<Context>): Objects<Context> {
+  const open = new Map<string, { opened: Promise<Live & Own>; users: number }>();
+  const others = new WeakMap<object, number>();
+  const opener: Opener<Context> = {
+    protocol,
+    open: (address, context) => {
+      const key = `${address}\u0000${keyOf(context, others)}`;
+      const found = open.get(key);
+      if (found !== undefined) { found.users++; return found.opened; }
+      const close = (): void => {
+        const each = open.get(key);
+        if (each === undefined || --each.users > 0) return;
+        open.delete(key);
+        void each.opened.then(root => stopOf.get(root)?.(), () => {});
+      };
+      const opened = live(opener, context, address, close, () => { open.delete(key); });
+      open.set(key, { opened, users: 1 });
+      return opened;
+    },
+  };
   const opens: { [name: string]: (context: Context) => Promise<Live> } = {};
-  for (const { name, address } of protocol.scenes) opens[name] = context => live(protocol, context, address);
+  for (const { name, address } of protocol.scenes) opens[name] = context => opener.open(address, context);
+  Object.defineProperty(opens, '$open', { value: opener.open });
   Object.defineProperty(opens, '$protocol', { value: protocol });
-  return opens as Objects<Context>;
+  return opens as unknown as Objects<Context>;
 }

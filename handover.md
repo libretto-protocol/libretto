@@ -12,11 +12,11 @@
 
 1. Free the names: take the old layer out of the public API. **Done:** the old layer and its users are deleted (see section 2).
 2. The server side of the new API: `serve(binding, transport)` and `handler(binding, http?)`, with the bindings `resources`, `messages`, `mcp` and the transports `stdio`, `http`; `libretto(scenes)` becomes async, with `close()`. **Done** (section 3).
-3. Watching (live updates) in the protocol, `app.changed()`, and objects with `open(address)`, `$version`, `$subscribe`, and shared scenes.
+3. Watching (live updates) in the protocol, `app.changed()`, and objects with `open(address)`, `$version`, `$subscribe`, and shared scenes. **Done** (section 3).
 4. The client: `libretto(messages(), stdio([...]))` and `libretto(messages(), http(url))`, browser-safe for HTTP, with live objects over stdio; an SSH example.
 5. Later: a WebSocket or an event stream for live updates in browsers, `useScene` for React rebuilt, part reads.
 
-Steps 1 and 2 are done. Start with step 3. Show it and wait.
+Steps 1 to 3 are done. Start with step 4. Show it and wait.
 
 **Tests wait entirely.** Do nothing about tests: do not write, update, run or delete any, until the author says so. They will be designed at the very end. Remind the author of this in each reply ("Still waiting for your word: the tests."). The author's global instructions also require a twelve-point case before any test is committed.
 
@@ -60,6 +60,12 @@ await app.close()                                    // closes what it serves
 - **Gone from the public API:** `toHTTPHandler`, `toMCPHandler`, `toMessageHandler` and the `to…Server` methods; the internals are `resourcesHandler` (`src/resources.ts`, formerly `http-handler.ts`), `messagesHandler`, `mcpBinding`.
 - **The preview** combines handlers under its own server and swaps them on reload; over stdio it keeps `serveStdio` with a forwarding handler.
 - **The counter:** `mcp.js` is new (MCP over stdio as Ada).
+
+**Watching (step 3):**
+- **The protocol:** `watch(context, {address}, watcher) → Promise<stop>` tells the watcher the scene at once (before it resolves) and each time its version moves; `changed()` rereads every watch; `close()` stops them all. A taken act rereads every watch before it answers, so its notices go out before its answer. Rereads run one after another. A scene that is not there is told once and not watched.
+- **Messages:** `{"id": 6, "watch": {"address": …}}` answers the scene under its `id`, then sends `{"watch": 6, "version", "tree"}` unasked; `{"id": 7, "unwatch": {"watch": 6}}` → `{"id": 7, "stopped": true}`. A watch needs an `id` and a connection: `Peer` gained `send` and `closed`; stdio gives them, HTTP does not, so a watch over HTTP is refused. Watches end with the connection. MCP does not watch.
+- **Objects:** an open scene watches itself; `$open(address, context)` (with `$`, like `$protocol`, so no scene's name is taken; the handover said `open`), `$version`, `$subscribe(callback) → off`, `$close()`. One address and context share one counted object; contexts match by JSON, or by identity where they have none. `$refresh` is gone.
+- **Not done:** the spec's section 6 does not define `watch` yet.
 
 **Scenes** (`src/scenes.ts`):
 - `scene(name, handler, {address, context, inputs})`. Not generic on purpose: a generic call made two scenes that link to each other need a type annotation in TypeScript.

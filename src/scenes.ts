@@ -145,17 +145,30 @@ export function withTypes<Context>(scenes: readonly Scene<Context>[], types: Typ
 /** A scene as a protocol knows it: its name and its address. */
 export type SceneOf = { readonly name: string; readonly address: string };
 
+/** What a watch is told: the scene as a read answers it, at once and each time its version moves. */
+export type Watcher = (answer: ReadAnswer) => void;
+
 /**
  * The protocol's requests as calls: a read of a scene, an act on one of its actions, and a check of whether an act
- * would be refused, which does nothing; and the scenes there are.
+ * would be refused, which does nothing; a watch of a scene; and the scenes there are.
  */
 export interface Protocol<Context> {
   read(context: Context, request: ReadRequest): Promise<ReadAnswer>;
   act(context: Context, request: ActRequest): Promise<ActAnswer>;
   check(context: Context, request: CheckRequest): Promise<CheckAnswer>;
+  /**
+   * Watches a scene, as one context: `watcher` is given the scene at once, before this resolves, and again each time
+   * its version moves, until the watch is stopped with what this resolves to. A scene is read again after every action
+   * taken through the protocol, before the act answers, and on `changed()`.
+   */
+  watch(context: Context, request: { readonly address: string }, watcher: Watcher): Promise<() => void>;
+  /** Reads every watched scene again, for a change from outside the protocol: a timer, another process, a database. */
+  changed(): Promise<void>;
   readonly scenes: readonly SceneOf[];
   /** Each scene's shape, known ahead (shape.ts), or why it has none. */
   shape(): Promise<readonly SceneShape[]>;
+  /** Stops every watch. */
+  close(): Promise<void>;
 }
 
 /** A tree as written, which must be Libretto's. */
@@ -235,17 +248,56 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
   };
   const gone = (address: string): Refusal => ({ sentence: `There is no scene at ${address}.`, code: 'gone' });
 
+  const read = async (context: Context, address: string): Promise<ReadAnswer> => {
+    const found = byAddress.get(address);
+    if (found === undefined) return gone(address);
+    const { json, version } = await build(found, context);
+    return { version, tree: json };
+  };
+
+  // The watches, each with the version it was last told. Rereads run one after another, so a watcher is never told an
+  // older scene after a newer one.
+  type Watch = { readonly context: Context; readonly address: string; readonly watcher: Watcher; told: string | undefined };
+  const watches = new Set<Watch>();
+  let rereading: Promise<void> = Promise.resolve();
+  const versionIn = (answer: ReadAnswer): string | undefined => 'version' in answer ? answer.version : undefined;
+  const reread = (): Promise<void> => {
+    const run = async (): Promise<void> => {
+      await Promise.all([...watches].map(async each => {
+        const answer = await read(each.context, each.address);
+        const version = versionIn(answer);
+        if (!watches.has(each) || version === each.told) return;
+        each.told = version;
+        each.watcher(answer);
+      }));
+    };
+    rereading = rereading.then(run, run);
+    return rereading;
+  };
+
   return {
     scenes: scenes.map(({ name, address }) => ({ name, address })),
 
     shape: async () => Promise.all(scenes.map(async each => (await shapeOf(each)).shape)),
 
-    async read(context, request) {
-      const found = byAddress.get(request.address);
-      if (found === undefined) return gone(request.address);
-      const { json, version } = await build(found, context);
-      return { version, tree: json };
+    read: (context, request) => read(context, request.address),
+
+    async watch(context, request, watcher) {
+      const answer = await read(context, request.address);
+      // A scene that is not there is told so once, and not watched.
+      if (versionIn(answer) === undefined) {
+        watcher(answer);
+        return () => {};
+      }
+      const watch: Watch = { context, address: request.address, watcher, told: versionIn(answer) };
+      watches.add(watch);
+      watcher(answer);
+      return () => { watches.delete(watch); };
     },
+
+    changed: reread,
+
+    close: async () => { watches.clear(); },
 
     async act(context, request) {
       const judged = await judge(context, request.address, request.path, request.input, request.at);
@@ -254,6 +306,7 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
       if (typeof action.attached !== 'function') throw new Error(`The action at ${JSON.stringify(request.path)} of ${scene.name} has nothing that does it.`);
       const value = await (action.attached as (input: JsonGroup) => Built | void | Promise<Built | void>)(input);
       const now = await build(scene, context);
+      await reread();
       return { taken: true, version: now.version, ...(value === undefined ? {} : { value: toJson(value) }) };
     },
 

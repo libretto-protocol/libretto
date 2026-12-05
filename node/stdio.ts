@@ -43,7 +43,12 @@ export function serveStdio(handle: (message: Json, peer: Peer) => Promise<Json |
   const waiting = new Map<string, { resolve: (result: Json) => void; reject: (error: Error) => void }>();
   let sent = 0;
   let capabilities: JsonGroup | undefined;
+  const lines = createInterface({ input, crlfDelay: Infinity });
+  let ended = (): void => {};
+  const closed = new Promise<void>(resolve => { ended = resolve; });
   const peer: Peer = {
+    send: write,
+    closed,
     request: (method, params) => new Promise<Json>((resolve, reject) => {
       const id = `libretto-${++sent}`;
       waiting.set(id, { resolve, reject });
@@ -91,20 +96,17 @@ export function serveStdio(handle: (message: Json, peer: Peer) => Promise<Json |
     if (answer !== undefined) write(answer);
   };
 
-  const lines = createInterface({ input, crlfDelay: Infinity });
-  const closed = new Promise<void>(resolve => {
-    lines.on('line', line => {
-      if (line.trim() === '') return;
-      const taken = take(line);
-      pending.add(taken);
-      void taken.finally(() => pending.delete(taken));
-    });
-    lines.on('close', () => {
-      // No answer can come any more to a request of the server's own.
-      for (const waiter of waiting.values()) waiter.reject(new Error('The client went before it answered.'));
-      waiting.clear();
-      void Promise.allSettled([...pending]).then(() => resolve());
-    });
+  lines.on('line', line => {
+    if (line.trim() === '') return;
+    const taken = take(line);
+    pending.add(taken);
+    void taken.finally(() => pending.delete(taken));
+  });
+  lines.on('close', () => {
+    // No answer can come any more to a request of the server's own.
+    for (const waiter of waiting.values()) waiter.reject(new Error('The client went before it answered.'));
+    waiting.clear();
+    void Promise.allSettled([...pending]).then(() => ended());
   });
   return { closed, close: () => { lines.close(); return closed; } };
 }
