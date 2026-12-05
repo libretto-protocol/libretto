@@ -8,8 +8,11 @@ import {libretto} from '@viliai/libretto'
 import scenes from './app.ts'
 import types from './app.types.json' with {type: 'json'}
 
-await libretto(scenes, {types}).toHTTPServer({
+const {url, swagger} = await libretto(scenes, {types}).toHTTPServer({
     context: req => ({userName: req.headers.authorization ?? 'stranger'}),
     port: Number(process.env.PORT ?? 8798),
     swagger: true,
 })
+
+console.log('The counter is on ' + url)
+console.log('Swagger UI is on ' + swagger)

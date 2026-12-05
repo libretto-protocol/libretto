@@ -26,11 +26,20 @@ export type HTTPServerOptions<Context> = HTTPHandlerOptions & {
   readonly socket?: string;
 };
 
+/** Where a server listens, once it does: its address, and Swagger UI's and MCP's where they are served. */
+export type HTTPServerStarted = {
+  readonly server: Server;
+  readonly url: string;
+  readonly swagger?: string;
+  readonly mcp?: string;
+};
+
 /**
  * A protocol over HTTP, as a server of its own: its handler (`toHTTPHandler`), each request made with the context
- * `context` gives, and 404 for a path that is none of the app's. It answers once the server listens.
+ * `context` gives, and 404 for a path that is none of the app's. It answers where it listens once it does, and fails
+ * where it cannot, a port another server holds for one.
  */
-export function toHTTPServer<Context>(protocol: Protocol<Context>, options: HTTPServerOptions<Context>): Promise<Server> {
+export function toHTTPServer<Context>(protocol: Protocol<Context>, options: HTTPServerOptions<Context>): Promise<HTTPServerStarted> {
   if ((options.port === undefined) === (options.socket === undefined)) throw new Error('Give a port or a socket, and not both.');
   const handle = toHTTPHandler(protocol, options);
   const server = createServer(async (req, res) => {
@@ -40,9 +49,17 @@ export function toHTTPServer<Context>(protocol: Protocol<Context>, options: HTTP
     const [status, headers, said] = answer;
     res.writeHead(status, headers).end(said);
   });
+  const base = options.base ?? '';
+  const url = options.socket !== undefined ? `unix:${options.socket}:${base === '' ? '/' : base}` : `http://${options.host ?? '127.0.0.1'}:${options.port}${base}`;
+  const under = (path: string): string => options.socket !== undefined ? `unix:${options.socket}:${base}${path}` : `http://${options.host ?? '127.0.0.1'}:${options.port}${base}${path}`;
   return new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.once('listening', () => resolve(server));
+    server.once('listening', () => resolve({
+      server,
+      url,
+      ...(options.swagger === true ? { swagger: under('/.libretto/api') } : {}),
+      ...(options.mcp === undefined ? {} : { mcp: under('/.libretto/mcp') }),
+    }));
     if (options.socket !== undefined) server.listen(options.socket);
     else server.listen(options.port, options.host ?? '127.0.0.1');
   });
@@ -86,7 +103,7 @@ export function toMessageServer<Context>(protocol: Protocol<Context>, options: M
 }
 
 export interface Libretto<Context> extends Base<Context> {
-  toHTTPServer(options: HTTPServerOptions<Context>): Promise<Server>;
+  toHTTPServer(options: HTTPServerOptions<Context>): Promise<HTTPServerStarted>;
   toMCPServer(options: MCPServerOptions<Context>): Promise<void>;
   toMessageServer(options: MessageServerOptions<Context>): Promise<void>;
 }

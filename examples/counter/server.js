@@ -44,4 +44,9 @@ const
             res.writeHead(status, headers).end(said)
         })
 
-server.listen(Number(process.env.PORT ?? 8790), '127.0.0.1')
+const port = Number(process.env.PORT ?? 8790)
+
+server.listen(port, '127.0.0.1', () => console.log(
+    'The server is on http://127.0.0.1:' + port
+        + ', the counter under /libretto',
+))
