@@ -458,6 +458,8 @@ The answer is `{"ok": true}`, or the refusal the act would get (6.3) with `"ok":
 
 It is what a person's face asks while a form is being filled, since the server keeps no form between requests: the face keeps what was typed, and asks.
 
+An app that does want a form kept on the server, a draft that outlives a device or that several people fill, shows the draft as state in the scene, with actions that change it and one that submits it. Each change is then answered as any act is, with its `issues`, and no check is needed for it. A check is a request of its own, and not a flag on an act, so that a server answers it on purpose and nothing that an act would set in motion runs.
+
 Rules:
 
 - A check MUST change nothing that any seat can see.

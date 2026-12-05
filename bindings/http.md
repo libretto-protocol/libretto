@@ -176,6 +176,8 @@ An address answers both forms. A request that asks for Libretto's own form, `Acc
 
 An action's URL lies under its scene's address. Where an app has a scene at one action's URL, the `POST` is the action's and the `GET` the scene's.
 
+The plain form is the stable promise, and Libretto's own form is not: a scene may change what it shows from one release to the next, and a program that reads the plain form is held only to the map. So changing the map is changing the API, and an app that has callers versions it as any API is versioned. A server that also offers Libretto's form and a face at the same address answers by `Accept`, and says so to caches (section 2).
+
 ### 8.5 The OpenAPI document
 
 The server offers the API's OpenAPI document (3.1) at `/.libretto/openapi.json`, and the reference library also serves Swagger UI for it at `/.libretto/api`: a `GET` for each scene, with its parameters and its state's schema; a `POST` for each action, with its arguments' schema, its value's schema, its refusals by status, and `x-effect` where it has an effect. It is made from the map and from nothing else, so it shows every reader the same (8.1).
