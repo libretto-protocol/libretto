@@ -4,7 +4,7 @@ Working draft. 4 December 2026. For [spec.md](../spec.md), working draft, versio
 
 This document says how the three requests of spec section 6 travel over the Model Context Protocol, so that a model in any host reads a scene and acts in it. It is written against that protocol's revision 2026-07-28, the latest released on the day above, and a server that follows it also answers a client of an earlier revision (section 8). Section 10 lists what was read of that protocol and what was not checked.
 
-The reference library has the whole binding as its entry `libretto/mcp`, and carries the protocol over a process's input and output with `libretto/stdio`.
+The reference library has the whole binding as its entry `@viliai/libretto/mcp`, and carries the protocol over a process's input and output with `@viliai/libretto/stdio`.
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as RFC 2119 defines them.
 
@@ -161,7 +161,7 @@ How the question travels depends on the era (section 8):
 
 ## 7b. A reader over this binding
 
-The binding is made for a model's host, and any other reader can come through it the same way: the three requests are calls of the four tools, and a tool's answer is the request's answer. The reference library has this reader's half as `libretto/mcp-reader` (`mcpSeated`), as it has `httpSeated` for HTTP. Its terminal face uses it to give a person a terminal on any server that speaks this binding, started as a program the way a host starts it:
+The binding is made for a model's host, and any other reader can come through it the same way: the three requests are calls of the four tools, and a tool's answer is the request's answer. The reference library has this reader's half as `@viliai/libretto/mcp-reader` (`mcpSeated`), as it has `httpSeated` for HTTP. Its terminal face uses it to give a person a terminal on any server that speaks this binding, started as a program the way a host starts it:
 
 ```
 node node/terminal.ts --mcp "node examples/shop/stdio.ts" /orders/42

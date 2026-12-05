@@ -6,7 +6,7 @@
  */
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { Seated } from 'libretto';
+import type { Seated } from '@viliai/libretto';
 import { App } from './App.tsx';
 import { LibrettoProvider } from './libretto.ts';
 import './shop.css';

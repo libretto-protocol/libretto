@@ -6,7 +6,7 @@ Libretto is a protocol for apps. An app shows each of its screens as one tree of
 
 The design comes from Vili, a platform of apps, in whose engine it was worked out.
 
-**Status: working draft, version 0.** Nothing is stable. A reference library, version 0.1.0, is written from the spec's text, with one example app.
+**Status: working draft, version 0.** Nothing is stable. A reference library, version 0.1.0, is written from the spec's text, with three example apps: a to-do list, a shop, and the shop drawn by a React client.
 
 - [spec.md](spec.md): the data model, its JSON encoding, differences, the requests, and the parts that mean the same in every app.
 - [open-questions.md](open-questions.md): what is decided, what was adopted, what is left for a later version, and the work still to do.
@@ -18,9 +18,7 @@ The design comes from Vili, a platform of apps, in whose engine it was worked ou
 - [bindings/webmcp.md](bindings/webmcp.md): how a page that shows a scene offers its actions as tools to an agent in the browser.
 - [bindings/mcp.md](bindings/mcp.md): how the requests travel over the Model Context Protocol, so that a model reads a scene and acts in it.
 
-Not here yet: a public name, a licence, and a place to publish.
-
-"Libretto" is a working name, and no licence has been chosen. Both are settled before anything is published.
+The library is to be published as `@viliai/libretto` on npm, from [github.com/viliai/libretto](https://github.com/viliai/libretto). Not here yet: a licence, and the publishing itself.
 
 ## Every door, on one page
 
@@ -41,36 +39,36 @@ A tree has two forms.
 - **The written form** is the JSON of spec section 4, held as the values `JSON.parse` gives: a group is a plain object, a list is an array, an action or a named part is an object with the member `$`. Reading, paths and differences all work on this form, so a tree is never wrapped or converted, and the engine's own `JSON.parse` and `JSON.stringify` read and write it. A plain object does not keep the place of a key that reads as a whole number, and spec 3.2 gives that place no meaning.
 - **The built form** is what a server makes a tree from: an action and a named part are objects of their own kind, and a server attaches what an action does to the action.
 
-Each part is an entry of its own and imports only what it uses. Two entries need Node and are kept outside `src`, where nothing else imports them: `libretto/stdio`, and `libretto/http` as Node resolves it (any other runtime gets only the binding in `src/http.ts`). The terminal face's program, `node/terminal.ts`, is there too, and the browser face, which needs the DOM, is in `web`.
+Each part is an entry of its own and imports only what it uses. Two entries need Node and are kept outside `src`, where nothing else imports them: `@viliai/libretto/stdio`, and `@viliai/libretto/http` as Node resolves it (any other runtime gets only the binding in `src/http.ts`). The terminal face's program, `node/terminal.ts`, is there too, and the browser face, which needs the DOM, is in `web`.
 
 | Entry | What it holds |
 | --- | --- |
-| `libretto/apply` | Applying a difference, in two forms: `apply` shares whatever did not change with the tree it was given, and `applyInPlace` writes into it. It imports nothing that runs. |
-| `libretto/json` | Looking at a tree in the written form by the app's own keys, with the marks read and the `$` escape taken off. |
-| `libretto/build` | The built form: `action`, `part`, `link`, `talk` and the rest, `toJson`, `write` and `fromJson`. |
-| `libretto/path` | Finding what a path names, and listing a tree's actions with their names. |
-| `libretto/check` | A check that a tree fits spec section 3, each failure a sentence that names the path. |
-| `libretto/difference` | Making a difference from two trees. |
-| `libretto/arguments` | Checking arguments against an action's `input`, for the schemas of spec 3.4. |
-| `libretto/server` | A simple server for an app that has no versions, waits or cache of its own. |
-| `libretto/reader` | A reader: it holds a tree and its version, applies what it is answered, and reads whole where a difference does not fit. |
-| `libretto/view` | A view: one part of a scene, and long lists by their last rows (spec 6.6). |
-| `libretto/text` | The three requests carried as JSON text, as a binding carries them. |
-| `libretto/mcp` | The binding for the Model Context Protocol: four tools on a server's three functions, taking and answering that protocol's messages as JSON values. It knows no transport. |
-| `libretto/mcp-reader` | The reader's half of that binding: the three functions asked of a server that speaks the Model Context Protocol, through its four tools, with the person's questions answered. It knows no transport. |
-| `libretto/http` | The binding for HTTP, for readers that know Libretto: a request and a response as plain values, and the reader's half, `httpSeated`. It knows no transport. Under Node the same entry also gives `handler`, a request handler for Node's own server, with the live stream: `createServer(handler(server, { seat })).listen(8787)`. Libretto has no server of its own. |
-| `libretto/terminal` | A face for a terminal, as plain code: a tree printed as lines a person reads, what changed since, and a typed line read as what it asks for. |
-| `libretto/tools` | A scene's actions as tools, one rule for every binding that offers a list of tools: names, a row's `id` as an argument, and a call back to a path. |
-| `libretto/map` | An app's map: every scene it can show, with what each holds and offers; the plain form of a tree; and a check that a tree fits its map. |
-| `libretto/plain` | The plain web API made from a map, for programs that know nothing of Libretto, and its OpenAPI document. On Node, `handler` also serves Swagger UI for it at `/.libretto/api`. |
-| `libretto/session` | The terminal face's session: what is printed and what a typed line does, shared by the real terminal and the one drawn in a page. |
-| `libretto/stdio` | The Model Context Protocol over a process's input and output, one message a line: `serveStdio` for a server, and `startProgram` for a reader that starts one. The only entry that needs Node. |
-| `libretto/conformance` | A suite that drives any server through its three functions and says where it departs from the spec. |
+| `@viliai/libretto/apply` | Applying a difference, in two forms: `apply` shares whatever did not change with the tree it was given, and `applyInPlace` writes into it. It imports nothing that runs. |
+| `@viliai/libretto/json` | Looking at a tree in the written form by the app's own keys, with the marks read and the `$` escape taken off. |
+| `@viliai/libretto/build` | The built form: `action`, `part`, `link`, `talk` and the rest, `toJson`, `write` and `fromJson`. |
+| `@viliai/libretto/path` | Finding what a path names, and listing a tree's actions with their names. |
+| `@viliai/libretto/check` | A check that a tree fits spec section 3, each failure a sentence that names the path. |
+| `@viliai/libretto/difference` | Making a difference from two trees. |
+| `@viliai/libretto/arguments` | Checking arguments against an action's `input`, for the schemas of spec 3.4. |
+| `@viliai/libretto/server` | A simple server for an app that has no versions, waits or cache of its own. |
+| `@viliai/libretto/reader` | A reader: it holds a tree and its version, applies what it is answered, and reads whole where a difference does not fit. |
+| `@viliai/libretto/view` | A view: one part of a scene, and long lists by their last rows (spec 6.6). |
+| `@viliai/libretto/text` | The three requests carried as JSON text, as a binding carries them. |
+| `@viliai/libretto/mcp` | The binding for the Model Context Protocol: four tools on a server's three functions, taking and answering that protocol's messages as JSON values. It knows no transport. |
+| `@viliai/libretto/mcp-reader` | The reader's half of that binding: the three functions asked of a server that speaks the Model Context Protocol, through its four tools, with the person's questions answered. It knows no transport. |
+| `@viliai/libretto/http` | The binding for HTTP, for readers that know Libretto: a request and a response as plain values, and the reader's half, `httpSeated`. It knows no transport. Under Node the same entry also gives `handler`, a request handler for Node's own server, with the live stream: `createServer(handler(server, { seat })).listen(8787)`. Libretto has no server of its own. |
+| `@viliai/libretto/terminal` | A face for a terminal, as plain code: a tree printed as lines a person reads, what changed since, and a typed line read as what it asks for. |
+| `@viliai/libretto/tools` | A scene's actions as tools, one rule for every binding that offers a list of tools: names, a row's `id` as an argument, and a call back to a path. |
+| `@viliai/libretto/map` | An app's map: every scene it can show, with what each holds and offers; the plain form of a tree; and a check that a tree fits its map. |
+| `@viliai/libretto/plain` | The plain web API made from a map, for programs that know nothing of Libretto, and its OpenAPI document. On Node, `handler` also serves Swagger UI for it at `/.libretto/api`. |
+| `@viliai/libretto/session` | The terminal face's session: what is printed and what a typed line does, shared by the real terminal and the one drawn in a page. |
+| `@viliai/libretto/stdio` | The Model Context Protocol over a process's input and output, one message a line: `serveStdio` for a server, and `startProgram` for a reader that starts one. The only entry that needs Node. |
+| `@viliai/libretto/conformance` | A suite that drives any server through its three functions and says where it departs from the spec. |
 
 A server is three functions, each called as one seat: read, act and check. The reader and every binding are built on those three. An engine that has its own versions and waits writes the three itself and uses the other parts. An app that has nothing of its own gives one function to `serve`:
 
 ```ts
-import { action, serve } from 'libretto';
+import { action, serve } from '@viliai/libretto';
 
 let count = 0;
 const server = serve(() => ({

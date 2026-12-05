@@ -8,7 +8,7 @@
  * skipped by `memo`.
  */
 import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Reader, httpSeated, type ActAnswer, type CheckAnswer, type HttpRequest, type Json, type JsonGroup, type Path, type Seated } from 'libretto';
+import { Reader, httpSeated, type ActAnswer, type CheckAnswer, type HttpRequest, type Json, type JsonGroup, type Path, type Seated } from '@viliai/libretto';
 
 /** An action as it sits in a tree (spec 3.4). */
 export type Action = {

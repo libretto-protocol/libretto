@@ -18,7 +18,7 @@
     <a href="compare.html">Compare</a>
     <a href="spec.html?doc=prior-art.md">Review</a>
     <a href="spec.html">Spec</a>
-    <a href="../README.md">Code</a>
+    <a href="https://github.com/viliai/libretto">Code</a>
   </nav>
   <span class="status">Working draft · version 0</span>
 </header>
@@ -36,8 +36,8 @@
     <div class="block">
       <div class="label"><span>The whole of an app, and its server</span><span>TypeScript</span></div>
 <pre><span class="kw">import</span> { createServer } <span class="kw">from</span> <span class="s">'node:http'</span>;
-<span class="kw">import</span> { action, serve } <span class="kw">from</span> <span class="s">'libretto'</span>;
-<span class="kw">import</span> { handler } <span class="kw">from</span> <span class="s">'libretto/http'</span>;
+<span class="kw">import</span> { action, serve } <span class="kw">from</span> <span class="s">'@viliai/libretto'</span>;
+<span class="kw">import</span> { handler } <span class="kw">from</span> <span class="s">'@viliai/libretto/http'</span>;
 
 <span class="kw">let</span> count = <span class="n">0</span>;
 
@@ -77,7 +77,7 @@
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>A scene with rows, a link and a talk</span><span>TypeScript</span></div>
-<pre><span class="kw">import</span> { action, link, talk } <span class="kw">from</span> <span class="s">'libretto'</span>;
+<pre><span class="kw">import</span> { action, link, talk } <span class="kw">from</span> <span class="s">'@viliai/libretto'</span>;
 
 <span class="kw">const</span> tree = {
   <span class="k">order</span>: {
@@ -174,7 +174,7 @@
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>An app of several scenes</span><span>TypeScript</span></div>
-<pre><span class="kw">import</span> { serve, <span class="kw">type</span> App } <span class="kw">from</span> <span class="s">'libretto'</span>;
+<pre><span class="kw">import</span> { serve, <span class="kw">type</span> App } <span class="kw">from</span> <span class="s">'@viliai/libretto'</span>;
 
 <span class="kw">type</span> Seat = <span class="s">'customer'</span> | <span class="s">'clerk'</span>;
 
@@ -217,7 +217,7 @@ server.<span class="fn">changed</span>();</pre>
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>Declared once, used twice</span><span>TypeScript</span></div>
-<pre><span class="kw">import</span> { action, LINK, <span class="kw">type</span> AppMap } <span class="kw">from</span> <span class="s">'libretto'</span>;
+<pre><span class="kw">import</span> { action, LINK, <span class="kw">type</span> AppMap } <span class="kw">from</span> <span class="s">'@viliai/libretto'</span>;
 
 <span class="kw">const</span> PAY = {
   <span class="k">description</span>: <span class="s">'Pays for the order.'</span>,
@@ -251,8 +251,8 @@ server.<span class="fn">changed</span>();</pre>
     <h2>The doors</h2>
     <p>Every door is made from a server's three functions, and from nothing else.</p>
     <ul>
-      <li><code>handler(server, options)</code> (<code>libretto/http</code>) is a request handler for Node's own server, <code>createServer</code> of <code>node:http</code>, which listens on a port or a Unix domain socket as it always does; Libretto has no server of its own. It answers Libretto's own form, the live event stream, the browser face to a browser that asks for a page, and, with a <code>map</code>, the plain API and its OpenAPI document. <code>seat</code> says which seat a request comes from, from its headers; <code>presenters</code> names a module of the app's own faces.</li>
-      <li><code>mcp(server, options)</code> is the Model Context Protocol: its <code>handle(seat, message)</code> answers one message, and <code>serveStdio</code> (<code>libretto/stdio</code>) carries messages over a process's input and output, for a model's host to start.</li>
+      <li><code>handler(server, options)</code> (<code>@viliai/libretto/http</code>) is a request handler for Node's own server, <code>createServer</code> of <code>node:http</code>, which listens on a port or a Unix domain socket as it always does; Libretto has no server of its own. It answers Libretto's own form, the live event stream, the browser face to a browser that asks for a page, and, with a <code>map</code>, the plain API and its OpenAPI document. <code>seat</code> says which seat a request comes from, from its headers; <code>presenters</code> names a module of the app's own faces.</li>
+      <li><code>mcp(server, options)</code> is the Model Context Protocol: its <code>handle(seat, message)</code> answers one message, and <code>serveStdio</code> (<code>@viliai/libretto/stdio</code>) carries messages over a process's input and output, for a model's host to start.</li>
       <li><code>http(server)</code> and <code>plain(server, map)</code> are the HTTP binding as plain values, for any other transport, a worker or an edge function among them.</li>
     </ul>
   </div>
@@ -260,8 +260,8 @@ server.<span class="fn">changed</span>();</pre>
     <div class="block">
       <div class="label"><span>HTTP, with a face and a plain API</span><span>TypeScript</span></div>
 <pre><span class="kw">import</span> { createServer } <span class="kw">from</span> <span class="s">'node:http'</span>;
-<span class="kw">import</span> { serve } <span class="kw">from</span> <span class="s">'libretto'</span>;
-<span class="kw">import</span> { handler } <span class="kw">from</span> <span class="s">'libretto/http'</span>;
+<span class="kw">import</span> { serve } <span class="kw">from</span> <span class="s">'@viliai/libretto'</span>;
+<span class="kw">import</span> { handler } <span class="kw">from</span> <span class="s">'@viliai/libretto/http'</span>;
 <span class="c">// the app and its map, from the sections above</span>
 <span class="kw">import</span> { app, MAP } <span class="kw">from</span> <span class="s">'./shop.ts'</span>;
 
@@ -280,8 +280,8 @@ server.<span class="fn">changed</span>();</pre>
     </div>
     <div class="block">
       <div class="label"><span>A model's host</span><span>TypeScript</span></div>
-<pre><span class="kw">import</span> { mcp, serve } <span class="kw">from</span> <span class="s">'libretto'</span>;
-<span class="kw">import</span> { serveStdio } <span class="kw">from</span> <span class="s">'libretto/stdio'</span>;
+<pre><span class="kw">import</span> { mcp, serve } <span class="kw">from</span> <span class="s">'@viliai/libretto'</span>;
+<span class="kw">import</span> { serveStdio } <span class="kw">from</span> <span class="s">'@viliai/libretto/stdio'</span>;
 <span class="c">// the app and its map, from the sections above</span>
 <span class="kw">import</span> { app, MAP } <span class="kw">from</span> <span class="s">'./shop.ts'</span>;
 
@@ -314,8 +314,8 @@ server.<span class="fn">changed</span>();</pre>
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>The three functions</span><span>TypeScript</span></div>
-<pre><span class="kw">import</span> <span class="kw">type</span> { Server } <span class="kw">from</span> <span class="s">'libretto'</span>;
-<span class="kw">import</span> { conform, difference, toJson, versionOf } <span class="kw">from</span> <span class="s">'libretto'</span>;
+<pre><span class="kw">import</span> <span class="kw">type</span> { Server } <span class="kw">from</span> <span class="s">'@viliai/libretto'</span>;
+<span class="kw">import</span> { conform, difference, toJson, versionOf } <span class="kw">from</span> <span class="s">'@viliai/libretto'</span>;
 
 <span class="kw">const</span> <span class="k">server</span>: Server&lt;Seat&gt; = {
   <span class="kw">async</span> <span class="fn">read</span>(seat, { address, since, wait, settled }) { … },
@@ -345,7 +345,7 @@ server.<span class="fn">changed</span>();</pre>
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>A reader over HTTP</span><span>TypeScript</span></div>
-<pre><span class="kw">import</span> { Reader, httpSeated } <span class="kw">from</span> <span class="s">'libretto'</span>;
+<pre><span class="kw">import</span> { Reader, httpSeated } <span class="kw">from</span> <span class="s">'@viliai/libretto'</span>;
 
 <span class="kw">const</span> send = <span class="kw">async</span> request =&gt; {
   <span class="kw">const</span> response = <span class="kw">await</span> <span class="fn">fetch</span>(request.target, {
@@ -388,7 +388,7 @@ server.<span class="fn">changed</span>();</pre>
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>A face, with a presenter</span><span>TypeScript</span></div>
-<pre><span class="kw">import</span> { mount, h } <span class="kw">from</span> <span class="s">'libretto/web/face'</span>;
+<pre><span class="kw">import</span> { mount, h } <span class="kw">from</span> <span class="s">'@viliai/libretto/web/face'</span>;
 
 <span class="kw">const</span> button = (label, onClick) =&gt; {
   <span class="kw">const</span> element = <span class="fn">h</span>(<span class="s">'button'</span>, {}, label);
@@ -417,24 +417,24 @@ server.<span class="fn">changed</span>();</pre>
   <div class="prose">
     <div class="kicker">The guide</div>
     <h2>Every entry</h2>
-    <p>Each part is an entry of its own and imports only what it uses: a page that only follows a scene takes <code>libretto/apply</code> and nothing more.</p>
+    <p>Each part is an entry of its own and imports only what it uses: a page that only follows a scene takes <code>@viliai/libretto/apply</code> and nothing more.</p>
     <table class="compare">
       <tr><th>Entry</th><th>Holds</th></tr>
-      <tr><td><code>libretto/build</code></td><td><code>action</code>, <code>talk</code>, <code>card</code>, <code>field</code>, <code>image</code>, <code>link</code>, <code>part</code>, <code>raw</code>, <code>toJson</code></td></tr>
-      <tr><td><code>libretto/server</code></td><td><code>serve</code>: a server for an app with nothing of its own</td></tr>
-      <tr><td><code>libretto/map</code></td><td><code>AppMap</code>, <code>LINK</code>, <code>plainOf</code>, <code>fitsMap</code></td></tr>
-      <tr><td><code>libretto/http</code></td><td><code>handler</code> (for Node's <code>createServer</code>), <code>http</code> (the binding as plain values) and <code>httpSeated</code> (a reader's half)</td></tr>
-      <tr><td><code>libretto/plain</code></td><td><code>plain</code>: the plain API and its OpenAPI document</td></tr>
-      <tr><td><code>libretto/mcp</code></td><td><code>mcp</code>: the Model Context Protocol</td></tr>
-      <tr><td><code>libretto/mcp-reader</code></td><td><code>mcpSeated</code>: a reader's half of it, as <code>httpSeated</code> is for HTTP</td></tr>
-      <tr><td><code>libretto/tools</code></td><td>A scene's actions as tools, for WebMCP</td></tr>
-      <tr><td><code>libretto/reader</code></td><td><code>Reader</code></td></tr>
-      <tr><td><code>libretto/apply</code>, <code>libretto/difference</code></td><td>Applying and making a difference</td></tr>
-      <tr><td><code>libretto/view</code></td><td>A read of one part</td></tr>
-      <tr><td><code>libretto/terminal</code>, <code>libretto/session</code></td><td>The terminal face, as plain code</td></tr>
-      <tr><td><code>libretto/json</code>, <code>libretto/path</code>, <code>libretto/check</code></td><td>Reading a tree by its own keys; paths; the data model's check</td></tr>
-      <tr><td><code>libretto/conformance</code></td><td><code>conform</code>: a server's departures from the specification</td></tr>
-      <tr><td><code>libretto/stdio</code></td><td><code>serveStdio</code>: the Model Context Protocol over a process's input and output; <code>startProgram</code> for a reader that starts one</td></tr>
+      <tr><td><code>@viliai/libretto/build</code></td><td><code>action</code>, <code>talk</code>, <code>card</code>, <code>field</code>, <code>image</code>, <code>link</code>, <code>part</code>, <code>raw</code>, <code>toJson</code></td></tr>
+      <tr><td><code>@viliai/libretto/server</code></td><td><code>serve</code>: a server for an app with nothing of its own</td></tr>
+      <tr><td><code>@viliai/libretto/map</code></td><td><code>AppMap</code>, <code>LINK</code>, <code>plainOf</code>, <code>fitsMap</code></td></tr>
+      <tr><td><code>@viliai/libretto/http</code></td><td><code>handler</code> (for Node's <code>createServer</code>), <code>http</code> (the binding as plain values) and <code>httpSeated</code> (a reader's half)</td></tr>
+      <tr><td><code>@viliai/libretto/plain</code></td><td><code>plain</code>: the plain API and its OpenAPI document</td></tr>
+      <tr><td><code>@viliai/libretto/mcp</code></td><td><code>mcp</code>: the Model Context Protocol</td></tr>
+      <tr><td><code>@viliai/libretto/mcp-reader</code></td><td><code>mcpSeated</code>: a reader's half of it, as <code>httpSeated</code> is for HTTP</td></tr>
+      <tr><td><code>@viliai/libretto/tools</code></td><td>A scene's actions as tools, for WebMCP</td></tr>
+      <tr><td><code>@viliai/libretto/reader</code></td><td><code>Reader</code></td></tr>
+      <tr><td><code>@viliai/libretto/apply</code>, <code>@viliai/libretto/difference</code></td><td>Applying and making a difference</td></tr>
+      <tr><td><code>@viliai/libretto/view</code></td><td>A read of one part</td></tr>
+      <tr><td><code>@viliai/libretto/terminal</code>, <code>@viliai/libretto/session</code></td><td>The terminal face, as plain code</td></tr>
+      <tr><td><code>@viliai/libretto/json</code>, <code>@viliai/libretto/path</code>, <code>@viliai/libretto/check</code></td><td>Reading a tree by its own keys; paths; the data model's check</td></tr>
+      <tr><td><code>@viliai/libretto/conformance</code></td><td><code>conform</code>: a server's departures from the specification</td></tr>
+      <tr><td><code>@viliai/libretto/stdio</code></td><td><code>serveStdio</code>: the Model Context Protocol over a process's input and output; <code>startProgram</code> for a reader that starts one</td></tr>
       <tr><td><code>web/face.ts</code>, <code>web/present.ts</code>, <code>web/terminal.ts</code></td><td>The faces in a browser</td></tr>
     </table>
     <p>Two examples show it end to end, each with a README that says what runs where: <a href="../examples/todo/README.md">a to-do list</a>, the smallest, and <a href="../examples/shop/README.md">a small shop</a>, with a map and a presenter.</p>

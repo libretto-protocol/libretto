@@ -6,7 +6,7 @@ This document says how the three requests of spec section 6 travel over HTTP, fo
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as RFC 2119 defines them.
 
-The reference library has this binding as its entry `libretto/http`, which knows no transport except under Node, where the same entry also gives `handler`, a request handler for Node's own server, which listens on a port or a Unix domain socket.
+The reference library has this binding as its entry `@viliai/libretto/http`, which knows no transport except under Node, where the same entry also gives `handler`, a request handler for Node's own server, which listens on a port or a Unix domain socket.
 
 ## 1. A scene is a resource
 
@@ -122,7 +122,7 @@ A socket's path holds at most about a hundred bytes on Linux, so a socket is bes
 
 ## 8. The plain web API, from an app's map
 
-An app MAY declare a **map**: every scene it can show, by its address's template, with what each holds and offers. Declaring one is optional, and it is needed only here. From it, a server offers each scene as a plain resource that needs no knowledge of Libretto, and an OpenAPI document that describes them all. The reference library has the map as `libretto/map` and the plain API as `libretto/plain`.
+An app MAY declare a **map**: every scene it can show, by its address's template, with what each holds and offers. Declaring one is optional, and it is needed only here. From it, a server offers each scene as a plain resource that needs no knowledge of Libretto, and an OpenAPI document that describes them all. The reference library has the map as `@viliai/libretto/map` and the plain API as `@viliai/libretto/plain`.
 
 ### 8.1 The map
 

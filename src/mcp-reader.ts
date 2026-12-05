@@ -4,7 +4,7 @@
  * `httpSeated` is to `http`, so a reader, the terminal face among them, reads an app through the door a model uses.
  *
  * It knows no transport. A `Wire` sends one message and hands over each message that comes; a process's input and
- * output is one (`startProgram` of `libretto/stdio`), and so is a server in the same process.
+ * output is one (`startProgram` of `@viliai/libretto/stdio`), and so is a server in the same process.
  *
  * It speaks both eras of that protocol (section 8). Where the server asks the person something while a call runs
  * (section 7a), `ask` answers it: sent as a request of the server's in the earlier revisions, and as an answer of

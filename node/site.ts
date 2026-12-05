@@ -5,6 +5,7 @@
  *
  *     node node/site.ts [port]       on http://127.0.0.1:8788
  */
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { stripTypeScriptTypes } from 'node:module';
@@ -41,4 +42,8 @@ createServer((request, response) => {
     response.writeHead(200, { 'content-type': raw ? 'text/plain; charset=utf-8' : TYPES[extension] ?? 'text/plain', 'cache-control': 'no-cache' });
     response.end(extension === 'ts' && !raw ? stripTypeScriptTypes(text) : text);
   })();
-}).listen(port, '127.0.0.1', () => { process.stderr.write(`The site is on http://127.0.0.1:${port}.\n`); });
+}).listen(port, '127.0.0.1', () => {
+  process.stderr.write(`The site is on http://127.0.0.1:${port}.\n`);
+  // The showcase's React door is a build of examples/react, which a fresh clone does not have.
+  if (!existsSync(new URL('examples/react/dist/door.js', PACKAGE))) process.stderr.write('The showcase\'s React client is not built: run pnpm build:react.\n');
+});

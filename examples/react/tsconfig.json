@@ -10,7 +10,7 @@
     "strict": true,
     "skipLibCheck": true,
     "types": [],
-    "paths": { "libretto": ["../../src/index.ts"] }
+    "paths": { "@viliai/libretto": ["../../src/index.ts"] }
   },
   "include": ["src"]
 }

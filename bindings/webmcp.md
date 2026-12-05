@@ -20,7 +20,7 @@ Over the Model Context Protocol a list of tools may not follow one caller's scen
 | `open` | Opens another scene in the page, as a link does, and answers it as `read` does. |
 | `act` | Takes an action by its path and its arguments, for an action that has no tool of its own (section 3). |
 
-**And one for each action of the scene,** made as bindings/mcp.md section 6 says for a pinned scene, by one rule the library holds (`libretto/tools`):
+**And one for each action of the scene,** made as bindings/mcp.md section 6 says for a pinned scene, by one rule the library holds (`@viliai/libretto/tools`):
 
 - An action is a tool: its `title`, its `description`, its `input` as the tool's schema.
 - An action in a row is one tool for its list. The row's `id` is an argument, `_id`, and `_id2`, `_id3` for lists inside it.

@@ -232,5 +232,5 @@ export function handler<Seat>(server: Server<Seat>, options: HandlerOptions<Seat
   };
 }
 
-// Under Node, `libretto/http` is this file: the handler, and the binding's own parts as well.
+// Under Node, `@viliai/libretto/http` is this file: the handler, and the binding's own parts as well.
 export * from '../src/http.ts';

@@ -58,7 +58,7 @@ mount(document.getElementById('presenter') as HTMLElement, { seated: seated('Pre
     document.head.append(h('link', { rel: 'stylesheet', href: '../examples/react/dist/door.css' }));
     module.mountShop(root, seated('React'));
   }).catch(() => {
-    root.append(h('p', {}, 'The React client is not built yet. In examples/react, run pnpm install and pnpm build, then reload.'));
+    root.append(h('p', {}, 'The React client is not built yet. Run pnpm build:react, then reload.'));
   });
 }
 

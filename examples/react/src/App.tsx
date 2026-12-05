@@ -4,7 +4,7 @@
  * because its action is `off`, with the server's own sentence, and a form is checked by the server as it is typed.
  */
 import { createContext, memo, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import type { ActAnswer } from 'libretto';
+import type { ActAnswer } from '@viliai/libretto';
 import { choicesOf, useScene, type Action, type Link } from './libretto.ts';
 
 // The scenes this client draws, typed as its developers know them. The map (SHOP_MAP) says the same for the server.

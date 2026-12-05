@@ -10,7 +10,7 @@ export default defineConfig({
   // `pnpm build`: the app as one module the showcase imports (src/door.tsx), React inside it.
   define: { 'process.env.NODE_ENV': JSON.stringify('production') },
   build: { lib: { entry: 'src/door.tsx', formats: ['es'], fileName: () => 'door.js', cssFileName: 'door' }, outDir: 'dist' },
-  resolve: { alias: { libretto: library } },
+  resolve: { alias: { '@viliai/libretto': library } },
   server: {
     port: 5173,
     fs: { allow: ['../..'] },
