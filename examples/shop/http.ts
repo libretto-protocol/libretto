@@ -1,7 +1,7 @@
 /**
  * The example shop over HTTP.
  *
- *     node examples/shop/http.ts                      on http://127.0.0.1:8787
+ *     node examples/shop/http.ts                      on http://127.0.0.1:8787, or the port PORT says
  *     node examples/shop/http.ts 9000                 on another port
  *     node examples/shop/http.ts /tmp/shop.sock       on a Unix domain socket
  *
@@ -14,7 +14,7 @@ import { SHOP_MAP, openShop, type Seat } from './app.ts';
 import { createServer } from 'node:http';
 import { handler } from '../../node/http.ts';
 
-const where = process.argv.slice(2).find(word => !word.startsWith('--')) ?? '8787';
+const where = process.argv.slice(2).find(word => !word.startsWith('--')) ?? process.env.PORT ?? '8787';
 const socket = /^\d+$/.test(where) ? undefined : where;
 
 const after: After = (milliseconds, run) => {

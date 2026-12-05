@@ -1,6 +1,7 @@
 // A server that has endpoints of its own, with the counter's scenes added
-// beside them under /libretto, on http://127.0.0.1:8790. The server, who is
-// asking and everything outside /libretto are its own.
+// beside them under /libretto, on http://127.0.0.1:8790, or the port PORT
+// says. The server, who is asking and everything outside /libretto are its
+// own.
 import {createServer} from 'node:http'
 import {libretto} from '@viliai/libretto'
 import scenes from './app.js'
@@ -43,4 +44,4 @@ const
             res.writeHead(status, headers).end(said)
         })
 
-server.listen(8790, '127.0.0.1')
+server.listen(Number(process.env.PORT ?? 8790), '127.0.0.1')
