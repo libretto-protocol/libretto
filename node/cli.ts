@@ -1,74 +1,102 @@
 #!/usr/bin/env node
 /**
- * The `libretto` command. `libretto preview <door> <app>` opens an app for a developer: an app is a module whose
- * default export is its list of scenes. The preview reads the types the app's code gives (generator.ts), TypeScript's or
- * those of its defaults, for the scenes' contexts and their actions' inputs.
+ * The `libretto` command: reach an app, as `libretto(binding, transport)` does, then engage it (objects, the protocol
+ * or messages, on this terminal) or serve it on, at one or more targets. `libretto help` says how; HELP below is it.
  *
- *     libretto preview protocol app.ts     a shell where `app` is await libretto(scenes)
- *     libretto preview objects app.ts      a shell where `app` is (await libretto(scenes)).toObjects()
- *     libretto preview http app.ts         an HTTP server: the scenes, Swagger UI, and MCP at /.libretto/mcp
- *     libretto preview messages app.ts     the protocol as JSON messages, one to a line, on input and output
- *     libretto preview mcp app.ts          the Model Context Protocol on this process's input and output
- *     libretto preview all app.ts          the HTTP server, and the objects shell, in one process
- *
- * A door is a binding and a transport together. Every door of one preview reaches the same app, in the same process: what the shell does, HTTP and MCP see. The
- * preview watches the app's files and loads the app again when one changes, its state starting again; `--no-watch`
- * keeps the app as it was first loaded.
- *
- * Over HTTP and MCP every request is made with the context given by `--context`, as JSON; `{}` where it is not given.
- * A host with a `/` in it is a Unix domain socket's path, and the port is then not used. `--base /path` mounts the app
- * under that path; MCP is then under it too, at `/.libretto/mcp`.
- *
- * `libretto types <app> --out <file>` writes the types as JSON, for an app's own server to give `libretto(scenes,
- * { types })`; `--check` fails where the file is no longer what the code says.
+ * A local app is a module whose default export is its list of scenes. It is given the types its code says
+ * (generator.ts), and with `--watch` it is loaded again when its files change, its state starting again.
  */
-import { readFileSync, watch, writeFileSync } from 'node:fs';
-import { createServer, type IncomingMessage } from 'node:http';
+import { existsSync, readFileSync, watch, writeFileSync } from 'node:fs';
+import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { registerHooks } from 'node:module';
 import { basename, dirname, relative, resolve, sep } from 'node:path';
+import { createInterface } from 'node:readline';
 import { start, type REPLServer } from 'node:repl';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { socketOf, unreadableOf, type MessageBinding } from '../src/bindings.ts';
+import type { Peer } from '../src/mcp.ts';
+import type { HTTPHandler } from '../src/resources.ts';
 import { Scene } from '../src/scenes.ts';
-import { unreadableOf } from '../src/bindings.ts';
-import { http as httpAt, libretto, mcp, messages, resources, type Libretto } from './index.ts';
+import type { Json } from '../src/types.ts';
 import { typesOf } from './generator.ts';
+import { http, libretto, mcp, messages, resources, stdio, type Libretto } from './index.ts';
 import { serveStdio } from './stdio.ts';
 
-const USAGE = `Usage:
-  libretto preview <door> <app> [--no-watch]
-      doors: protocol, objects, messages, http, mcp, all
-      http, all: [--host 127.0.0.1] [--port 8790] [--base /path] [--context '{}']
-      messages, mcp: [--context '{}']
-  libretto types <app> [--out <file>] [--check]
+const HELP = `libretto: reach a Libretto app, then engage it or serve it.
+
+  libretto <target> [engage [<mode>]] [options]
+  libretto <target> serve <target>... [options]
+  libretto types <module> [--out <file>] [--check]
+  libretto help
+
+Targets
+  A target is an app module, or a binding and a transport.
+
+  An app module is a collection of scenes, its default
+  export. It runs in this process.
+
+  A binding is how the app's requests are written:
+    messages   JSON messages, one request each
+    resources  HTTP: each scene a resource, each action one
+               under it
+    mcp        the Model Context Protocol, for a model's host
+  Only messages can reach an app; any binding can serve one.
+
+  A transport carries what a binding writes:
+    http://host:port/path     HTTP, at that URL
+    http+unix://%2Fa.sock/p   HTTP on the Unix socket /a.sock
+    stdio://cmd args/         a program's input and output:
+                              the first word that ends in /
+                              ends the command, and loses it
+    stdio://                  this process's input and output
+
+Engage
+  objects (default)  each scene an object: its state values,
+                     its actions and links functions
+  protocol           the requests as calls: read, act, check,
+                     watch
+  messages           the requests as JSON, one per line
+
+Serve
+  Serves the app at every target given, until stopped.
+  Targets on one port or socket share it.
+
+Options
+  --context <json>  what every call is made as: {} if not given
+  --header <h: v>   a header every HTTP call carries
+  --watch           reload an app module when its files change
+  --name <name>     what mcp calls itself: its folder's name
+  --version <v>     and its version: 0
+
+Examples
+  libretto examples/counter/app.js
+  libretto examples/counter/app.js serve \\
+      resources http://127.0.0.1:8790/ \\
+      mcp http://127.0.0.1:8790/mcp
+  libretto messages stdio://ssh box libretto app.js \\
+      serve messages stdio:/// engage messages
 `;
 
 const fail = (sentence: string): never => {
-  process.stderr.write(`${sentence}\n\n${USAGE}`);
+  process.stderr.write(`${sentence}\nlibretto help says how the command is used.\n`);
   process.exit(2);
 };
+const sentenceOf = (error: unknown): string => error instanceof Error ? error.message : String(error);
 
-const { positionals, values } = parseArgs({
-  allowPositionals: true,
-  allowNegative: true,
-  options: {
-    host: { type: 'string', default: '127.0.0.1' },
-    port: { type: 'string', default: '8790' },
-    context: { type: 'string', default: '{}' },
-    out: { type: 'string' },
-    check: { type: 'boolean', default: false },
-    watch: { type: 'boolean', default: true },
-    base: { type: 'string', default: '' },
-  },
-});
+const words = process.argv.slice(2);
 
-const [command] = positionals;
+if (words.length === 0 || ['help', '--help', '-h'].includes(words[0] as string)) {
+  process.stdout.write(HELP);
+  process.exit(0);
+}
 
-// `libretto types <app>`: what the app's code says of its scenes' types, as JSON, for `libretto(scenes, { types })`.
+// `libretto types <module>`: what the app's code says of its scenes' types, as JSON, for `libretto(scenes, { types })`.
 // With `--check`, nothing is written: it fails where the file is not what the code says now.
-if (command === 'types') {
-  const app = positionals[1];
-  if (app === undefined) fail('Say which app.');
+if (words[0] === 'types') {
+  const { positionals, values } = parseArgs({ args: words.slice(1), allowPositionals: true, options: { out: { type: 'string' }, check: { type: 'boolean', default: false } } });
+  const app = positionals[0];
+  if (app === undefined) fail('Say which app module.');
   const text = `${JSON.stringify(typesOf(resolve(app as string)), null, 2)}\n`;
   if (values.check) {
     if (values.out === undefined) fail('--check compares with a file: give it with --out.');
@@ -87,61 +115,175 @@ if (command === 'types') {
   process.exit(0);
 }
 
-const [, door, path] = positionals;
-if (command !== 'preview' || door === undefined || path === undefined) fail('Say what to preview, and the app.');
-if (!['protocol', 'objects', 'messages', 'http', 'mcp', 'all'].includes(door as string)) fail(`There is no door called ${door}: protocol, objects, messages, http, mcp and all are.`);
+// ---- Reading the words ---------------------------------------------------------------------------------------------
 
-const entry = resolve(path as string);
-const folder = dirname(entry);
+const BINDINGS = ['messages', 'resources', 'mcp'] as const;
+type BindingName = typeof BINDINGS[number];
+type Transport =
+  | { readonly kind: 'http'; readonly url: string }
+  | { readonly kind: 'socket'; readonly url: string; readonly socket: string; readonly path: string }
+  | { readonly kind: 'stdio'; readonly command: readonly string[] };
+type Target = { readonly kind: 'module'; readonly path: string } | { readonly kind: 'binding'; readonly binding: BindingName; readonly transport: Transport };
 
-// Loading the app again: each time, the app's own files are imported anew, under a version of their address that is
+const options = { context: undefined as string | undefined, headers: [] as string[], watch: false, name: undefined as string | undefined, version: undefined as string | undefined };
+let at = 0;
+
+/** The next word that is not an option, the options before it taken. A stdio command's words are read raw instead. */
+function take(): string | undefined {
+  while (at < words.length && (words[at] as string).startsWith('--')) {
+    const option = words[at++] as string;
+    const value = (): string => at < words.length ? words[at++] as string : fail(`${option} is given a value.`);
+    if (option === '--context') options.context = value();
+    else if (option === '--header') options.headers.push(value());
+    else if (option === '--watch') options.watch = true;
+    else if (option === '--name') options.name = value();
+    else if (option === '--version') options.version = value();
+    else fail(`There is no option ${option}.`);
+  }
+  return words[at++];
+}
+
+/** A transport, from its word: a URL, or `stdio://` and the command after it, to the first word that ends in `/`. */
+function transportOf(word: string | undefined, binding: string): Transport {
+  if (word === undefined) return fail(`${binding} is given a transport: an http:// URL, an http+unix:// one, or stdio://.`);
+  if (word.startsWith('http://')) return { kind: 'http', url: word };
+  if (word.startsWith('http+unix://')) {
+    const found = socketOf(word);
+    if (found === undefined) return fail(`${word} names no socket: http+unix://%2Frun%2Fapp.sock/path is /path on /run/app.sock.`);
+    return { kind: 'socket', url: word, ...found };
+  }
+  if (!word.startsWith('stdio://')) return fail(`${word} is no transport: an http:// URL, an http+unix:// one, or stdio://.`);
+  const command: string[] = [];
+  let each: string | undefined = word.slice('stdio://'.length);
+  if (each === '') return { kind: 'stdio', command };
+  while (each !== undefined) {
+    if (each.endsWith('/')) {
+      command.push(each.slice(0, -1));
+      break;
+    }
+    command.push(each);
+    each = words[at++];
+  }
+  if (command[0] === '') fail('stdio:// is given a command, such as stdio://node server.js/, or nothing for its own.');
+  return { kind: 'stdio', command };
+}
+
+function targetOf(word: string | undefined): Target {
+  if (word === undefined) return fail('Say which app: a module, or a binding and a transport.');
+  if ((BINDINGS as readonly string[]).includes(word)) return { kind: 'binding', binding: word as BindingName, transport: transportOf(take(), word) };
+  if (!existsSync(word)) return fail(`${word} is no app module here, and no binding: messages, resources and mcp are.`);
+  return { kind: 'module', path: resolve(word) };
+}
+
+const where = (target: Target): string => target.kind === 'module' ? relative(process.cwd(), target.path) : target.transport.kind === 'stdio' ? `stdio://${target.transport.command.join(' ')}` : target.transport.url;
+
+const reached = targetOf(take());
+const action = take();
+let mode: 'objects' | 'protocol' | 'messages' | undefined;
+const served: Target[] = [];
+if (action === undefined) mode = 'objects';
+else if (action === 'engage') {
+  const given = take() ?? 'objects';
+  if (given !== 'objects' && given !== 'protocol' && given !== 'messages') fail(`There is no mode ${given}: objects, protocol and messages are.`);
+  mode = given as typeof mode;
+  if (take() !== undefined) fail('engage takes one mode.');
+} else if (action === 'serve') {
+  for (let word = take(); word !== undefined; word = take()) served.push(targetOf(word));
+  if (served.length === 0) fail('serve is given a target or more: a binding and a transport each.');
+} else fail(`${action} is no action: engage and serve are.`);
+
+if (reached.kind === 'binding') {
+  if (reached.binding !== 'messages') fail(`Only messages can reach an app: ${reached.binding} serves one.`);
+  if (reached.transport.kind === 'stdio' && reached.transport.command.length === 0) fail('stdio:// alone is this process\'s own: reach an app a program serves as stdio://node server.js/.');
+  if (options.watch) fail('--watch reloads an app module, and this app is not one.');
+}
+for (const each of served) {
+  if (each.kind === 'module') fail(`${where(each)} is an app module: an app is served at a binding and a transport.`);
+  if (each.kind !== 'binding') continue;
+  if (each.transport.kind === 'stdio' && each.transport.command.length > 0) fail(`An app is served on stdio:// alone, this process's own: not on ${where(each)}.`);
+  if (each.binding === 'resources' && each.transport.kind === 'stdio') fail('resources rides only HTTP: it needs a method, a path and a status.');
+}
+if (served.filter(each => each.kind === 'binding' && each.transport.kind === 'stdio').length > 1) fail('This process has one input and output, so one target on stdio://.');
+
+let context: unknown = {};
+if (options.context !== undefined) {
+  try {
+    context = JSON.parse(options.context);
+  } catch {
+    fail('--context is JSON, such as \'{"userName": "Ada"}\'.');
+  }
+}
+const headers: { [name: string]: string } = {};
+for (const each of options.headers) {
+  const colon = each.indexOf(':');
+  if (colon <= 0) fail(`--header is a name and a value, such as 'authorization: Ada': not ${each}.`);
+  headers[each.slice(0, colon).trim().toLowerCase()] = each.slice(colon + 1).trim();
+}
+
+// ---- The app --------------------------------------------------------------------------------------------------------
+
+// Loading a module again: each time, the app's own files are imported anew, under a version of their address that is
 // new; the library and what is under node_modules are not, so a scene is still the library's own `Scene`.
+const folder = reached.kind === 'module' ? dirname(reached.path) : process.cwd();
 let generation = 0;
 const loaded = new Set<string>();
 const library = ['src', 'node'].map(each => fileURLToPath(new URL(`../${each}/`, import.meta.url)));
 const own = (file: string): boolean =>
   file.startsWith(folder + sep) && !file.includes(`${sep}node_modules${sep}`) && !library.some(each => file.startsWith(each));
-registerHooks({
-  resolve(specifier, context, next) {
-    const found = next(specifier, context);
-    if (!found.url.startsWith('file:')) return found;
-    const url = new URL(found.url);
-    url.search = '';
-    const file = fileURLToPath(url);
-    if (!own(file)) return found;
-    loaded.add(file);
-    if (generation === 0) return found;
-    url.searchParams.set('libretto', String(generation));
-    return { ...found, url: url.href };
-  },
-});
-
-/** The app as its files say now, with the types its code gives. */
-async function load(): Promise<Libretto<unknown>> {
-  const module = await import(pathToFileURL(entry).href) as { readonly default?: unknown };
-  const scenes = module.default;
-  if (!Array.isArray(scenes) || scenes.length === 0 || !scenes.every(each => each instanceof Scene)) {
-    throw new Error(`${path} has no list of scenes as its default export, such as \`export default [homeScene]\`.`);
-  }
-  return await libretto(scenes as Scene[], { types: typesOf(entry) });
+if (reached.kind === 'module') {
+  registerHooks({
+    resolve(specifier, hookContext, next) {
+      const found = next(specifier, hookContext);
+      if (!found.url.startsWith('file:')) return found;
+      const url = new URL(found.url);
+      url.search = '';
+      const file = fileURLToPath(url);
+      if (!own(file)) return found;
+      loaded.add(file);
+      if (generation === 0) return found;
+      url.searchParams.set('libretto', String(generation));
+      return { ...found, url: url.href };
+    },
+  });
 }
 
-let app: Libretto<unknown> = await load().catch(error => fail(error instanceof Error ? error.message : String(error)));
+/** The app: the module as its files say now, with the types its code gives, or the one the target reaches. */
+async function load(): Promise<Libretto<unknown>> {
+  if (reached.kind === 'binding') {
+    const { transport } = reached;
+    if (transport.kind === 'stdio') return await libretto(messages(), stdio(transport.command)) as Libretto<unknown>;
+    return await libretto(messages(), http<unknown>(transport.url, { headers: () => headers }));
+  }
+  const module = await import(pathToFileURL(reached.path).href) as { readonly default?: unknown };
+  const scenes = module.default;
+  if (!Array.isArray(scenes) || scenes.length === 0 || !scenes.every(each => each instanceof Scene)) {
+    throw new Error(`${where(reached)} has no list of scenes as its default export, such as \`export default [homeScene]\`.`);
+  }
+  return await libretto(scenes as Scene[], { types: typesOf(reached.path) });
+}
 
-/** What changes with the app when it is loaded again: each door's own part. */
+let app: Libretto<unknown> = await load().catch(error => fail(sentenceOf(error)));
+
+/** What changes with the app when it is loaded again: each part's own. */
 const swaps: Array<() => void> = [];
 let repl: REPLServer | undefined;
+let prompted: ReturnType<typeof createInterface> | undefined;
+/** How many typed messages wait for their answers: what comes meanwhile is printed without a prompt after it. */
+let answering = 0;
 
-/** A line for the person: above the shell's prompt where there is a shell, else on the error stream. */
+/** A line for the person: above the prompt where there is one, else on the error stream. */
 const say = (text: string): void => {
-  if (repl === undefined) process.stderr.write(`${text}\n`);
-  else {
+  if (repl !== undefined) {
     repl.output.write(`\n${text}\n`);
     repl.displayPrompt(true);
-  }
+  } else if (prompted !== undefined) {
+    if (answering > 0) return void process.stdout.write(`${text}\n`);
+    process.stdout.write(`\n${text}\n`);
+    prompted.prompt(true);
+  } else process.stderr.write(`${text}\n`);
 };
 
-if (values.watch) {
+if (options.watch) {
   let waiting: ReturnType<typeof setTimeout> | undefined;
   const changed = new Set<string>();
   watch(folder, { recursive: true }, (_event, name) => {
@@ -161,68 +303,56 @@ if (values.watch) {
         for (const swap of swaps) swap();
         say(`${files} changed: the app is loaded again, its state started again. A scene opened before is the old one: open it again.`);
       } catch (error) {
-        say(`${files} changed, and the app could not be loaded: ${error instanceof Error ? error.message : String(error)}. The app before goes on.`);
+        say(`${files} changed, and the app could not be loaded: ${sentenceOf(error)}. The app before goes on.`);
       }
     }, 150);
   });
 }
 
-/** The context every request over HTTP and MCP is made with, from `--context`. */
-function contextOf(given: string): unknown {
-  try {
-    return JSON.parse(given);
-  } catch {
-    return fail('--context is JSON, such as \'{"userName": "Ada"}\'.');
-  }
+/** The scenes, one to a line, by name and address. */
+const sceneLines = (): string => {
+  const width = Math.max(...app.scenes.map(each => each.name.length));
+  return app.scenes.map(each => `  ${each.name.padEnd(width)}  ${each.address}`).join('\n');
+};
+const first = (): { name: string; address: string } => app.scenes[0] ?? { name: 'home', address: '/' };
+const interactive = process.stdin.isTTY === true;
+
+/** Ends the app, a program it started included, and this process. */
+const end = async (code = 0): Promise<never> => {
+  await app.close().catch(() => {});
+  process.exit(code);
+};
+
+// ---- Engage ---------------------------------------------------------------------------------------------------------
+
+/** The app as objects, each scene opened with the context already said. */
+function objectsOf(): unknown {
+  const objects = app.toObjects();
+  const bound: { [name: string]: () => Promise<unknown> } = {};
+  for (const { name } of app.scenes) bound[name] = () => (objects[name] as (context: unknown) => Promise<unknown>)(context);
+  Object.defineProperty(bound, '$open', { value: (address: string) => objects.$open(address, context) });
+  return bound;
 }
 
-const MCP = mcp({ name: basename(folder) === '' ? 'libretto' : basename(folder), version: '0' });
-
-/**
- * The HTTP server: the scenes, Swagger UI and MCP, over the app as it is now. Its handlers are made again when the app
- * is, under the same server. MCP is asked first: its path lies under the scene at `/`, as an action's would.
- */
-async function http(): Promise<void> {
-  const context = contextOf(values.context);
-  const handlersOf = () => [
-    app.handler(MCP, httpAt({ path: `${values.base}/.libretto/mcp` })),
-    app.handler(resources({ swagger: true }), httpAt({ path: values.base })),
-  ];
-  let handlers = handlersOf();
-  swaps.push(() => { handlers = handlersOf(); });
-  const server = createServer(async (req: IncomingMessage, res) => {
-    const body = (await Array.fromAsync(req.setEncoding('utf8'))).join('');
-    const request = { method: req.method ?? 'GET', path: req.url ?? '/', body, headers: req.headers };
-    let answer;
-    for (const handle of handlers) if ((answer = await handle(context, request)) !== undefined) break;
-    if (answer === undefined) return res.writeHead(404).end();
-    const [status, headers, said] = answer;
-    res.writeHead(status, headers).end(said);
-  });
-  const socket = values.host.includes('/');
-  await new Promise<void>((done, failed) => {
-    server.once('error', failed).once('listening', done);
-    if (socket) server.listen(values.host);
-    else server.listen(Number(values.port), values.host);
-  });
-  const where = `${socket ? `http://localhost (on ${values.host})` : `http://${values.host}:${values.port}`}${values.base}`;
-  const base = socket ? values.base : where;
-  process.stdout.write([
-    `Scenes: ${app.scenes.map(each => each.address).join(', ')}`,
-    `HTTP: ${where}`,
-    `Swagger UI: ${base}/.libretto/api`,
-    `MCP: ${base}/.libretto/mcp`,
-    ...(socket ? [] : [`  claude mcp add --transport http ${MCP.options.name} ${base}/.libretto/mcp`]),
-    values.watch ? `Watching ${relative(process.cwd(), folder) || '.'} for changes.` : 'Not watching for changes.',
-    '',
-  ].join('\n'));
+/** The app's protocol, each request made with the context already said. */
+function protocolOf(): unknown {
+  return {
+    read: (request: never) => app.read(context, request),
+    act: (request: never) => app.act(context, request),
+    check: (request: never) => app.check(context, request),
+    watch: (request: never, watcher: never) => app.watch(context, request, watcher),
+    changed: () => app.changed(),
+    scenes: app.scenes,
+    shape: () => app.shape(),
+  };
 }
 
 /** A shell with one variable, `app`, which is the app as it is now. */
 function shell(prompt: string, variable: () => unknown): void {
-  repl = start({ prompt: `${prompt}> ` });
+  repl = start({ prompt });
   repl.context.app = variable();
   swaps.push(() => { (repl as REPLServer).context.app = variable(); });
+  repl.on('exit', () => { void end(); });
   // Tab completes as Node's own shell does, without what every object has: `app.` offers `read` and `act`, not `valueOf`.
   type Done = (error: Error | null, result: [string[], string]) => void;
   const shown = repl as unknown as { completer: (line: string, done: Done) => void };
@@ -242,23 +372,147 @@ const ownOnly = (found: readonly string[]): string[] => {
   if (kept.at(-1) === '') kept.pop();
   return kept;
 };
-
 const EVERY_OBJECT = new Set(Object.getOwnPropertyNames(Object.prototype));
 
-if (door === 'protocol' || door === 'objects') {
-  process.stdout.write(`Scenes: ${app.scenes.map(each => each.address).join(', ')}\n`);
-  shell(door, door === 'protocol' ? () => app : () => app.toObjects());
-} else if (door === 'http') await http();
-else if (door === 'all') {
-  await http();
-  shell('objects', () => app.toObjects());
-} else {
-  // Over input and output, only the binding's messages are written to the output. The handler is made again when the
-  // app is, under the same input and output.
-  const context = contextOf(values.context);
-  const binding = door === 'messages' ? messages() : MCP;
+/** Messages on this terminal: a prompt, each answer printed, and what a watch tells printed as it comes. */
+async function engageMessages(): Promise<void> {
+  const binding = messages();
   let handle = app.handler(binding);
   swaps.push(() => { handle = app.handler(binding); });
-  await serveStdio((message, peer) => handle(context, message, peer), { unreadable: unreadableOf(binding) }).closed;
-  process.exit(0);
+  if (!interactive) {
+    // Piped: nothing but the answers is written.
+    await serveStdio((message, peer) => handle(context, message, peer), { unreadable: unreadableOf(binding) }).closed;
+    return end();
+  }
+  const lines = createInterface({ input: process.stdin, output: process.stdout, prompt: 'm> ' });
+  prompted = lines;
+  let closed = (): void => {};
+  const peer: Peer = {
+    send: message => say(JSON.stringify(message)),
+    closed: new Promise<void>(resolve => { closed = resolve; }),
+    request: async () => { throw new Error('Nothing is asked of this terminal.'); },
+    capabilities: undefined,
+  };
+  lines.on('line', line => {
+    void (async () => {
+      if (line.trim() !== '') {
+        let message: Json;
+        try {
+          message = JSON.parse(line) as Json;
+        } catch {
+          process.stdout.write(`${JSON.stringify(unreadableOf(binding)())}\n`);
+          return lines.prompt();
+        }
+        answering++;
+        try {
+          const answer = await handle(context, message, peer);
+          if (answer !== undefined) process.stdout.write(`${JSON.stringify(answer)}\n`);
+        } catch (error) {
+          process.stdout.write(`${JSON.stringify({ error: sentenceOf(error) })}\n`);
+        } finally {
+          answering--;
+        }
+      }
+      lines.prompt();
+    })();
+  });
+  lines.on('close', () => { closed(); void end(); });
+  lines.prompt();
+}
+
+if (mode !== undefined) {
+  const target = where(reached);
+  if (interactive) {
+    const greeting = {
+      objects: `Objects of ${target}.\n\`app\` opens each scene, such as s = await app.${first().name}().\nA scene's state is values; its actions and links, functions.`,
+      protocol: `The protocol of ${target}.\n\`app\` reads, acts, checks and watches, such as\nawait app.read({address: '${first().address}'}).`,
+      messages: `Messages of ${target}, one JSON object a line.\nTo read ${first().name}: {"id": 1, "read": {"address": "${first().address}"}}`,
+    }[mode];
+    process.stdout.write(`${greeting}\nIts scenes:\n${sceneLines()}\n${options.watch ? 'Watching its files.\n' : ''}\n`);
+  }
+  if (mode === 'objects') shell('o> ', objectsOf);
+  else if (mode === 'protocol') shell('p> ', protocolOf);
+  else await engageMessages();
+}
+
+// ---- Serve ----------------------------------------------------------------------------------------------------------
+
+/** What mcp says it is. */
+const mcpOptions = { name: options.name ?? (reached.kind === 'module' ? basename(folder) : 'libretto'), version: options.version ?? '0' };
+
+/** A binding by its name. */
+const bindingOf = (name: BindingName) => name === 'resources' ? resources({ swagger: true }) : name === 'mcp' ? mcp(mcpOptions) : messages();
+
+/** An HTTP URL's place and path: where it listens, and under which path. */
+function placeOf(transport: Transport): { key: string; listen: (server: Server) => void; origin: string; path: string } {
+  if (transport.kind === 'socket') {
+    const path = transport.path === '/' ? '' : transport.path.replace(/\/$/, '');
+    return { key: `unix:${transport.socket}`, listen: server => server.listen(transport.socket), origin: `http+unix://${encodeURIComponent(transport.socket)}`, path };
+  }
+  const url = new URL((transport as { url: string }).url);
+  const port = url.port === '' ? 80 : Number(url.port);
+  const path = url.pathname === '/' ? '' : url.pathname.replace(/\/$/, '');
+  return { key: `${url.hostname}:${port}`, listen: server => server.listen(port, url.hostname), origin: `http://${url.host}`, path };
+}
+
+if (served.length > 0) {
+  // Everything for a person goes to the error stream: the output may be the binding's.
+  const told: string[] = [];
+  const groups = new Map<string, { place: ReturnType<typeof placeOf>; targets: Array<{ binding: BindingName; path: string }> }>();
+  // Stopped, the servers close, and a socket's file goes with its server.
+  const servers: Server[] = [];
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+    process.once(signal, () => {
+      for (const server of servers) { server.close(); server.closeAllConnections(); }
+      void end();
+    });
+  }
+  for (const each of served) {
+    if (each.kind !== 'binding' || each.transport.kind === 'stdio') continue;
+    const place = placeOf(each.transport);
+    const group = groups.get(place.key) ?? { place, targets: [] };
+    group.targets.push({ binding: each.binding, path: place.path });
+    groups.set(place.key, group);
+  }
+  for (const { place, targets } of groups.values()) {
+    // The longest path is asked first: MCP's, under the scenes', is not taken for an action.
+    targets.sort((one, other) => other.path.length - one.path.length);
+    const handlersOf = (): HTTPHandler<unknown>[] => targets.map(each => app.handler(bindingOf(each.binding) as never, http({ path: each.path })) as HTTPHandler<unknown>);
+    let handlers = handlersOf();
+    swaps.push(() => { handlers = handlersOf(); });
+    const server = createServer(async (req: IncomingMessage, res) => {
+      try {
+        const body = (await Array.fromAsync(req.setEncoding('utf8'))).join('');
+        const request = { method: req.method ?? 'GET', path: req.url ?? '/', body, headers: req.headers };
+        let answer;
+        for (const handle of handlers) if ((answer = await handle(context, request)) !== undefined) break;
+        if (answer === undefined) return res.writeHead(404).end();
+        const [status, responseHeaders, said] = answer;
+        res.writeHead(status, responseHeaders).end(said);
+      } catch (error) {
+        if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
+        res.end(sentenceOf(error));
+      }
+    });
+    await new Promise<void>((done, failed) => {
+      server.once('error', failed).once('listening', () => done());
+      place.listen(server);
+    }).catch(error => fail(`${place.origin} cannot be served: ${sentenceOf(error)}`));
+    servers.push(server);
+    for (const each of targets) {
+      told.push(`${each.binding.padEnd(9)} ${place.origin}${each.path === '' ? '/' : each.path}`);
+      if (each.binding === 'resources') told.push(`          Swagger UI: ${place.origin}${each.path}/.libretto/api`);
+    }
+  }
+  const onStdio = served.find(each => each.kind === 'binding' && each.transport.kind === 'stdio') as { binding: BindingName } | undefined;
+  if (onStdio !== undefined) told.push(`${onStdio.binding.padEnd(9)} stdio://`);
+  process.stderr.write(`Serving ${where(reached)}${served.some(each => each.kind === 'binding' && each.binding === 'mcp') ? ` (mcp as ${mcpOptions.name} ${mcpOptions.version})` : ''}:\n${told.map(line => `  ${line}`).join('\n')}\n${options.watch ? 'Watching its files.\n' : ''}`);
+  if (onStdio !== undefined) {
+    const binding = bindingOf(onStdio.binding) as MessageBinding<unknown>;
+    let handle = app.handler(binding);
+    swaps.push(() => { handle = app.handler(binding); });
+    await serveStdio((message, peer) => handle(context, message, peer), { unreadable: unreadableOf(binding) }).closed;
+    // With nothing served over HTTP, the input's end is the end.
+    if (groups.size === 0) await end();
+  }
 }

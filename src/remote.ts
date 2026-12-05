@@ -123,12 +123,12 @@ export async function remoteOf<Context>(connection: Connection<Context>): Promis
   };
 }
 
-/** The `fetch` of the platform, which every browser and Node have; not typed by the library's own types. */
-type Fetch = (url: string, init: { method: string; headers: { [name: string]: string }; body: string }) => Promise<{ readonly status: number; text(): Promise<string> }>;
+/** A POST and its response: the platform's `fetch`, which every browser and Node have, or Node's own over a Unix socket. */
+export type Post = (url: string, init: { method: 'POST'; headers: { [name: string]: string }; body: string }) => Promise<{ readonly status: number; text(): Promise<string> }>;
 
 /** Messages over HTTP: one message a POST to `url`, its answer the response's body. */
-export function httpConnection<Context>(url: string, headers: ((context: Context) => { readonly [name: string]: string }) | undefined): Connection<Context> {
-  const fetch = (globalThis as unknown as { fetch: Fetch }).fetch;
+export function httpConnection<Context>(url: string, headers: ((context: Context) => { readonly [name: string]: string }) | undefined, post?: Post): Connection<Context> {
+  const fetch = post ?? (globalThis as unknown as { fetch: Post }).fetch;
   let sent = 0;
   return {
     async call(context, message) {

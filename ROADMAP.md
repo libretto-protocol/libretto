@@ -3,12 +3,6 @@
 Libretto keeps no issue tracker. This file is the list of what comes next, in order, and what waits. A piece of work
 that is done leaves it; the history says when.
 
-## Now
-
-- **The `libretto` command,** to try every binding and transport by hand: reach an app (a local module, or a binding
-  and a transport, as `libretto(binding, transport)` takes them), then engage it as messages, the protocol or
-  objects, or serve it on again. Its shape is being settled.
-
 ## Next
 
 - **Tests,** designed once the API stands: none are written, run or changed before then.

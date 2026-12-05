@@ -64,7 +64,18 @@ export type HTTPListenOptions<Context> = HTTPMountOptions & ({
   readonly context: (request: HTTPRequest) => Context | Promise<Context>;
 };
 
-/** HTTP to a server, at a URL: what `libretto` connects over, in a browser too. */
+/**
+ * A Unix domain socket's URL, as Python's `requests-unixsocket` writes it: `http+unix://`, the socket's path with each
+ * `/` as `%2F`, then the path on the server. `http+unix://%2Frun%2Fapp.sock/messages` is `/messages` on `/run/app.sock`.
+ * Undefined for any other URL.
+ */
+export function socketOf(url: string): { readonly socket: string; readonly path: string } | undefined {
+  const found = /^http\+unix:\/\/([^/]+)(\/.*)?$/.exec(url);
+  if (found === null) return undefined;
+  return { socket: decodeURIComponent(found[1] as string), path: found[2] ?? '/' };
+}
+
+/** HTTP to a server, at a URL (`http+unix://` under Node): what `libretto` connects over, in a browser too. */
 export type HTTPClient<Context> = { readonly transport: 'http'; readonly url: string; readonly headers?: (context: Context) => { readonly [name: string]: string } };
 
 export type HTTPClientOptions<Context> = {

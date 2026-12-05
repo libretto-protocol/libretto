@@ -15,7 +15,7 @@
  *
  * Under Node, the app also has `serve`, which listens on a transport of its own (node/index.ts).
  */
-import { httpHandlerOf, messageHandlerOf, type HTTPClient, type HTTPMount, type MessageBinding, type Messages, type Resources } from './bindings.ts';
+import { httpHandlerOf, messageHandlerOf, socketOf, type HTTPClient, type HTTPMount, type MessageBinding, type Messages, type Resources } from './bindings.ts';
 import type { MessageHandler } from './messages.ts';
 import { toObjects, type Objects } from './objects.ts';
 import type { HTTPHandler, ResourcesHandler } from './resources.ts';
@@ -74,6 +74,7 @@ export async function protocolFor<Context>(given: readonly Scene<Context>[] | Me
   if ((given as Messages).binding !== 'messages' || transport?.transport !== 'http' || typeof transport.url !== 'string') {
     throw new Error('An app is reached as messages(), over http(url) or, under Node, stdio([command]).');
   }
+  if (socketOf(transport.url) !== undefined) throw new Error('An app on a Unix socket is reached under Node only.');
   return remoteOf(httpConnection(transport.url, transport.headers));
 }
 

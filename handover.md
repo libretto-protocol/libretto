@@ -120,12 +120,14 @@ await app.close()                                    // closes what it serves
 - **MCP** (`src/mcp.ts`, `mcpBinding`): four tools; its read tool still describes `since`, `wait`, `part` and `last`, which the new protocol does not honour.
 - **Objects** (`src/objects.ts`): `toObjects(protocol)` gives a function per scene name, and `$protocol`. An open scene holds values, actions and links as functions, `action.check(input)`, and `$refresh()`. After each of its own actions it reads itself again and updates in place, rows matched by `id`. Its actions carry no `at`, so they are never stale.
 
-**The command** (`node/cli.ts`, `libretto` in `package.json`'s `bin`):
-- **`libretto preview <door> <app>`**, the doors `protocol`, `objects`, `messages`, `http`, `mcp`, `all`.
-- **What `all` opens:** HTTP, Swagger UI and MCP at `/.libretto/mcp` on one port, then the objects shell, all on the same app in one process.
-- **Watching by default:** a resolve hook reimports the app's own files on change; `--no-watch` turns it off.
-- **Its options:** `--port`, `--host` (a path is a Unix socket), `--base` (MCP then under it too), `--context '{json}'`.
-- **The shells** complete with Tab, without `Object.prototype`'s names, and after `await`.
+**The command** (`node/cli.ts`, `libretto` in `package.json`'s `bin`; `libretto help` is its documentation, wrapped at 66 columns):
+- **`libretto <target> [engage [objects|protocol|messages]]`** and **`libretto <target> serve <target>...`**; `libretto types` as before. `preview` is gone.
+- **A target** is an app module, or a binding (`messages`, `resources`, `mcp`) and a transport: `http://host:port/path`, `http+unix://%2Fa.sock/path` (Python's `requests-unixsocket` form, chosen by the author), `stdio://cmd args/` (the first word ending in `/` ends the command and loses that `/`; optional at the end), or `stdio://` alone, this process's own. Only `messages` reaches an app.
+- **Engage** opens with a short greeting and the scenes, one a line, and a prompt `o> `, `p> ` or `m> `, only on a terminal; piped messages get bare answers. `--context` is bound once: `await app.home()`.
+- **Serve** takes several targets; those on one port or socket share one server, the longest path asked first. Everything for a person goes to the error stream. Signals close the servers (a socket's file goes too).
+- **Options:** `--context` (`{}` if not given), `--header` (for reaching over HTTP), `--watch` (an app module only), `--name` and `--version` for mcp (its folder's name and `0`, printed when serving). `--live` was dropped: objects always watch, at the cost of one reread per open object after each action.
+- **The library gained `socketOf`,** and `libretto(messages(), http('http+unix://…'))` under Node, over Node's own HTTP client.
+- **The `counter` MCP server** in the author's `~/.claude.json` runs `node/libretto.ts preview mcp`, which no longer exists: it would be `node/cli.ts examples/counter/app.js serve mcp stdio://`.
 
 **The counter** (`examples/counter/`):
 
@@ -135,9 +137,9 @@ await app.close()                                    // closes what it serves
 | `app.ts` | Typed, no schemas: defaults and annotations, `home` with a titled link |
 | `app.types.json` | Generated from `app.ts` |
 | `node.js` | The protocol and objects from Node |
-| `server.js` | A server with its own `/health`, the counter under `/libretto`, its own OpenAPI document at `/openapi.json` and Swagger UI at `/docs`, plus the handler's own Swagger |
-| `standalone.js` | The library's server; `SWAGGER=1` adds Swagger UI |
-| `standalone.ts` | Typed, with `app.types.json` |
+| `server.js` | A server of its own with the counter's resources under `/libretto`, MCP at `/mcp` and messages at `/messages` |
+
+The rest (a standalone server, MCP or messages on stdio, the stdio, HTTP and SSH clients) is the command's one-liners now, and was deleted.
 
 Every example server takes `PORT` and prints where it listens.
 

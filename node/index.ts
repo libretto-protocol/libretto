@@ -16,10 +16,10 @@
  * connects to an app a program serves on its input and output: the program is started, and ended by `close()`. The
  * program's process has one context, so a remote over stdio is given none: its objects open as `home()`.
  */
-import { createServer, type IncomingMessage } from 'node:http';
-import { httpHandlerOf, messageHandlerOf, unreadableOf, type HTTPClient, type HTTPListen, type MessageBinding, type Messages, type Resources } from '../src/bindings.ts';
+import { createServer, request as httpRequest, type IncomingMessage } from 'node:http';
+import { httpHandlerOf, messageHandlerOf, socketOf, unreadableOf, type HTTPClient, type HTTPListen, type MessageBinding, type Messages, type Resources } from '../src/bindings.ts';
 import { appOf, protocolFor, type Libretto as Base, type LibrettoOptions } from '../src/libretto.ts';
-import { remoteOf } from '../src/remote.ts';
+import { httpConnection, remoteOf, type Post } from '../src/remote.ts';
 import type { HTTPRequest } from '../src/resources.ts';
 import type { Protocol, Scene } from '../src/scenes.ts';
 import { serveStdio, stdioConnection } from './stdio.ts';
@@ -147,6 +147,19 @@ function servingOf<Context>(protocol: Protocol<Context>): Libretto<Context> {
   };
 }
 
+/** A POST over a Unix socket, its URL written as `http+unix://` (`socketOf`). */
+const postOnSocket: Post = (url, init) => new Promise((resolve, reject) => {
+  const { socket, path } = socketOf(url) as { socket: string; path: string };
+  const sent = httpRequest({ socketPath: socket, path, method: init.method, headers: init.headers }, response => {
+    void Array.fromAsync(response.setEncoding('utf8')).then(parts => {
+      const text = parts.join('');
+      resolve({ status: response.statusCode ?? 0, text: async () => text });
+    }, reject);
+  });
+  sent.once('error', reject);
+  sent.end(init.body);
+});
+
 /** An app, with `serve`: from its scenes, a server's over HTTP, or a program's over its input and output. */
 export async function libretto<Context>(scenes: readonly Scene<Context>[], options?: LibrettoOptions): Promise<Libretto<Context>>;
 export async function libretto<Context>(binding: Messages, transport: HTTPClient<Context>): Promise<Libretto<Context>>;
@@ -162,6 +175,10 @@ export async function libretto<Context>(given: readonly Scene<Context>[] | Messa
       await connection.close().catch(() => {});
       throw error;
     }
+  }
+  if (!Array.isArray(given) && other !== undefined && 'url' in other && socketOf(other.url) !== undefined) {
+    if ((given as Messages).binding !== 'messages') throw new Error('An app is reached as messages().');
+    return servingOf(await remoteOf(httpConnection(other.url, other.headers, postOnSocket)));
   }
   return servingOf(await protocolFor(given, other as LibrettoOptions | HTTPClient<Context> | undefined));
 }
