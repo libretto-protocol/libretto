@@ -24,10 +24,11 @@
     "./arguments": "./src/arguments.ts",
     "./version": "./src/version.ts",
     "./types": "./src/types.ts",
-    "./generator": "./node/generator.ts"
+    "./generator": "./node/generator.ts",
+    "./web": "./web/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json && tsc -p test/tsconfig.json && tsc -p node/tsconfig.json && tsc -p site/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p test/tsconfig.json && tsc -p node/tsconfig.json && tsc -p site/tsconfig.json && tsc -p web/tsconfig.json",
     "site": "node node/site.ts",
     "test": "node --test --test-reporter=spec test/*.test.ts"
   },

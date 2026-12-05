@@ -1,0 +1,7 @@
+/**
+ * The presenter, for a browser: `present` draws a given tree into an element (present.ts), and `mount` connects it to
+ * an app (mount.ts). It needs the DOM, so it is an entry of its own, `@viliai/libretto/web`, with its stylesheet
+ * beside it, `web/libretto.css`.
+ */
+export { h, present, type At, type Face, type PresentOptions, type Renderer } from './present.ts';
+export { mount, type MountOptions, type Mounted } from './mount.ts';

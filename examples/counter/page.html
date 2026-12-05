@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Counter</title>
+<link rel="stylesheet" href="/web/libretto.css">
+<main id="app"></main>
+<script type="module">
+// Who is asking is the page's ?as=, sent as a header: ?as=Ada.
+import {http, libretto, messages} from '/src/index.ts'
+import {mount} from '/web/index.ts'
+
+const
+    as = new URLSearchParams(location.search).get('as') ?? 'stranger',
+    app = await libretto(messages(), http('/messages', {
+        headers: () => ({authorization: as}),
+    }))
+
+await mount(document.querySelector('#app'), app, {})
+</script>
+</html>

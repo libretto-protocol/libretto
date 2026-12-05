@@ -1,0 +1,70 @@
+/**
+ * The presenter connected to an app: `mount(element, app, context)` watches a scene, draws it with `present`, and
+ * takes its actions through the app. The address is the page's hash (`#/increment`), so a link moves the page, and
+ * back and forward work; `/` where the hash says none.
+ *
+ * Where the app cannot tell what others change (over HTTP), the scene is read again when the page is seen again.
+ */
+import type { Libretto } from '../src/libretto.ts';
+import type { JsonGroup, ReadAnswer } from '../src/types.ts';
+import { h, present, type Face, type PresentOptions, type Renderer } from './present.ts';
+
+export type MountOptions = Pick<PresentOptions, 'renderers'> & {
+  /** Renderers of whole scenes, by address: a scene drawn its own way. */
+  readonly scenes?: { readonly [address: string]: Renderer };
+};
+
+/** A mounted app: its scene follows the hash until `close`. */
+export type Mounted = { readonly close: () => void };
+
+export async function mount<Context>(element: HTMLElement, app: Pick<Libretto<Context>, 'watch' | 'act' | 'changed'>, context: Context, options: MountOptions = {}): Promise<Mounted> {
+  const addressNow = (): string => decodeURIComponent(location.hash.slice(1)) || '/';
+  let address = addressNow();
+  let face: Face | undefined;
+  let stop: (() => void) | undefined;
+
+  const shown = (answer: ReadAnswer): void => {
+    const said = answer as ReadAnswer & JsonGroup;
+    if (typeof said.moved === 'string') return void (location.hash = said.moved);
+    if (!isTree(said.tree)) {
+      face?.destroy();
+      face = undefined;
+      element.replaceChildren(h('p', { 'data-kind': 'refusal' }, typeof said.sentence === 'string' ? said.sentence : 'This scene cannot be read.'));
+      return;
+    }
+    if (face !== undefined) return face.replace(said.tree);
+    const root = options.scenes?.[address];
+    face = present(element, said.tree, {
+      act: (path, input) => app.act(context, { address, path, ...(input === undefined ? {} : { input }) }),
+      ...(options.renderers === undefined ? {} : { renderers: options.renderers }),
+      ...(root === undefined ? {} : { root }),
+    });
+  };
+
+  const open = async (): Promise<void> => {
+    stop?.();
+    face?.destroy();
+    face = undefined;
+    address = addressNow();
+    stop = await app.watch(context, { address }, shown);
+  };
+
+  const onHash = (): void => { void open(); };
+  const onSeen = (): void => { if (document.visibilityState === 'visible') void app.changed(); };
+  window.addEventListener('hashchange', onHash);
+  document.addEventListener('visibilitychange', onSeen);
+  window.addEventListener('focus', onSeen);
+  await open();
+
+  return {
+    close() {
+      window.removeEventListener('hashchange', onHash);
+      document.removeEventListener('visibilitychange', onSeen);
+      window.removeEventListener('focus', onSeen);
+      stop?.();
+      face?.destroy();
+    },
+  };
+}
+
+const isTree = (value: unknown): value is JsonGroup => value !== null && typeof value === 'object' && !Array.isArray(value);

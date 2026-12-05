@@ -1,0 +1,24 @@
+/* The presenter's look: plain, and keyed on data-kind alone, so an app's own stylesheet can change any of it. */
+[data-kind="scene"] { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; }
+[data-kind="group"] { margin: 0; }
+[data-kind="group"] > div { display: flex; gap: .75rem; align-items: baseline; margin: .25rem 0; }
+[data-kind="group"] dt { color: #666; min-width: 8rem; }
+[data-kind="group"] dd { margin: 0; }
+[data-kind="list"] { padding-left: 1.25rem; }
+[data-kind="action"] fieldset { border: 1px solid #ccc; border-radius: 6px; display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
+[data-kind="action"] label, [data-kind="field"] { display: inline-flex; flex-direction: column; gap: .15rem; }
+[data-kind="action"] label > span, [data-kind="field"] > span { font-size: .85em; color: #666; }
+[data-effect="destroy"] button, button[data-effect="destroy"] { color: #a00; }
+[data-kind="off"], [data-kind="refusal"], [data-kind="issue"], [data-kind="reason"] { display: block; font-size: .85em; }
+[data-kind="off"] { color: #666; }
+[data-kind="refusal"], [data-kind="issue"] { color: #a00; }
+[data-kind="talk"] [data-kind="lines"] { list-style: none; padding: 0; }
+[data-kind="line"] { margin: .25rem 0; }
+[data-kind="line"][data-own] { text-align: right; }
+[data-kind="speaker"] { font-weight: 600; margin-right: .5rem; }
+[data-kind="only"] { color: #666; margin-right: .5rem; }
+[data-kind="line"][data-status="writing"] [data-kind="text"]::after { content: " …"; color: #666; }
+[data-kind="line"][data-status="failed"] [data-kind="text"], [data-kind="line"][data-status="cut"] [data-kind="text"] { color: #666; text-decoration: line-through; }
+[data-kind="card"] { border: 1px solid #ccc; border-radius: 6px; padding: .5rem .75rem; margin: .5rem 0; }
+[data-kind="image"] img { max-width: 100%; }
+[data-kind="ended"], [data-kind="error"] { color: #666; font-style: italic; }

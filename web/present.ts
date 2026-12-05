@@ -1,0 +1,433 @@
+/**
+ * The presenter's core: a tree drawn into an element, knowing nothing of where the tree comes from.
+ *
+ *     const face = present(element, tree, { act })
+ *     face.update(changes)        a difference (spec 5.2), applied to the tree
+ *     face.replace(tree)          a whole new tree
+ *
+ * Each node is drawn by its kind, and a named part by its name: a value as text, a group as a `dl`, a list as a
+ * `ul`, an action as a button (a form where it takes input, its fields from the input's schema), a link as an `a`,
+ * and `talk`, `card`, `field` and `image` as spec section 7 says them. Every element says what it draws in
+ * `data-kind`, for a stylesheet. An action's `off` is shown, its button disabled; a refusal's sentence and `issues` are
+ * shown beside it until the action is taken.
+ *
+ * **Without `act`** the tree is drawn to be read: its actions are shown and cannot be taken.
+ *
+ * **Renderers** draw a kind or a named part another way: `{ renderers: { card: (node, at) => … } }`, where `at.draw`
+ * draws a child the usual way and `at.base` draws this node the usual way, to wrap it. `root` draws the whole tree.
+ *
+ * **Updating** draws the tree again and patches the element in place: an element that is still there stays, with what
+ * a person typed in it and where the focus is; rows are matched by their `id`. So that nothing is lost in a patch,
+ * the face listens on its element alone: an element with `data-act` (a button, or a form whose fields are named by
+ * the input's arguments) takes the action at that path, `data-set` sets a field, and `data-to` opens a link. A
+ * renderer that draws its own controls uses the same attributes.
+ */
+import { apply } from '../src/apply.ts';
+import { get, isList, isObject, keysOf, kindOf, partName } from '../src/json.ts';
+import type { ActAnswer, Change, Json, JsonGroup, Path } from '../src/types.ts';
+
+/** What a renderer is given beside its node. */
+export type At = {
+  /** Where the node is: its path in the tree, a row's step being its `id`. */
+  readonly path: Path;
+  /** Its key in the group that holds it, where a group holds it. */
+  readonly key: string | undefined;
+  /** Draws a child the usual way (or by its own renderer), at `step` under this node. */
+  readonly draw: (child: Json, step: string, key?: string) => Node;
+  /** Draws this node as it would be drawn without this renderer. */
+  readonly base: () => Node;
+  /** Whether actions can be taken: whether the face was given `act`. */
+  readonly acts: boolean;
+};
+
+/** Draws a node: a DOM node, which the face patches into place. */
+export type Renderer = (node: Json, at: At) => Node;
+
+export type PresentOptions = {
+  /** Takes an action: its path and its arguments. Without it, the tree is drawn to be read. */
+  readonly act?: (path: Path, input?: JsonGroup) => Promise<ActAnswer>;
+  /** Opens a link's address. Without it, a link is an `a` to `href(to)`, which the page follows. */
+  readonly open?: (to: string) => void;
+  /** A link's `href`: `#` and its address where it is not given. */
+  readonly href?: (to: string) => string;
+  /** Renderers by kind (`value`, `group`, `list`, `action`, `link`) or named part (`talk`, `card`, …). */
+  readonly renderers?: { readonly [kindOrPart: string]: Renderer };
+  /** Draws the whole tree. */
+  readonly root?: Renderer;
+};
+
+export interface Face {
+  /** The tree as it is drawn now. */
+  readonly tree: JsonGroup;
+  /** Applies a difference to the tree, and draws it. It throws where the difference does not apply. */
+  update(changes: readonly Change[]): void;
+  /** Draws a whole new tree. */
+  replace(tree: JsonGroup): void;
+  /** Takes the face out of its element. */
+  destroy(): void;
+}
+
+// ---- Elements ----------------------------------------------------------------------------------------------------
+
+type Attributes = { readonly [name: string]: string | boolean | undefined };
+
+/** An element, its attributes (`false` and undefined left out, `true` as empty), and its children. */
+export function h(tag: string, attributes: Attributes = {}, ...children: Array<Node | string | undefined>): HTMLElement {
+  const element = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) {
+    if (value === undefined || value === false) continue;
+    element.setAttribute(name, value === true ? '' : value);
+  }
+  for (const child of children) if (child !== undefined) element.append(child);
+  return element;
+}
+
+const pathText = (path: Path): string => JSON.stringify(path);
+const kindAttribute = (kind: string): Attributes => ({ 'data-kind': kind });
+
+// ---- Patching ----------------------------------------------------------------------------------------------------
+
+const keyIn = (node: Node): string | undefined => node instanceof Element ? node.getAttribute('data-key') ?? undefined : undefined;
+const alike = (from: Node, to: Node): boolean =>
+  from.nodeType === to.nodeType && (!(from instanceof Element) || (from.tagName === (to as Element).tagName && keyIn(from) === keyIn(to)));
+const isControl = (node: Node): node is HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement =>
+  node instanceof HTMLInputElement || node instanceof HTMLSelectElement || node instanceof HTMLTextAreaElement;
+
+/** Brings `from` to look as `to` does, in place, keeping what a person typed into a control. Both are alike. */
+function patch(from: Node, to: Node): void {
+  if (!(from instanceof Element)) {
+    if (from.nodeValue !== to.nodeValue) from.nodeValue = to.nodeValue;
+    return;
+  }
+  const target = to as Element;
+  for (const { name } of [...from.attributes]) if (!target.hasAttribute(name)) from.removeAttribute(name);
+  for (const { name, value } of [...target.attributes]) if (from.getAttribute(name) !== value) from.setAttribute(name, value);
+  // A control keeps what was typed, unless it shows a value of the tree (`data-value`) and is not being typed into.
+  if (isControl(from) && target.hasAttribute('data-value') && document.activeElement !== from) {
+    if (from instanceof HTMLInputElement && from.type === 'checkbox') from.checked = (target as HTMLInputElement).checked;
+    else from.value = (target as HTMLInputElement).value;
+  }
+  const olds = [...from.childNodes];
+  const keyed = new Map(olds.filter(each => keyIn(each) !== undefined).map(each => [keyIn(each) as string, each]));
+  const plain = olds.filter(each => keyIn(each) === undefined);
+  let next = 0;
+  const kept: Node[] = [];
+  for (const child of [...target.childNodes]) {
+    const key = keyIn(child);
+    const match = key !== undefined ? keyed.get(key) : plain[next++];
+    if (match !== undefined && alike(match, child)) {
+      if (key !== undefined) keyed.delete(key);
+      patch(match, child);
+      kept.push(match);
+    } else kept.push(child);
+  }
+  kept.forEach((node, index) => { if (from.childNodes[index] !== node) from.insertBefore(node, from.childNodes[index] ?? null); });
+  while (from.childNodes.length > kept.length) (from.lastChild as ChildNode).remove();
+}
+
+// ---- Forms -------------------------------------------------------------------------------------------------------
+
+type Schema = { readonly [name: string]: Json };
+const schemaOf = (value: Json | undefined): Schema | undefined => isObject(value) ? value : undefined;
+
+/** The arguments an action's input names, each with its schema, and whether it must be given. */
+function argumentsOf(input: Json | undefined): Array<{ name: string; schema: Schema; required: boolean }> {
+  const schema = schemaOf(input);
+  const properties = schemaOf(schema?.properties);
+  if (properties === undefined) return [];
+  const required = isList(schema?.required) ? schema.required : [];
+  return Object.keys(properties).map(name => ({ name, schema: schemaOf(properties[name]) ?? {}, required: required.includes(name) }));
+}
+
+/** An input for one argument, by its schema: a choice, a checkbox, a number or text. */
+function controlOf(name: string, schema: Schema, required: boolean, value?: Json): HTMLElement {
+  const type = schema.type;
+  const shown = value === undefined ? {} : { 'data-value': true };
+  if (isList(schema.enum)) {
+    const select = h('select', { name, 'data-type': typeof schema.enum[0] === 'number' ? 'number' : 'string', required, ...shown });
+    if (!required) select.append(h('option', { value: '' }, ''));
+    for (const choice of schema.enum) select.append(h('option', { value: String(choice), selected: value !== undefined && choice === value }, String(choice)));
+    return select;
+  }
+  if (type === 'boolean') {
+    const box = h('input', { type: 'checkbox', name, 'data-type': 'boolean', ...shown });
+    (box as HTMLInputElement).checked = value === true;
+    return box;
+  }
+  if (type === 'number' || type === 'integer') {
+    const field = h('input', {
+      type: 'number', name, 'data-type': type, required, step: type === 'integer' ? '1' : 'any',
+      min: typeof schema.minimum === 'number' ? String(schema.minimum) : undefined,
+      max: typeof schema.maximum === 'number' ? String(schema.maximum) : undefined,
+      ...shown,
+    });
+    if (typeof value === 'number') (field as HTMLInputElement).value = String(value);
+    return field;
+  }
+  const field = h('input', { type: 'text', name, 'data-type': 'string', required, ...shown });
+  if (typeof value === 'string') (field as HTMLInputElement).value = value;
+  return field;
+}
+
+/** What a control holds, as its argument's type; undefined where an optional one is left empty. */
+function valueOf(control: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement): Json | undefined {
+  const type = control.getAttribute('data-type');
+  if (type === 'boolean') return (control as HTMLInputElement).checked;
+  if (control.value === '') return undefined;
+  return type === 'number' || type === 'integer' ? Number(control.value) : control.value;
+}
+
+// ---- The face ----------------------------------------------------------------------------------------------------
+
+export function present(element: HTMLElement, given: JsonGroup, options: PresentOptions = {}): Face {
+  let tree = given;
+  const refusals = new Map<string, JsonGroup>();
+  const pending = new Set<string>();
+  const acts = options.act !== undefined;
+  const href = options.href ?? (to => `#${to}`);
+
+  /** The label of an action or a link: its title, or its key. */
+  const labelOf = (node: JsonGroup, key: string | undefined): string => typeof node.title === 'string' ? node.title : key ?? '';
+
+  /** What was said of an action's last refusal, and its issue for one argument. */
+  const refusalOf = (path: Path): JsonGroup | undefined => refusals.get(pathText(path));
+  const issueOf = (path: Path, name: string): string | undefined => {
+    const issues = refusalOf(path)?.issues;
+    return isObject(issues) && typeof issues[name] === 'string' ? issues[name] as string : undefined;
+  };
+
+  const notes = (node: JsonGroup, path: Path): Array<HTMLElement | undefined> => [
+    typeof node.off === 'string' ? h('small', kindAttribute('off'), node.off) : undefined,
+    typeof refusalOf(path)?.sentence === 'string' ? h('small', kindAttribute('refusal'), refusalOf(path)?.sentence as string) : undefined,
+  ];
+
+  const defaults: { [kindOrPart: string]: Renderer } = {
+    value: node => h('span', kindAttribute('value'), node === null ? '—' : String(node)),
+
+    group: (node, at) => {
+      const group = node as JsonGroup;
+      const list = h('dl', kindAttribute('group'));
+      for (const key of keysOf(group)) {
+        const child = get(group, key) as Json;
+        const kind = kindOf(child);
+        const labelled = !(kind === 'action' || partName(child) === 'link' || partName(child) === 'field');
+        list.append(h('div', { 'data-key': key }, labelled ? h('dt', {}, key) : undefined, h('dd', {}, at.draw(child, key, key))));
+      }
+      return list;
+    },
+
+    list: (node, at) => {
+      const list = h('ul', kindAttribute('list'));
+      (node as Json[]).forEach((item, index) => {
+        const step = isObject(item) && typeof item.id === 'string' ? item.id : String(index);
+        list.append(h('li', { 'data-key': step }, at.draw(item, step)));
+      });
+      return list;
+    },
+
+    action: (node, at) => {
+      const action = node as JsonGroup;
+      const path = pathText(at.path);
+      const label = labelOf(action, at.key);
+      const off = typeof action.off === 'string' || !at.acts || pending.has(path);
+      const common = { 'data-act': path, 'data-effect': typeof action.effect === 'string' ? action.effect : undefined, title: typeof action.description === 'string' ? action.description : undefined };
+      const args = argumentsOf(action.input);
+      if (args.length === 0) {
+        return h('span', kindAttribute('action'), h('button', { type: 'button', disabled: off, ...common }, label), ...notes(action, at.path));
+      }
+      const form = h('form', { ...kindAttribute('action'), ...common, novalidate: true });
+      const fields = h('fieldset', { disabled: off }, h('legend', {}, label));
+      for (const { name, schema, required } of args) {
+        const issue = issueOf(at.path, name);
+        fields.append(h('label', { 'data-key': name },
+          h('span', {}, typeof schema.title === 'string' ? schema.title : name),
+          controlOf(name, schema, required),
+          issue === undefined ? undefined : h('small', kindAttribute('issue'), issue)));
+      }
+      fields.append(h('button', { type: 'submit' }, label));
+      form.append(fields, ...notes(action, at.path).filter(each => each !== undefined));
+      return form;
+    },
+
+    link: (node, at) => {
+      const link = node as JsonGroup;
+      const to = typeof link.to === 'string' ? link.to : '/';
+      return h('a', { ...kindAttribute('link'), href: href(to), 'data-to': to, title: typeof link.description === 'string' ? link.description : undefined }, labelOf(link, at.key));
+    },
+
+    talk: (node, at) => {
+      const talk = node as JsonGroup;
+      const section = h('section', kindAttribute('talk'));
+      const lines = h('ol', kindAttribute('lines'));
+      for (const line of isList(talk.lines) ? talk.lines : []) {
+        if (!isObject(line)) continue;
+        const status = typeof line.status === 'string' ? line.status : 'said';
+        lines.append(h('li', {
+          'data-key': typeof line.id === 'string' ? line.id : undefined,
+          'data-kind': 'line', 'data-status': status, 'data-own': line.own === true, 'data-ai': line.ai === true,
+        },
+        typeof line.speaker === 'string' ? h('span', kindAttribute('speaker'), line.speaker) : undefined,
+        typeof line.only === 'string' ? h('small', kindAttribute('only'), line.only) : undefined,
+        h('span', kindAttribute('text'), typeof line.text === 'string' ? line.text : ''),
+        typeof line.reason === 'string' ? h('small', kindAttribute('reason'), line.reason) : undefined));
+      }
+      section.append(lines);
+      if (typeof talk.error === 'string') section.append(h('p', kindAttribute('error'), talk.error));
+      if (talk.open === false) section.append(h('p', kindAttribute('ended'), 'The talk has ended.'));
+      if (isList(talk.cards)) section.append(at.draw(talk.cards, 'cards', 'cards'));
+      const say = get(talk, 'say');
+      if (say !== undefined) section.append(at.draw(say, 'say', 'say'));
+      const rest = keysOf(talk).filter(key => !['lines', 'open', 'say', 'cards', 'error'].includes(key));
+      for (const key of rest) section.append(h('div', { 'data-key': key }, h('span', {}, key), at.draw(get(talk, key) as Json, key, key)));
+      return section;
+    },
+
+    card: (node, at) => {
+      const card = node as JsonGroup;
+      const article = h('article', kindAttribute('card'));
+      if (typeof card.summary === 'string') article.append(h('p', kindAttribute('summary'), card.summary));
+      for (const key of keysOf(card)) if (key !== 'summary' && key !== 'id') article.append(at.draw(get(card, key) as Json, key, key));
+      return article;
+    },
+
+    field: (node, at) => {
+      const field = node as JsonGroup;
+      const set = get(field, 'set');
+      const action = isObject(set) && kindOf(set) === 'action' ? set : undefined;
+      const value = get(field, 'value') ?? null;
+      const schema = schemaOf(argumentsOf(action?.input).find(each => each.name === 'value')?.schema) ?? { type: typeof value === 'number' ? 'number' : typeof value === 'boolean' ? 'boolean' : 'string' };
+      const setPath = [...at.path, 'set'];
+      const control = controlOf('value', schema, true, value);
+      control.setAttribute('data-set', pathText(setPath));
+      if (action === undefined || typeof action.off === 'string' || !at.acts) control.setAttribute('disabled', '');
+      const issue = issueOf(setPath, 'value');
+      return h('label', kindAttribute('field'), h('span', {}, at.key ?? ''), control,
+        action !== undefined && typeof action.off === 'string' ? h('small', kindAttribute('off'), action.off) : undefined,
+        issue === undefined ? undefined : h('small', kindAttribute('issue'), issue));
+    },
+
+    image: node => {
+      const image = node as JsonGroup;
+      const description = typeof image.description === 'string' ? image.description : '';
+      return h('figure', kindAttribute('image'),
+        typeof image.src === 'string' ? h('img', { src: image.src, alt: description }) : undefined,
+        h('figcaption', {}, description));
+    },
+  };
+
+  /** The usual renderer of a node: by its part's name, else by its kind; an unknown part as a group. */
+  const usualOf = (node: Json): Renderer => {
+    const part = partName(node);
+    if (part !== undefined) return options.renderers?.[part] ?? defaults[part] ?? ((child, at) => { const drawn = (defaults.group as Renderer)(child, at); (drawn as HTMLElement).setAttribute('data-part', part); return drawn; });
+    const kind = kindOf(node);
+    const named = kind === 'list' || kind === 'group' || kind === 'action' ? kind : 'value';
+    return options.renderers?.[named] ?? defaults[named] as Renderer;
+  };
+  const baseOf = (node: Json): Renderer => {
+    const part = partName(node);
+    if (part !== undefined) return defaults[part] ?? defaults.group as Renderer;
+    const kind = kindOf(node);
+    return defaults[kind === 'list' || kind === 'group' || kind === 'action' ? kind : 'value'] as Renderer;
+  };
+
+  const drawAt = (node: Json, path: Path, key: string | undefined, renderer?: Renderer): Node => {
+    const at: At = {
+      path, key, acts,
+      draw: (child, step, childKey) => drawAt(child, [...path, step], childKey),
+      base: () => baseOf(node)(node, at),
+    };
+    return (renderer ?? usualOf(node))(node, at);
+  };
+
+  const render = (): Node => h('div', { 'data-kind': 'scene' }, drawAt(tree, [], undefined, options.root));
+
+  let drawn = render() as HTMLElement;
+  element.replaceChildren(drawn);
+  const redraw = (): void => {
+    const next = render() as HTMLElement;
+    if (alike(drawn, next)) patch(drawn, next);
+    else { drawn.replaceWith(next); drawn = next; }
+  };
+
+  /** Takes an action, holding it as pending, and keeps its refusal to show. */
+  const take = async (path: Path, input?: JsonGroup, form?: HTMLFormElement): Promise<void> => {
+    if (options.act === undefined) return;
+    const key = pathText(path);
+    pending.add(key);
+    redraw();
+    try {
+      const answer = await options.act(path, input) as ActAnswer & JsonGroup;
+      if (answer.taken === true) { refusals.delete(key); form?.reset(); } else refusals.set(key, answer);
+    } catch (error) {
+      refusals.set(key, { sentence: error instanceof Error ? error.message : String(error) });
+    } finally {
+      pending.delete(key);
+      redraw();
+    }
+  };
+  const pathIn = (text: string | null): Path | undefined => {
+    if (text === null) return undefined;
+    try {
+      const read = JSON.parse(text) as unknown;
+      return Array.isArray(read) && read.every(step => typeof step === 'string') ? read as Path : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
+  const onClick = (event: Event): void => {
+    const target = event.target instanceof Element ? event.target : undefined;
+    const button = target?.closest('button[data-act]');
+    if (button !== null && button !== undefined && element.contains(button)) {
+      const path = pathIn(button.getAttribute('data-act'));
+      if (path !== undefined) void take(path);
+      return;
+    }
+    const link = target?.closest('a[data-to]');
+    if (link !== null && link !== undefined && options.open !== undefined && element.contains(link)) {
+      event.preventDefault();
+      options.open(link.getAttribute('data-to') as string);
+    }
+  };
+  const onSubmit = (event: Event): void => {
+    const form = event.target instanceof HTMLFormElement ? event.target : undefined;
+    const path = pathIn(form?.getAttribute('data-act') ?? null);
+    if (form === undefined || path === undefined) return;
+    event.preventDefault();
+    const input: { [name: string]: Json } = {};
+    for (const control of form.querySelectorAll('input[name], select[name], textarea[name]')) {
+      const value = valueOf(control as HTMLInputElement);
+      if (value !== undefined) input[(control as HTMLInputElement).name] = value;
+    }
+    void take(path, input, form);
+  };
+  const onChange = (event: Event): void => {
+    const control = event.target instanceof Element ? event.target.closest('[data-set]') : null;
+    const path = pathIn(control?.getAttribute('data-set') ?? null);
+    if (control === null || path === undefined || !isControl(control)) return;
+    void take(path, { value: valueOf(control) ?? null });
+  };
+  element.addEventListener('click', onClick);
+  element.addEventListener('submit', onSubmit);
+  element.addEventListener('change', onChange);
+
+  return {
+    get tree() { return tree; },
+    update(changes) {
+      const applied = apply(tree, changes);
+      if (!applied.ok) throw new Error(applied.sentence);
+      tree = applied.value;
+      redraw();
+    },
+    replace(next) {
+      tree = next;
+      redraw();
+    },
+    destroy() {
+      element.removeEventListener('click', onClick);
+      element.removeEventListener('submit', onSubmit);
+      element.removeEventListener('change', onChange);
+      element.replaceChildren();
+    },
+  };
+}
