@@ -5,7 +5,6 @@
 import { readFile } from 'node:fs/promises';
 import { stripTypeScriptTypes } from 'node:module';
 import counterScenes from '../examples/counter/app.ts';
-import counterTypes from '../examples/counter/app.types.json' with { type: 'json' };
 import { app as order } from '../examples/shop/server.ts';
 import { http, libretto, messages, type HTTPHandler, type HTTPResponse, type Libretto } from './index.ts';
 import { httpServerOf } from './http-server.ts';
@@ -36,6 +35,7 @@ async function showcase(name: string, app: Libretto<Seat>): Promise<HTTPHandler<
     if (request.method === 'GET' && request.path === base + '/activity') {
       return [200, { 'content-type': 'application/json', 'cache-control': 'no-store' }, JSON.stringify(entries)];
     }
+    if (request.method === 'GET' && request.path === base + '/client.js') return file('site/' + name + '-presenter.js', false);
     if (request.method === 'GET' && request.path === base + '/presenter') return file('site/presenter.html', false);
     return handle(seat, request);
   };
@@ -64,7 +64,7 @@ const site: HTTPHandler<Seat> = async (_seat, request) => {
   return undefined;
 };
 
-const counter = await libretto<Seat>(counterScenes, { types: counterTypes });
+const counter = await libretto<Seat>(counterScenes);
 const handlers = [await showcase('counter', counter), await showcase('order', order), site];
 httpServerOf(() => handlers, request => ({
   door: request.headers?.['showcase-door'] === 'presenter' ? 'Humans · Default presenter' : 'Messages',

@@ -1,8 +1,8 @@
 import { show } from './highlight.ts';
 
 const apps = {
-  counter: { folder: 'counter', source: 'app.ts', address: '/' },
-  order: { folder: 'shop', source: 'app.js', address: '/orders/42' },
+  counter: { port: 8791, folder: 'counter', source: 'app.ts', address: '/' },
+  order: { port: 8792, folder: 'shop', source: 'app.js', address: '/orders/42' },
 };
 type AppName = keyof typeof apps;
 type Entry = { door: string; address: string; action: string; taken: boolean; outcome: string };
@@ -106,6 +106,8 @@ function selectApp(name: AppName): void {
   const { signal } = selection;
   const app = apps[name];
   const base = '/showcase/' + name;
+  void source('client-source', name + '-presenter.js', signal);
+  document.getElementById('standalone-url')!.textContent = 'http://127.0.0.1:' + app.port + '/messages';
   picker.value = name;
   appTab.textContent = app.source;
   void source('app-source', '../examples/' + app.folder + '/' + app.source, signal);
@@ -124,4 +126,3 @@ picker.onchange = () => {
   selectApp(picker.value as AppName);
 };
 selectApp(new URLSearchParams(location.search).get('app') === 'order' ? 'order' : 'counter');
-void source('client-source', 'default-presenter.js');

@@ -15,7 +15,6 @@
 <main aria-label="Scene"></main>
 <p role="status" id="error" hidden></p>
 <script type="module">
-import {openPresenter} from '/site/default-presenter.js'
 
 const back = document.querySelector('button')
 const first = location.hash
@@ -29,7 +28,7 @@ locationChanged()
 
 const status = document.querySelector('#error')
 try {
-    const app = await openPresenter(document.querySelector('main'), 'messages')
+    const {app} = await import('./client.js')
     async function refresh() {
         try {
             if (!document.hidden) await app.changed()
