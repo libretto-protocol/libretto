@@ -34,3 +34,5 @@ export const
         scene('unauthorized', ({userName}) => ({
             greeting: 'Not you, ' + userName,
         }))
+
+export default [incrementScene, decrementScene, unauthorizedScene]

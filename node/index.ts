@@ -1,0 +1,79 @@
+/**
+ * The library under Node: everything `src/index.ts` has, and the doors that open a server, which need Node's own
+ * modules. `@viliai/libretto` is this file under Node and `src/index.ts` elsewhere, so a page never loads `node:http`.
+ *
+ *     const app = libretto(scenes)
+ *     await app.toHTTPServer({ context, port })    toHTTPServer(app, options)
+ *     await app.toMCPServer({ name, version, context })   toMCPServer(app, options)
+ */
+import { createServer, type IncomingMessage, type Server } from 'node:http';
+import { libretto as librettoOf, type Libretto as Base } from '../src/libretto.ts';
+import type { McpOptions } from '../src/mcp.ts';
+import { toHTTPEndpoints, toMCPHandler, type Protocol, type Scene } from '../src/scenes.ts';
+import { serveStdio, type StdioOptions } from './stdio.ts';
+
+export * from '../src/index.ts';
+
+export type HTTPServerOptions<Context> = {
+  /** The context a request is made with: who is asking, from its headers, say. */
+  readonly context: (request: IncomingMessage) => Context | Promise<Context>;
+  /** Where it listens: a port, on `host`, which is `127.0.0.1` where it is not given; or a Unix domain socket's path. */
+  readonly port?: number;
+  readonly host?: string;
+  readonly socket?: string;
+};
+
+/**
+ * A protocol over HTTP, as a server of its own: its endpoints (`toHTTPEndpoints`), each request made with the context
+ * `context` gives, and 404 for a route that is no endpoint's. It answers once the server listens.
+ */
+export function toHTTPServer<Context>(protocol: Protocol<Context>, options: HTTPServerOptions<Context>): Promise<Server> {
+  if ((options.port === undefined) === (options.socket === undefined)) throw new Error('Give a port or a socket, and not both.');
+  const endpoints = toHTTPEndpoints(protocol);
+  const server = createServer(async (req, res) => {
+    const endpoint = endpoints[`${req.method} ${(req.url ?? '/').split('?')[0]}`];
+    if (endpoint === undefined) return res.writeHead(404).end();
+    const body = (await Array.fromAsync(req.setEncoding('utf8'))).join('');
+    const [status, headers, said] = await endpoint(await options.context(req), { body, headers: req.headers });
+    res.writeHead(status, headers).end(said);
+  });
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.once('listening', () => resolve(server));
+    if (options.socket !== undefined) server.listen(options.socket);
+    else server.listen(options.port, options.host ?? '127.0.0.1');
+  });
+}
+
+export type MCPServerOptions<Context> = McpOptions<Context> & StdioOptions & {
+  /** The context every request is made with: a model's host starts one process for one user. */
+  readonly context: Context;
+};
+
+/**
+ * A protocol over the Model Context Protocol, on this process's input and output (`toMCPHandler`). It answers once
+ * the input has ended. Nothing but the protocol's messages is written to the output.
+ */
+export function toMCPServer<Context>(protocol: Protocol<Context>, options: MCPServerOptions<Context>): Promise<void> {
+  const { context, input, output, ...rest } = options;
+  const handler = toMCPHandler(protocol, rest);
+  return serveStdio((message, peer) => handler.handle(context, message, peer), {
+    ...(input === undefined ? {} : { input }),
+    ...(output === undefined ? {} : { output }),
+  });
+}
+
+export interface Libretto<Context> extends Base<Context> {
+  toHTTPServer(options: HTTPServerOptions<Context>): Promise<Server>;
+  toMCPServer(options: MCPServerOptions<Context>): Promise<void>;
+}
+
+/** An app's protocol, from its scenes, with its doors as methods, those that open a server too. */
+export function libretto<Context>(scenes: readonly Scene<Context>[]): Libretto<Context> {
+  const app = librettoOf(scenes);
+  return {
+    ...app,
+    toHTTPServer: options => toHTTPServer(app, options),
+    toMCPServer: options => toMCPServer(app, options),
+  };
+}

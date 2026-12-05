@@ -7,10 +7,13 @@
   "description": "The reference library of Libretto, version 0: a scene as one tree of state and actions.",
   "type": "module",
   "bin": {
-    "libretto": "./node/libretto.ts"
+    "libretto": "./node/cli.ts"
   },
   "exports": {
-    ".": "./src/index.ts",
+    ".": {
+      "node": "./node/index.ts",
+      "default": "./src/index.ts"
+    },
     "./apply": "./src/apply.ts",
     "./json": "./src/json.ts",
     "./build": "./src/build.ts",

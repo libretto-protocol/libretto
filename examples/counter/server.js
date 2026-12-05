@@ -1,12 +1,11 @@
 // The counter's scenes over HTTP, on http://127.0.0.1:8790. The server, who
 // is asking and which routes are served are the app's.
 import {createServer} from 'node:http'
-import {toHTTP} from '@viliai/libretto'
-import {decrementScene, incrementScene, unauthorizedScene} from './app.js'
+import {libretto} from '@viliai/libretto'
+import scenes from './app.js'
 
 const
-    endpoints =
-        toHTTP([unauthorizedScene, incrementScene, decrementScene]),
+    endpoints = libretto(scenes).toHTTPEndpoints(),
 
     server =
         createServer(async (req, res) => {

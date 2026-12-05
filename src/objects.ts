@@ -1,9 +1,9 @@
 /**
- * Scenes as live objects, over their calls (`toCalls`), as HTTP is: `toLive(scenes)` gives a function for each scene,
- * by its name, which opens it for a context. An open scene holds its state as plain values, each action a function
+ * A protocol as objects, as HTTP is a protocol over HTTP: `toObjects(protocol)` gives a function for each scene, by its
+ * name, which opens it for a context, and the protocol itself as `$protocol`. An open scene holds its state as plain values, each action a function
  * that takes it, with `check` to ask whether it would be taken, each link to another of the app's scenes a function
  * that opens that scene. Every action goes through
- * the calls, so through the same checks as one sent over HTTP.
+ * the protocol, so through the same checks as one sent over HTTP.
  *
  * An open scene stays current with what it does: after each of its actions, taken or refused, the scene is read again
  * and the object is brought up to date in place, its groups and rows too, a row matched by its `id`, so a reference to
@@ -13,7 +13,7 @@
  */
 import { MARK } from './apply.ts';
 import { isList, isObject, partName } from './json.ts';
-import { toCalls, type Calls, type Scene } from './scenes.ts';
+import type { Protocol } from './scenes.ts';
 import type { ActAnswer, CheckAnswer, Json, JsonGroup, Path, ReadAnswer } from './types.ts';
 
 /** A refusal of a read, as an error: its sentence, and its code. */
@@ -32,9 +32,9 @@ export type Live = { readonly [key: string]: unknown };
 type Group = { [key: string]: unknown };
 
 /** Reads a scene's tree. A refused read throws `Refused`; a scene that moved is followed. */
-async function readTree<Context>(calls: Calls<Context>, context: Context, address: string): Promise<{ address: string; tree: Json }> {
-  const answer = await calls.read(context, { address }) as ReadAnswer & JsonGroup;
-  if (typeof answer.moved === 'string') return readTree(calls, context, answer.moved);
+async function readTree<Context>(protocol: Protocol<Context>, context: Context, address: string): Promise<{ address: string; tree: Json }> {
+  const answer = await protocol.read(context, { address }) as ReadAnswer & JsonGroup;
+  if (typeof answer.moved === 'string') return readTree(protocol, context, answer.moved);
   if (typeof answer.version !== 'string') throw new Refused(answer.sentence as string, answer.code as string | undefined);
   return { address, tree: answer.tree as Json };
 }
@@ -52,18 +52,18 @@ const stepOf = (item: unknown, index: number): string =>
   isObject(item as Json) && typeof (item as Group).id === 'string' ? (item as Group).id as string : String(index);
 
 /** Opens the scene at `address` as live objects. */
-async function live<Context>(calls: Calls<Context>, context: Context, address: string): Promise<Live> {
-  const first = await readTree(calls, context, address);
+async function live<Context>(protocol: Protocol<Context>, context: Context, address: string): Promise<Live> {
+  const first = await readTree(protocol, context, address);
   const at = first.address;
   const root: Group = {};
 
   const refresh = async (): Promise<Live> => {
-    update(root, (await readTree(calls, context, at)).tree, []);
+    update(root, (await readTree(protocol, context, at)).tree, []);
     return root;
   };
 
   const act = async (path: Path, input?: JsonGroup): Promise<ActAnswer> => {
-    const answer = await calls.act(context, { address: at, path, ...(input === undefined ? {} : { input }) });
+    const answer = await protocol.act(context, { address: at, path, ...(input === undefined ? {} : { input }) });
     await refresh();
     return answer;
   };
@@ -75,10 +75,10 @@ async function live<Context>(calls: Calls<Context>, context: Context, address: s
     if (kind === 'action') {
       const take = (input?: JsonGroup): Promise<ActAnswer> => act(path, input);
       // `check` says whether the action would be taken with these arguments, and does nothing.
-      take.check = (input?: JsonGroup): Promise<CheckAnswer> => calls.check(context, { address: at, path, ...(input === undefined ? {} : { input }) });
+      take.check = (input?: JsonGroup): Promise<CheckAnswer> => protocol.check(context, { address: at, path, ...(input === undefined ? {} : { input }) });
       return take;
     }
-    if (kind === 'link') return () => live(calls, context, (node as JsonGroup).to as string);
+    if (kind === 'link') return () => live(protocol, context, (node as JsonGroup).to as string);
     const made = kind === 'list' ? [] : {};
     update(made, node, path);
     return made;
@@ -116,10 +116,17 @@ async function live<Context>(calls: Calls<Context>, context: Context, address: s
   return root;
 }
 
-/** Scenes as live objects: for each scene, by its name, a function that opens it for a context. */
-export function toLive<Context>(scenes: readonly Scene<Context>[]): { readonly [name: string]: (context: Context) => Promise<Live> } {
-  const calls = toCalls(scenes);
+/** The objects of an app: a function for each scene, by its name, which opens it; and `$protocol`, which they use. */
+export type Objects<Context> = { readonly [name: string]: (context: Context) => Promise<Live> } & { readonly $protocol: Protocol<Context> };
+
+/**
+ * A protocol as objects: for each scene, by its name, a function that opens it for a context. `$protocol` is the
+ * protocol underneath, for its requests as they are; no scene can be called so, as a scene's name starts with a
+ * letter, and it is not enumerable, so the app prints as its scenes.
+ */
+export function toObjects<Context>(protocol: Protocol<Context>): Objects<Context> {
   const opens: { [name: string]: (context: Context) => Promise<Live> } = {};
-  for (const { name, address } of scenes) opens[name] = context => live(calls, context, address);
-  return opens;
+  for (const { name, address } of protocol.scenes) opens[name] = context => live(protocol, context, address);
+  Object.defineProperty(opens, '$protocol', { value: protocol });
+  return opens as Objects<Context>;
 }

@@ -1,18 +1,19 @@
 /**
- * Scenes, and the ways to reach them. A scene is a name and a handler: what the scene holds now, for a context the app
- * makes (who is asking, say).
+ * Scenes, their protocol, and the doors that need no transport. A scene is a name and a handler: what the scene holds
+ * now, for a context the app makes (who is asking, say).
  *
- * - `toCalls` answers the protocol's requests (spec section 6) as plain calls, with no transport: a read gives the
- *   scene's tree and version, an act takes one of its actions, a check says whether an act would be taken. Requests
- *   and answers are plain objects, so they can be carried by anything: a function call, a worker's messages, a
- *   process's input and output.
- * - `toHTTP` serves the same calls over HTTP, as endpoints the app calls from its own server: who is asking, which
- *   routes are served and how a body is read stay the app's. An endpoint answers with the response as plain values,
- *   which the app writes, changing its status where it wants.
- * - `toMCP` serves them to a model's host, over the Model Context Protocol.
+ * - `protocolOf(scenes)` answers the protocol's requests (spec section 6) as plain calls: a read gives a scene's tree
+ *   and version, an act takes one of its actions, a check says whether an act would be taken. Requests and answers are
+ *   plain objects, so anything can carry them: a function call, a worker's messages, a process's input and output.
+ *   It also says which scenes there are, by name and address. `libretto(scenes)` (libretto.ts) is the way in.
+ * - `toHTTPEndpoints(protocol)` gives endpoints that the app's own server calls: who is asking, which routes are served
+ *   and how a body is read stay the app's. An endpoint answers with the response as plain values, which the app
+ *   writes, changing its status where it wants.
+ * - `toMCPHandler(protocol, options)` answers the Model Context Protocol's messages, one at a time.
  *
- * Nothing is remembered between calls. A version is made from the tree's content, so an action on a version that is
- * no longer the scene's is still refused; a read is answered whole, and at once.
+ * Each door takes a protocol, wherever it was made, and so goes through the same checks. Nothing is remembered
+ * between calls. A version is made from the tree's content, so an action on a version that is no longer the scene's
+ * is still refused; a read is answered whole, and at once.
  */
 import { actionAt, toJson, type Action, type Built, type BuiltGroup } from './build.ts';
 import { check } from './check.ts';
@@ -45,14 +46,18 @@ export class Scene<Context = unknown> {
 
 export const scene = <Context>(name: string, handler: Handler<Context>): Scene<Context> => new Scene(name, handler);
 
+/** A scene as a protocol knows it: its name and its address. */
+export type SceneOf = { readonly name: string; readonly address: string };
+
 /**
  * The protocol's requests as calls: a read of a scene, an act on one of its actions, and a check of whether an act
- * would be refused, which does nothing.
+ * would be refused, which does nothing; and the scenes there are.
  */
-export interface Calls<Context> {
+export interface Protocol<Context> {
   read(context: Context, request: ReadRequest): Promise<ReadAnswer>;
   act(context: Context, request: ActRequest): Promise<ActAnswer>;
   check(context: Context, request: CheckRequest): Promise<CheckAnswer>;
+  readonly scenes: readonly SceneOf[];
 }
 
 /** A scene's tree, built and written, with its version. */
@@ -66,8 +71,8 @@ async function build<Context>(scene: Scene<Context>, context: Context): Promise<
 
 const notTaken = (sentence: string, code: string): NotTaken => ({ taken: false, sentence, code });
 
-/** The calls of scenes. An address that is no scene's is refused as `gone`. */
-export function toCalls<Context>(scenes: readonly Scene<Context>[]): Calls<Context> {
+/** The protocol of scenes. An address that is no scene's is refused as `gone`. */
+export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol<Context> {
   const byAddress = new Map<string, Scene<Context>>();
   for (const each of scenes) {
     if (byAddress.has(each.address)) throw new Error(`Two scenes are named ${each.name}.`);
@@ -93,6 +98,8 @@ export function toCalls<Context>(scenes: readonly Scene<Context>[]): Calls<Conte
   const gone = (address: string): Refusal => ({ sentence: `There is no scene at ${address}.`, code: 'gone' });
 
   return {
+    scenes: scenes.map(({ name, address }) => ({ name, address })),
+
     async read(context, request) {
       const found = byAddress.get(request.address);
       if (found === undefined) return gone(request.address);
@@ -141,16 +148,15 @@ const refusal = (answer: JsonGroup): EndpointResponse => {
 };
 
 /**
- * The endpoints of scenes, over their calls: `GET` reads one, `POST` takes one of its actions. Keyed by method and
- * address, such as `GET /increment`.
+ * A protocol's endpoints over HTTP: `GET` reads a scene, `POST` takes one of its actions, or checks it where the header
+ * `Libretto-Request: check` says so. Keyed by method and address, such as `GET /increment`.
  */
-export function toHTTP<Context>(scenes: readonly Scene<Context>[]): { readonly [route: string]: Endpoint<Context> } {
-  const calls = toCalls(scenes);
+export function toHTTPEndpoints<Context>(protocol: Protocol<Context>): { readonly [route: string]: Endpoint<Context> } {
   const endpoints: { [route: string]: Endpoint<Context> } = {};
 
-  for (const { address } of scenes) {
+  for (const { address } of protocol.scenes) {
     endpoints[`GET ${address}`] = async context => {
-      const answer = await calls.read(context, { address }) as ReadAnswer & JsonGroup;
+      const answer = await protocol.read(context, { address }) as ReadAnswer & JsonGroup;
       if (typeof answer.version !== 'string') return refusal(answer);
       return [200, { 'content-type': JSON_TYPE, etag: tagOf(answer.version), 'cache-control': 'private, no-cache' }, JSON.stringify(answer)];
     };
@@ -170,10 +176,10 @@ export function toHTTP<Context>(scenes: readonly Scene<Context>[]): { readonly [
       const at = matched === undefined || matched === '*' ? undefined : versionOfTag(matched) ?? matched;
       // A check is a POST that says so, and does nothing.
       if ((header(request, 'libretto-request') ?? '').trim().toLowerCase() === 'check') {
-        const checked = await calls.check(context, { address, path: body.path as string[], ...(body.input === undefined ? {} : { input: body.input }) }) as CheckAnswer & JsonGroup;
+        const checked = await protocol.check(context, { address, path: body.path as string[], ...(body.input === undefined ? {} : { input: body.input }) }) as CheckAnswer & JsonGroup;
         return checked.ok === true ? [200, { 'content-type': JSON_TYPE }, JSON.stringify(checked)] : refusal(checked);
       }
-      const answer = await calls.act(context, {
+      const answer = await protocol.act(context, {
         address,
         path: body.path as string[],
         ...(body.input === undefined ? {} : { input: body.input }),
@@ -187,11 +193,12 @@ export function toHTTP<Context>(scenes: readonly Scene<Context>[]): { readonly [
 }
 
 /**
- * Scenes for the Model Context Protocol, over their calls: its four tools, `read`, `act`, `destroy` and `check`
- * (src/mcp.ts). The binding knows no transport: `handle(context, message)` answers one message, which the caller reads
- * from wherever the model's host sends it, a process's input for one. A model reads the first scene first, unless
- * `first` says another address.
+ * A protocol for the Model Context Protocol: its four tools, `read`, `act`, `destroy` and `check` (src/mcp.ts). The
+ * handler knows no transport: `handle(context, message)` answers one message, which the caller reads from wherever the
+ * model's host sends it, a process's input for one. A model reads the first scene first, unless `first` says another
+ * address.
  */
-export function toMCP<Context>(scenes: readonly Scene<Context>[], options: McpOptions<Context>): McpBinding<Context> {
-  return mcp(toCalls(scenes), { ...(scenes[0] === undefined ? {} : { first: scenes[0].address }), ...options });
+export function toMCPHandler<Context>(protocol: Protocol<Context>, options: McpOptions<Context>): McpBinding<Context> {
+  const first = protocol.scenes[0];
+  return mcp(protocol, { ...(first === undefined ? {} : { first: first.address }), ...options });
 }
