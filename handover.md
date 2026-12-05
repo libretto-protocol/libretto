@@ -16,7 +16,7 @@
 4. The client: `libretto(messages(), stdio([...]))` and `libretto(messages(), http(url))`, browser-safe for HTTP, with live objects over stdio; an SSH example. **Done** (section 3).
 5. Later: a WebSocket or an event stream for live updates in browsers, `useScene` for React rebuilt, part reads.
 
-Steps 1 to 4 are done. Step 5 is for later; ask the author what comes next. Show each step and wait.
+Steps 1 to 4 are done. What comes next, and what waits, is in `ROADMAP.md`, the project's only list of work (no issue tracker). Show each step and wait.
 
 **Tests wait entirely.** Do nothing about tests: do not write, update, run or delete any, until the author says so. They will be designed at the very end. Remind the author of this in each reply ("Still waiting for your word: the tests."). The author's global instructions also require a twelve-point case before any test is committed.
 
