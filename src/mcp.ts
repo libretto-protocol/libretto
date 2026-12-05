@@ -47,7 +47,17 @@ export type McpOptions<Seat = unknown> = {
    * that was not given `ask` is how the app learns that it cannot ask.
    */
   readonly asking?: (seat: Seat, ask: Ask) => Seat;
+  /**
+   * The face as a page a host draws in the conversation (bindings/mcp.md section 7c): one self-contained HTML document,
+   * as `faceApp` of `@viliai/libretto/face-app` builds it. With it, the tool `show` draws a scene for the person, who
+   * reads it and uses its actions there, through the same tools the model uses.
+   */
+  readonly face?: string;
 };
+
+/** Where the face is, as a page a host draws in the conversation, and its media type (MCP Apps, 2026-01-26). */
+export const FACE_URI = 'ui://libretto/face';
+export const FACE_TYPE = 'text/html;profile=mcp-app';
 
 /** A question for the person, asked while a call runs: a form, as the protocol's elicitation has one. */
 export type Question = {
@@ -100,6 +110,8 @@ export type McpTool = {
   readonly description: string;
   readonly inputSchema: JsonGroup;
   readonly annotations: JsonGroup;
+  /** What a host reads beside the tool: the page it draws for a call, for `show`. */
+  readonly _meta?: JsonGroup;
 };
 
 /** What a tool answers: the request's answer as a value and as the same JSON in text, and whether it is a refusal. */
@@ -208,6 +220,16 @@ export function mcp<Seat>(server: Server<Seat>, options: McpOptions<Seat>): McpB
       annotations: { readOnlyHint: true, openWorldHint: open },
     },
   ];
+  if (options.face !== undefined) {
+    tools.push({
+      name: 'show',
+      title: 'Show a scene to the person',
+      description: 'Shows the scene at an address to the person, drawn in the conversation, where they can read it and use its actions themselves. Use it where the person would rather see the scene than be told of it, or should do something there themselves. It answers what "read" answers, so you see what they see.',
+      inputSchema: { type: 'object', properties: { address: ADDRESS }, required: ['address'] },
+      annotations: { readOnlyHint: true, openWorldHint: open },
+      _meta: { ui: { resourceUri: FACE_URI } },
+    });
+  }
 
   const result = (answer: Json, refused: boolean): McpResult => ({
     content: [{ type: 'text', text: JSON.stringify(answer) }],
@@ -316,7 +338,7 @@ export function mcp<Seat>(server: Server<Seat>, options: McpOptions<Seat>): McpB
     for (const [key, action] of Object.entries(scene.actions ?? {})) {
       const words = [...template.split('/').filter(part => part !== '' && !/^\{\w+\}$/.test(part)), ...stepsOfKey(key).filter((step): step is string => step !== null)];
       let name = nameOf(words, { longest: 40, dot: false });
-      if (mapped.has(name) || ['read', 'act', 'destroy', 'check'].indexOf(name) >= 0) name = `${name.slice(0, 33)}_${mark(`${template}\u0000${key}`)}`;
+      if (mapped.has(name) || ['read', 'act', 'destroy', 'check', 'show'].indexOf(name) >= 0) name = `${name.slice(0, 33)}_${mark(`${template}\u0000${key}`)}`;
       const own = isObject(action.input) && isObject(action.input.properties) ? Object.keys(action.input.properties) : [];
       const taken = new Set(own);
       const free = (wanted: string): string => { let given = wanted; while (taken.has(given)) given = `_${given}`; taken.add(given); return given; };
@@ -365,8 +387,11 @@ export function mcp<Seat>(server: Server<Seat>, options: McpOptions<Seat>): McpB
   const call = async (seat: Seat, name: string, given: unknown): Promise<McpResult | undefined> => {
     const fromMap = mapped.get(name);
     if (fromMap !== undefined) return callMapped(seat, fromMap, isObject(given) ? given : {});
-    if (name !== 'read' && name !== 'act' && name !== 'destroy' && name !== 'check') return undefined;
+    const showing = name === 'show' && options.face !== undefined;
+    if (name !== 'read' && name !== 'act' && name !== 'destroy' && name !== 'check' && !showing) return undefined;
     const args = given === undefined || given === null ? {} : given;
+    // The face that the host draws reads the scene itself; what `show` answers is the model's, the same as a read's.
+    if (showing) return isObject(args) && typeof args.address === 'string' && args.address[0] === '/' ? read(seat, { address: args.address }) : refuse(refusalOf('Give "address": the address of a scene, a string that starts with "/".', 'invalid'));
     const problem = isObject(args) ? misfit(name, args) : 'The arguments are an object.';
     if (problem !== undefined) {
       const refusal = refusalOf(problem, 'invalid');
@@ -374,7 +399,7 @@ export function mcp<Seat>(server: Server<Seat>, options: McpOptions<Seat>): McpB
     }
     if (name === 'read') return read(seat, args as JsonGroup);
     if (name === 'check') return check(seat, args as JsonGroup);
-    return act(seat, name, args as JsonGroup);
+    return act(seat, name as 'act' | 'destroy', args as JsonGroup);
   };
 
   return { tools, call, handle: (seat, message, peer) => handleMessage(seat, message, { tools, call, options, instructions, peer }) };
@@ -387,6 +412,9 @@ type Handling<Seat> = {
   readonly instructions: string;
   readonly peer: Peer | undefined;
 };
+
+/** What the server says it offers: tools, and the face as a resource where it has one. */
+const capabilitiesOf = <Seat>(handling: Handling<Seat>): JsonGroup => handling.options.face === undefined ? { tools: {} } : { tools: {}, resources: {} };
 
 /** Whether capabilities say the client takes a form to show the person (an empty `elicitation` is a form). */
 const asksForms = (capabilities: Json | undefined): boolean => {
@@ -448,15 +476,21 @@ async function handleMessage<Seat>(seat: Seat, message: Json, handling: Handling
       const wanted = params.protocolVersion;
       const legacy = REVISIONS.filter(revision => STATELESS.indexOf(revision) < 0);
       const revision = typeof wanted === 'string' && legacy.indexOf(wanted) >= 0 ? wanted : legacy[0] as string;
-      return done({ protocolVersion: revision, capabilities: { tools: {} }, serverInfo: info, instructions: handling.instructions });
+      return done({ protocolVersion: revision, capabilities: capabilitiesOf(handling), serverInfo: info, instructions: handling.instructions });
     }
     case 'ping':
       return done({});
     case 'server/discover':
       if (!modern) return fail(-32602, `Invalid params: a request says its revision in _meta, under ${JSON.stringify(VERSION)}.`);
-      return done({ supportedVersions: [...REVISIONS], capabilities: { tools: {} }, instructions: handling.instructions, ttlMs: KEPT, cacheScope: 'public' });
+      return done({ supportedVersions: [...REVISIONS], capabilities: capabilitiesOf(handling), instructions: handling.instructions, ttlMs: KEPT, cacheScope: 'public' });
     case 'tools/list':
       return done({ tools: handling.tools as unknown as Json, ...(modern ? { ttlMs: KEPT, cacheScope: 'public' } : {}) });
+    case 'resources/list':
+      return done({ resources: handling.options.face === undefined ? [] : [{ uri: FACE_URI, name: 'face', title: 'The scene, drawn', description: 'The page that draws a scene for the person, where they use its actions themselves.', mimeType: FACE_TYPE }], ...(modern ? { ttlMs: KEPT, cacheScope: 'public' } : {}) });
+    case 'resources/read': {
+      if (params.uri !== FACE_URI || handling.options.face === undefined) return fail(-32002, `Resource not found: ${typeof params.uri === 'string' ? params.uri : JSON.stringify(params.uri)}`);
+      return done({ contents: [{ uri: FACE_URI, mimeType: FACE_TYPE, text: handling.options.face, _meta: { ui: { prefersBorder: true } } }] });
+    }
     case 'tools/call': {
       if (typeof params.name !== 'string') return fail(-32602, 'Invalid params for tools/call: \'name\' must be a string');
       if (params.arguments !== undefined && !isObject(params.arguments)) return fail(-32602, 'Invalid params for tools/call: \'arguments\' must be an object');

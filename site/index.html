@@ -481,6 +481,7 @@ This cannot be undone. Do it? (yes/no)</pre>
     <div class="kicker">5 · Every door</div>
     <h2>A model, through the Model Context Protocol and WebMCP</h2>
     <p>Over the <strong>Model Context Protocol</strong>, four tools that are the same in every app carry the three requests: <code>read</code>, <code>act</code>, <code>destroy</code> and <code>check</code>. The protocol's newest revision has no session, and a list of tools may not follow one caller, so fixed tools are what every host can take. A model that hands back the version it read gets only what changed; a read that waits is what gives it its next turn. A refusal is an answer, carrying the app's sentence.</p>
+    <p>A host that speaks <strong>MCP Apps</strong> can also draw the scene in the conversation. The model calls a fifth tool, <code>show</code>, and the host draws the face for that scene; what the person does there goes back through the host as calls of the same tools the model uses, so the two act on one tree. <a href="showcase.html#app">The showcase</a> plays such a host. No chat host has been tried yet.</p>
     <p>Over <strong>WebMCP</strong>, a page that shows a scene offers it to an agent in the browser. There the page is one person's place, so each of the scene's actions is a tool of its own, registered and taken back as the scene changes.</p>
     <p class="note">Tried once, in one host: a model read an order, added an item, asked the desk and waited for the reply, with no call refused.</p>
   </div>
@@ -634,7 +635,7 @@ POST /orders/42/pay
     <h3>The agent years</h3>
     <p>The newest work comes from the other side, and most of it puts a person's interface into a model's conversation, or a model's output into a person's interface:</p>
     <ul>
-      <li><strong>MCP Apps</strong> (proposed as SEP-1865 in November 2025, a stable extension since January 2026) lets a Model Context Protocol server declare HTML interfaces that a host draws inside the chat: a person's face, carried to the model's side.</li>
+      <li><strong>MCP Apps</strong> (proposed as SEP-1865 in November 2025, a stable extension since January 2026) lets a Model Context Protocol server declare HTML interfaces that a host draws inside the chat: a person's face, carried to the model's side. Libretto offers its face that way, made from the same tree the model reads.</li>
       <li><strong>A2UI</strong> (Google, December 2025; version 1.0 in November 2026) lets an agent send a declarative description of an interface, which the client draws from its own catalogue of components: a model making a face for a person.</li>
       <li><strong>AG-UI</strong> (CopilotKit, May 2025) is a stream of events between an agent and a front end: messages, tool calls, deltas of state.</li>
       <li><strong>WebMCP</strong> (first published August 2025; a W3C Web Machine Learning Community Group draft) lets a page register tools beside its interface. The author keeps the two in step by hand, the very drift this proposal removes; its declarative form, which makes tools from HTML forms, answers that the page is already the one description, and Libretto agrees, for a page. Libretto offers its scenes through WebMCP.</li>

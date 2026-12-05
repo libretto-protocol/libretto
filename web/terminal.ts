@@ -4,7 +4,7 @@
  */
 import { Session } from '../src/session.ts';
 import type { Seated } from '../src/types.ts';
-import { h } from './face.ts';
+import { h, onSend } from './face.ts';
 
 /** Mounts a terminal into an element, reading a scene through a server's three functions. */
 export function mountTerminal(root: HTMLElement, seated: Seated, address: string): Session {
@@ -32,8 +32,7 @@ export function mountTerminal(root: HTMLElement, seated: Seated, address: string
     prompt: inTalk => { prompt.textContent = inTalk ? 'You>' : '>'; },
   });
 
-  form.addEventListener('submit', event => {
-    event.preventDefault();
+  onSend(form, () => {
     const line = field.value;
     field.value = '';
     print(`${prompt.textContent ?? '>'} ${line}`, 'typed-line');

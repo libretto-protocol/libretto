@@ -136,14 +136,7 @@ export function mcpSeated(wire: Wire, options: McpSeatedOptions = {}): Seated {
           more = { inputResponses: responses, ...(typeof result.requestState === 'string' ? { requestState: result.requestState } : {}) };
           continue;
         }
-        if (isObject(result.structuredContent)) return result.structuredContent;
-        // A server that gives the answer as text alone.
-        const text = Array.isArray(result.content) && isObject(result.content[0]) ? result.content[0].text : undefined;
-        try {
-          const read = JSON.parse(typeof text === 'string' ? text : '') as unknown;
-          if (isObject(read)) return read;
-        } catch { /* said below */ }
-        return broken('The server answered a call with nothing of the protocol.');
+        return answerOf(result);
       }
       return broken('The server went on asking, and the call was given up.');
     } catch (error) {
@@ -151,6 +144,28 @@ export function mcpSeated(wire: Wire, options: McpSeatedOptions = {}): Seated {
     }
   };
 
+  return seatedOverTools(call);
+}
+
+/**
+ * What a call of a tool answered, as the protocol's answer: its structured content, or the same JSON in its text for a
+ * server that gives it as text alone.
+ */
+export function answerOf(result: JsonGroup): JsonGroup {
+  if (isObject(result.structuredContent)) return result.structuredContent;
+  const text = Array.isArray(result.content) && isObject(result.content[0]) ? result.content[0].text : undefined;
+  try {
+    const read = JSON.parse(typeof text === 'string' ? text : '') as unknown;
+    if (isObject(read)) return read;
+  } catch { /* said below */ }
+  return broken('The server answered a call with nothing of the protocol.');
+}
+
+/**
+ * The three functions of a server, made of calls of the binding's four fixed tools, however a call travels: over a
+ * connection of the protocol (`mcpSeated`), or through the host of a page drawn in a conversation (web/app.ts).
+ */
+export function seatedOverTools(call: (name: string, args: JsonGroup) => Promise<JsonGroup>): Seated {
   return {
     read: async asked => await call('read', {
       address: asked.address,

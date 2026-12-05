@@ -83,6 +83,51 @@ export function h(tag: string, attributes: { [name: string]: string | boolean | 
   return element;
 }
 
+/**
+ * Runs `run` when a form is sent: by its submit button, or by Enter in one of its fields. It does not wait for the
+ * form's own `submit` event, which a page in a frame sandboxed without forms never gets, as a host's frame may be.
+ */
+export function onSend(form: HTMLElement, run: () => void): void {
+  const sendable = (): boolean => !(form.querySelector('button[type="submit"]') as HTMLButtonElement | null)?.disabled;
+  form.addEventListener('click', event => {
+    if ((event.target as HTMLElement).closest('button[type="submit"]') === null) return;
+    event.preventDefault();
+    run();
+  });
+  form.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing || (event.target as HTMLElement).tagName !== 'INPUT') return;
+    event.preventDefault();
+    if (sendable()) run();
+  });
+  form.addEventListener('submit', event => { event.preventDefault(); });
+}
+
+/**
+ * Asks the person a question of yes or no in the page itself, not with `confirm`, which a frame sandboxed without
+ * modals answers no to every time. `yes` is the word on the button that agrees.
+ */
+export function askPerson(question: string, yes: string): Promise<boolean> {
+  return new Promise(resolve => {
+    const no = h('button', { type: 'button', class: 'quiet' }, 'Cancel');
+    const agree = h('button', { type: 'button', class: 'danger' }, yes);
+    const dialog = h('dialog', { class: 'ask' }, h('p', {}, question), h('div', { class: 'ask-buttons' }, no, agree)) as HTMLDialogElement;
+    let answered = false;
+    const done = (answer: boolean): void => {
+      if (answered) return;
+      answered = true;
+      dialog.close();
+      dialog.remove();
+      resolve(answer);
+    };
+    no.addEventListener('click', () => { done(false); });
+    agree.addEventListener('click', () => { done(true); });
+    dialog.addEventListener('close', () => { done(false); });
+    document.body.append(dialog);
+    dialog.showModal();
+    no.focus();
+  });
+}
+
 const textOf = (value: Json | undefined): string => {
   if (value === undefined || value === null) return '—';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
@@ -158,7 +203,7 @@ export function mount(root: HTMLElement, options: FaceOptions): Face {
   /** Takes an action, and says what came of it beside the form it was taken from. */
   async function act(path: Path, input: JsonGroup, destroy: boolean, title: string, asked = true): Promise<ActAnswer> {
     const key = path.join('/');
-    if (destroy && asked && !confirm(`${title}: this cannot be undone. Go ahead?`)) return { taken: false, sentence: 'The person at the page said no.', code: 'declined' };
+    if (destroy && asked && !(await askPerson(`${words(title)}: this cannot be undone. Go ahead?`, words(title)))) return { taken: false, sentence: 'The person at the page said no.', code: 'declined' };
     // A check still waiting from typing would answer about arguments already sent: it is called off.
     clearTimeout(checking.get(key));
     let answer: ActAnswer;
@@ -307,10 +352,7 @@ export function mount(root: HTMLElement, options: FaceOptions): Face {
       }),
       h('div', { class: 'form-foot' }, button),
       why, result);
-    form.addEventListener('submit', event => {
-      event.preventDefault();
-      void act(path, inputOf(properties, draft), destroy, title);
-    });
+    onSend(form, () => { void act(path, inputOf(properties, draft), destroy, title); });
     return form;
   }
 
@@ -343,8 +385,7 @@ export function mount(root: HTMLElement, options: FaceOptions): Face {
       field.addEventListener('input', () => { draft.line = field.value; });
       const note = said.get(sayPath.join('/'));
       box = h('form', { class: 'say' }, field, h('button', { type: 'submit', disabled: typeof off === 'string' }, 'Send'), note?.sentence === undefined ? undefined : h('p', { class: 'refusal' }, note.sentence));
-      box.addEventListener('submit', event => {
-        event.preventDefault();
+      onSend(box, () => {
         if (field.value.trim() === '') return;
         void act(sayPath, { line: field.value.trim() }, false, 'Say');
       });
@@ -522,7 +563,7 @@ export function mount(root: HTMLElement, options: FaceOptions): Face {
     tree: () => reader.tree,
     version: () => reader.version,
     act: async (path: Path, input: JsonGroup, destroy: boolean): Promise<Json> => {
-      if (destroy && !confirm('An agent asks to do something that cannot be undone. Let it?')) return { taken: false, sentence: 'The person at the page said no.', code: 'declined' };
+      if (destroy && !(await askPerson('An agent asks to do something that cannot be undone. Let it?', 'Let it'))) return { taken: false, sentence: 'The person at the page said no.', code: 'declined' };
       return await act(path, input, false, '', false) as unknown as Json;
     },
     open: async (address: string): Promise<Json> => {

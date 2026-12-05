@@ -65,4 +65,29 @@ test('a reader reads the scene whole where a difference does not fit', async () 
   await reader.act(['go']);
   assert.deepEqual(reads[3], { address: '/' });
   assert.deepEqual(reader.tree, { a: 3 });
+
+  // A reader that an act brought on while a held read was under way reads again from where it is, and not whole.
+  const asked: ReadRequest[] = [];
+  let release = (): void => {};
+  const moving: Seated = {
+    read: async request => {
+      asked.push(request);
+      if (request.since === undefined) return { version: 'v1', tree: { a: 1 } };
+      if (request.since === 'v1') {
+        await new Promise<void>(resolve => { release = resolve; });
+        return { version: 'v2', since: 'v1', changes: [{ path: ['a'], set: 2 }] };
+      }
+      return { version: 'v2', since: 'v2', changes: [] };
+    },
+    act: async request => ({ taken: true, version: 'v2', since: request.at as string, changes: [{ path: ['a'], set: 2 }] }),
+    check: async () => ({ ok: true }),
+  };
+  const following = new Reader(moving, '/');
+  await following.read();
+  const held = following.read({ wait: 5 });
+  await following.act(['go']);
+  release();
+  assert.equal((await held).reread, false);
+  assert.deepEqual(asked, [{ address: '/' }, { address: '/', since: 'v1', wait: 5 }, { address: '/', since: 'v2', wait: 5 }]);
+  assert.deepEqual(following.tree, { a: 2 });
 });

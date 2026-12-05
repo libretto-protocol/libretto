@@ -22,13 +22,17 @@
     "./text": "./src/text.ts",
     "./mcp": "./src/mcp.ts",
     "./mcp-reader": "./src/mcp-reader.ts",
-    "./http": { "node": "./node/http.ts", "default": "./src/http.ts" },
+    "./http": {
+      "node": "./node/http.ts",
+      "default": "./src/http.ts"
+    },
     "./terminal": "./src/terminal.ts",
     "./session": "./src/session.ts",
     "./tools": "./src/tools.ts",
     "./map": "./src/map.ts",
     "./plain": "./src/plain.ts",
     "./stdio": "./node/stdio.ts",
+    "./face-app": "./node/face-app.ts",
     "./web/face": "./web/face.ts",
     "./web/present": "./web/present.ts",
     "./web/terminal": "./web/terminal.ts",
@@ -48,6 +52,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
     "typescript": "^7.0.2"
   }
 }

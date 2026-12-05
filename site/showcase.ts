@@ -13,6 +13,7 @@ import { h, mount } from '../web/face.ts';
 import { show } from './highlight.ts';
 import { presenters } from '../web/present.ts';
 import { mountTerminal } from '../web/terminal.ts';
+import { hostCall } from '../web/app-bridge.ts';
 
 const ADDRESS = '/orders/42';
 const after: After = (milliseconds, run) => {
@@ -149,6 +150,40 @@ function exchange(sent: string, received: string, good: boolean): HTMLElement {
   pick();
 }
 
+// A person in a model's conversation: the face as an MCP App, drawn as a chat host draws it, this page playing the host.
+void (async () => {
+  const root = document.getElementById('app-chat') as HTMLElement;
+  const response = await fetch('face-app.html', { cache: 'no-cache' });
+  if (!response.ok) {
+    root.append(h('p', { class: 'muted' }, 'The page for the conversation is built by the site\'s server (node node/site.ts), which needs the library\'s development dependencies: run pnpm install.'));
+    return;
+  }
+  const binding = mcp(logged('MCP App'), { name: 'libretto-shop', version: '0.1.0', face: await response.text() });
+  let id = 1;
+  const pass = async (method: string, params: unknown): Promise<{ result?: unknown; error?: unknown }> => {
+    const answer = await binding.handle('reader', { jsonrpc: '2.0', id: id++, method, params: params as Json }) as JsonGroup;
+    return answer.error === undefined ? { result: answer.result } : { error: answer.error };
+  };
+  // What the model asks for, and what it is answered: the scene, as it would be with "read".
+  const input = { address: ADDRESS };
+  const called = await pass('tools/call', { name: 'show', arguments: input });
+  const page = ((await pass('resources/read', { uri: 'ui://libretto/face' })).result as { contents: Array<{ text: string }> }).contents[0]?.text ?? '';
+  const frame = h('iframe', { title: 'The scene, drawn by the host' }) as HTMLIFrameElement;
+  root.append(
+    h('div', { class: 'bubble person' }, 'Show me my order, I want to change it.'),
+    h('div', { class: 'bubble model' }, 'Here it is. You can add or remove items there, or ask the desk.', h('code', { class: 'tool-call' }, `show ${JSON.stringify(input)}`)),
+    frame,
+  );
+  hostCall(frame, {
+    html: page,
+    input,
+    result: called.result as { [name: string]: unknown },
+    theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+    pass,
+    tallest: 760,
+  });
+})();
+
 // An agent in the browser: WebMCP, where the browser has it, or a stand-in that follows the draft's rules.
 {
   const root = document.getElementById('webmcp') as HTMLElement;
@@ -219,8 +254,8 @@ for (const element of document.querySelectorAll<HTMLElement>('pre.code:not([data
 }
 
 // Tabs: the chosen one's panel is shown and the others are hidden, still running. The choice is kept in the address:
-// a door (#terminal), or one of the three ways of the web door (#presenter), which chooses the web door too.
-const WAYS = ['face', 'presenter', 'react'];
+// a door (#terminal), or one of the ways of the web door (#presenter) or of the model's (#app), which chooses that door too.
+const WAYS: { readonly [way: string]: string } = { face: 'web', presenter: 'web', react: 'web', tools: 'model', app: 'model' };
 const kept = location.hash.slice(1);
 for (const list of document.querySelectorAll<HTMLElement>('[role="tablist"]')) {
   const tabs = [...list.querySelectorAll<HTMLElement>('[role="tab"]')];
@@ -236,7 +271,7 @@ for (const list of document.querySelectorAll<HTMLElement>('[role="tablist"]')) {
     const tab = (event.target as HTMLElement).closest<HTMLElement>('[role="tab"]');
     if (tab === null) return;
     choose(tab);
-    if (list.getAttribute('aria-label') === 'Doors' || list.getAttribute('aria-label') === 'Web') history.replaceState(null, '', `#${tab.dataset.door as string}`);
+    if (['Doors', 'Web', 'MCP'].includes(list.getAttribute('aria-label') ?? '')) history.replaceState(null, '', `#${tab.dataset.door as string}`);
   });
   list.addEventListener('keydown', event => {
     const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
@@ -245,7 +280,7 @@ for (const list of document.querySelectorAll<HTMLElement>('[role="tablist"]')) {
     next.focus();
     next.click();
   });
-  const wanted = list.getAttribute('aria-label') === 'Doors' && WAYS.includes(kept) ? 'web' : kept;
+  const wanted = list.getAttribute('aria-label') === 'Doors' && WAYS[kept] !== undefined ? WAYS[kept] : kept;
   const first = tabs.find(tab => tab.dataset.door === wanted);
   choose(first ?? tabs[0] as HTMLElement);
 }

@@ -10,6 +10,7 @@
 import { mcp, serve, type After, type SimpleServer } from '../../src/index.ts';
 import { SHOP_MAP, openShop, type Seat } from './app.ts';
 import { serveStdio } from '../../node/stdio.ts';
+import { faceApp } from '../../node/face-app.ts';
 
 const seat: Seat = process.argv[2] === 'clerk' ? 'clerk' : 'reader';
 
@@ -25,6 +26,8 @@ const binding = mcp(server, {
   name: 'libretto-shop',
   version: '0.1.0',
   title: 'A small shop',
+  // The face as a page the host draws in the conversation, with the shop's own presenters: the tool `show`.
+  face: await faceApp({ presenters: 'examples/shop/presenters.ts' }),
   instructions: `A small shop, as an example. You are ${seat === 'clerk' ? 'the shop\'s clerk: you see every order and may ship one' : 'a customer: you see your own orders and may pay for one'}. Each order has a desk to ask.`,
 });
 

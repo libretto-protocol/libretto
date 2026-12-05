@@ -9,6 +9,9 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { stripTypeScriptTypes } from 'node:module';
+import { faceApp } from './face-app.ts';
+
+let faceAppPage: Promise<string> | undefined;
 
 const PACKAGE = new URL('../', import.meta.url);
 const port = Number(process.argv[2] ?? '8788');
@@ -21,6 +24,19 @@ createServer((request, response) => {
     if (path === '/') {
       response.writeHead(302, { location: '/site/index.html' });
       return response.end();
+    }
+    // The face as a page for a conversation (bindings/mcp.md section 7c), with the shop's presenters: built once, here.
+    if (path === '/site/face-app.html') {
+      try {
+        faceAppPage ??= faceApp({ presenters: 'examples/shop/presenters.ts' });
+        const page = await faceAppPage;
+        response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
+        return response.end(page);
+      } catch (error) {
+        faceAppPage = undefined;
+        response.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' });
+        return response.end(error instanceof Error ? error.message : 'The page could not be built.');
+      }
     }
     const wanted = path.slice(1);
     // Only these folders, and never a step up.

@@ -103,6 +103,9 @@ export class Reader {
       }
       if (typeof answer.version === 'string' && Array.isArray(answer.changes)) {
         const changes = answer.changes as readonly Change[];
+        // The reader moved on while this read was under way, as an act brings it on: the difference is from a version
+        // it no longer holds, so it reads again from the one it holds, and not whole.
+        if (this.tree !== undefined && this.version !== undefined && request.since !== this.version) continue;
         const applied = this.tree !== undefined && answer.since === this.version ? apply(this.tree, changes, this.limits) : undefined;
         if (applied !== undefined && applied.ok) {
           this.tree = applied.value;

@@ -174,6 +174,19 @@ What such a reader meets that a reader over HTTP does not:
 - **Some members have no place in the tools' arguments** and are not sent: an act's `key`, and `part` and `last` on an act.
 - **A question for the person** (section 7a) is the reader's to put to them where it can: it declares `elicitation`, and answers what the server asks. The library's reader speaks revision 2025-11-25 unless it is told another, since over a connection a question arrives while the call runs, and nothing is run twice. Told to speak 2026-07-28, it makes the call again with the answers.
 
+## 7c. The scene drawn for the person, in the conversation
+
+A host that speaks the extension MCP Apps (`io.modelcontextprotocol/ui`, its specification of 26 January 2026) draws a page a server gives it in the conversation, in a sandboxed frame, beside a call of a tool. A server MAY offer the face that way, and then every app it serves has an interface inside such a host, with no page written for it.
+
+- **The tool `show`,** beside the four, with `address`: it shows the person the scene there. It answers what `read` answers, so the model sees what the person is shown. Its `_meta.ui.resourceUri` names the page, `ui://libretto/face`. The model calls it where the person would rather see the scene, or should act there themselves; it reads with `read` as before, which draws nothing.
+- **The page** is a resource of that address, of the type `text/html;profile=mcp-app`, listed by `resources/list` and given by `resources/read` as one HTML document that holds all it needs, since the frame loads nothing from elsewhere. It holds the face, its look, and the app's presenters.
+- **What the person does there goes through the host** as calls of the same tools: `read` to draw and follow the scene, `act` and `destroy` to take an action, `check` while a form is filled. So the person and the model act through one door, on one tree, as one seat, the seat of the connection.
+- **The page asks nothing of the frame that a sandbox may refuse.** It sends a form on its button and on Enter, not on the form's own `submit`, which a frame without forms never fires, and asks before an action that cannot be undone in the page, not with `confirm`, which a frame without modals answers no to. It takes the host's theme, and says its height as it changes.
+
+The reference library has it as the option `face` of the binding, made by `faceApp` (`@viliai/libretto/face-app`, which builds the page with esbuild); the example shop offers it with its own presenters. `node node/app-host.ts "<command>"` is a small host for trying it without a chat app: it plays the model's part, calls `show`, and passes the page's messages on.
+
+**What was tried, and what was not.** On 5 December 2026, with that small host in a browser: the page was read and drawn in a frame sandboxed with scripts alone; it opened with `ui/initialize`, took the address from the tool's input, read and followed the scene through the host, drew the shop's own receipt in the host's dark theme, added an item, said a line to the desk and showed the reply as it was written, asked before paying and sent nothing when told no, and reported its height. That host was written from the specification by the same hand as the page, so it shows that the two agree with one reading of it, not that a real host agrees. **No chat host has been tried.** The specification was read on 5 December 2026 through a tool that fetches a page and reports on it; it names the request that opens the page both `initialize` and `ui/initialize`, and the page sends `ui/initialize` with its name as `appInfo`.
+
 ## 8. Two eras of the protocol
 
 The protocol's revision 2026-07-28 took out the handshake that every earlier revision opens with. A host may be on either side of that, so a server answers both, as the protocol allows, and tells them apart by how the client opens:

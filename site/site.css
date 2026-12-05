@@ -57,9 +57,9 @@ pre.code .kw { color: #c792ea; } pre.code .s { color: #b9e39b; } pre.code .n { c
 .door-pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
 .door-pair[hidden] { display: none; }
 .door.web { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.ladder { display: grid; gap: 8px; }
+.ladder { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .ladder p { margin: 0; }
-.tabs.switch { border: 0; gap: 0; width: max-content; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.tabs.switch { border: 0; gap: 0; width: max-content; max-width: 100%; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .tabs.switch [role="tab"] { border: 0; margin: 0; border-radius: 0; padding: 7px 14px; }
 .tabs.switch [role="tab"] + [role="tab"] { border-left: 1px solid var(--line); }
 .tabs.switch [role="tab"][aria-selected="true"] { background: var(--surface); color: var(--fg); }
@@ -75,3 +75,11 @@ pre.code .kw { color: #c792ea; } pre.code .s { color: #b9e39b; } pre.code .n { c
   .door-code { position: static; }
   .intro, .doors { padding-left: 16px; padding-right: 16px; }
 }
+
+/* The model's conversation, with the page a host draws in it. */
+.frame.chat { max-height: none; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.bubble { max-width: 85%; padding: 8px 12px; border-radius: 12px; font-size: 16px; }
+.bubble.person { align-self: flex-end; background: var(--own); }
+.bubble.model { align-self: flex-start; border: 1px solid var(--line); }
+.tool-call { display: block; margin-top: 6px; font-size: 13px; color: var(--muted); }
+.frame.chat iframe { width: 100%; height: 320px; border: 1px solid var(--line); border-radius: 10px; background: transparent; }

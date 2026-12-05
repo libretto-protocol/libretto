@@ -155,15 +155,23 @@ await api.handle('customer', {
 createServer(handler(server, { seat, map: SHOP_MAP })).listen(8787);</pre>
     </div>
   </section>
-  <section class="door" role="tabpanel" id="door-model" aria-labelledby="tab-model" hidden>
-    <div class="door-main">
-      <h2>A model, through the Model Context Protocol</h2>
-      <p class="muted">The messages a model's host sends. Locally, a real host starts the same app with <code>node examples/shop/stdio.ts</code>.</p>
-      <div id="model" class="frame"></div>
+  <section class="door web" role="tabpanel" id="door-model" aria-labelledby="tab-model" hidden>
+    <div class="ladder">
+      <div class="tabs switch" role="tablist" aria-label="MCP">
+      <button role="tab" id="tab-tools" aria-controls="door-tools" aria-selected="true" data-door="tools">The tools</button>
+      <button role="tab" id="tab-app" aria-controls="door-app" aria-selected="false" data-door="app">The MCP App</button>
       </div>
-    <div class="door-code">
-      <div class="code-label">The code for this door</div>
-      <pre class="code">import { mcp } from '@viliai/libretto/mcp';
+      <p class="muted">A model, two ways: it reads and acts through tools, or it shows the person the scene in the conversation, where they use it themselves through the same tools.</p>
+    </div>
+    <div class="door-pair" role="tabpanel" id="door-tools" aria-labelledby="tab-tools">
+      <div class="door-main">
+        <h2>A model, through the Model Context Protocol</h2>
+        <p class="muted">The messages a model's host sends. Locally, a real host starts the same app with <code>node examples/shop/stdio.ts</code>.</p>
+        <div id="model" class="frame"></div>
+        </div>
+      <div class="door-code">
+        <div class="code-label">The code for this door</div>
+        <pre class="code">import { mcp } from '@viliai/libretto/mcp';
 import { serveStdio } from '@viliai/libretto/stdio';
 
 const binding = mcp(server, {
@@ -173,6 +181,31 @@ const binding = mcp(server, {
 });
 
 await serveStdio(message =&gt; binding.handle('customer', message));</pre>
+      </div>
+    </div>
+    <div class="door-pair" role="tabpanel" id="door-app" aria-labelledby="tab-app" hidden>
+      <div class="door-main">
+        <h2>A person, in the model's conversation</h2>
+        <p class="muted">A chat host that speaks MCP Apps draws a page the server gives beside a call of a tool. Here the model calls <code>show</code>, and the host draws the face for this scene. What the person does in it goes back through the host as calls of <code>read</code>, <code>act</code> and <code>check</code>, the tools the model uses, so both are on one tree. This page plays the host. Locally, <code>node node/app-host.ts "node examples/shop/stdio.ts"</code> does the same for the shop run as a program.</p>
+        <div id="app-chat" class="frame chat"></div>
+      </div>
+      <div class="door-code">
+        <div class="code-label">The code for this door</div>
+        <pre class="code">import { mcp } from '@viliai/libretto/mcp';
+import { faceApp } from '@viliai/libretto/face-app';
+
+const binding = mcp(server, {
+  name: 'libretto-shop',
+  version: '0.1.0',
+  // the face as one HTML page,
+  // with the shop's own presenters
+  face: await faceApp({
+    presenters: 'examples/shop/presenters.ts',
+  }),
+});
+// tools/list now has "show", and resources/read
+// gives the page at ui://libretto/face</pre>
+      </div>
     </div>
   </section>
   <section class="door" role="tabpanel" id="door-webmcp" aria-labelledby="tab-webmcp" hidden>

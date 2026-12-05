@@ -110,6 +110,21 @@ test('a request of the revision with no handshake and one of an earlier revision
   assert.equal(await binding.handle('ada', { jsonrpc: '2.0', method: 'notifications/initialized' }), undefined);
   const nothing = await binding.handle('ada', { jsonrpc: '2.0', id: 6, method: 'prompts/list', params: { _meta: META } }) as JsonGroup;
   assert.equal((nothing.error as JsonGroup).code, -32601);
+  // Without a face there is no "show", and no page to read.
+  const none = await binding.handle('ada', { jsonrpc: '2.0', id: 7, method: 'resources/read', params: { uri: 'ui://libretto/face' } }) as JsonGroup;
+  assert.equal((none.error as JsonGroup).code, -32002);
+
+  // With a face, "show" names the page a host draws, the page is that resource, and "show" answers what "read" answers.
+  const drawn = mcp(serve(till().app), { name: 'till', version: '1', face: '<!doctype html><title>face</title>' });
+  const tools = ((await drawn.handle('ada', { jsonrpc: '2.0', id: 8, method: 'tools/list' }) as JsonGroup).result as JsonGroup).tools as JsonGroup[];
+  assert.deepEqual(tools.map(tool => tool.name), [...names, 'show']);
+  assert.deepEqual(tools[4]?._meta, { ui: { resourceUri: 'ui://libretto/face' } });
+  assert.deepEqual(((await drawn.handle('ada', { jsonrpc: '2.0', id: 9, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'host', version: '1' } } }) as JsonGroup).result as JsonGroup).capabilities, { tools: {}, resources: {} });
+  const page = (await drawn.handle('ada', { jsonrpc: '2.0', id: 10, method: 'resources/read', params: { uri: 'ui://libretto/face' } }) as JsonGroup).result as JsonGroup;
+  assert.deepEqual(page.contents, [{ uri: 'ui://libretto/face', mimeType: 'text/html;profile=mcp-app', text: '<!doctype html><title>face</title>', _meta: { ui: { prefersBorder: true } } }]);
+  const shown = await drawn.call('ada', 'show', { address: '/' });
+  const read = await drawn.call('ada', 'read', { address: '/' });
+  assert.deepEqual(shown?.structuredContent, read?.structuredContent);
 });
 
 test('an answer larger than one answer may hold is refused, with what the scene holds', async () => {
