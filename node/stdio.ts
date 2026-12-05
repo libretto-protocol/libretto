@@ -19,6 +19,8 @@ export type StdioOptions = {
   readonly input?: NodeJS.ReadableStream;
   /** Where answers go. The process's own output where it is not given. */
   readonly output?: NodeJS.WritableStream;
+  /** What is answered to a line that is not JSON. The Model Context Protocol's parse error where it is not given. */
+  readonly unreadable?: () => Json;
 };
 
 /**
@@ -66,7 +68,7 @@ export function serveStdio(handle: (message: Json, peer: Peer) => Promise<Json |
     try {
       message = JSON.parse(line) as Json;
     } catch {
-      write({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error: a message is one line of JSON.' } });
+      write(options.unreadable?.() ?? { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error: a message is one line of JSON.' } });
       return;
     }
     if (message !== null && typeof message === 'object' && !Array.isArray(message)) {

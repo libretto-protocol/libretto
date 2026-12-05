@@ -14,6 +14,7 @@ export { versionOf } from './version.ts';
 export { asksView, view, viewProblem, viewed, type View } from './view.ts';
 export { serve, type After, type App, type Checked, type Does, type Outcome, type ServeOptions, type Shown, type SimpleServer, type StaleAsked, type Take } from './server.ts';
 export { libretto, type Libretto, type LibrettoOptions } from './libretto.ts';
+export { toMessageHandler, type MessageHandler } from './messages.ts';
 export { Scene, scene, toHTTPEndpoints, toMCPHandler, type Endpoint, type EndpointRequest, type EndpointResponse, type HTTPEndpointsOptions, type Handler, type Node, type Protocol, type SceneOf, type SceneOptions, type SceneTypes, type Tree, type Types, withTypes } from './scenes.ts';
 export { toOpenAPI, type ActionShape, type SceneShape } from './shape.ts';
 export { Refused, toObjects, type Live, type Objects } from './objects.ts';

@@ -6,5 +6,5 @@
     "resolveJsonModule": true
   },
   "exclude": [],
-  "include": [".", "../examples/**/http.ts", "../examples/**/stdio.ts", "../examples/**/server.ts", "../examples/counter/app.ts", "../examples/counter/standalone.ts"]
+  "include": [".", "../examples/**/http.ts", "../examples/**/stdio.ts", "../examples/**/server.ts", "../examples/counter/*.ts"]
 }

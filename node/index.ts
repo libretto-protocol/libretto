@@ -5,12 +5,14 @@
  *     const app = libretto(scenes)
  *     await app.toHTTPServer({ context, port })    toHTTPServer(app, options)
  *     await app.toMCPServer({ name, version, context })   toMCPServer(app, options)
+ *     await app.toMessageServer({ context })        toMessageServer(app, options)
  */
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { libretto as librettoOf, type Libretto as Base, type LibrettoOptions } from '../src/libretto.ts';
 import type { McpOptions } from '../src/mcp.ts';
 import { toHTTPEndpoints, toMCPHandler, type HTTPEndpointsOptions, type Protocol, type Scene } from '../src/scenes.ts';
 import { serveStdio, type StdioOptions } from './stdio.ts';
+import { toMessageHandler } from '../src/messages.ts';
 
 export * from '../src/index.ts';
 
@@ -63,9 +65,29 @@ export function toMCPServer<Context>(protocol: Protocol<Context>, options: MCPSe
   });
 }
 
+export type MessageServerOptions<Context> = StdioOptions & {
+  /** The context every message is made with. */
+  readonly context: Context;
+};
+
+/**
+ * A protocol as messages (`toMessageHandler`), one to a line on this process's input, each answer a line on its
+ * output. It answers once the input has ended.
+ */
+export function toMessageServer<Context>(protocol: Protocol<Context>, options: MessageServerOptions<Context>): Promise<void> {
+  const { context, input, output } = options;
+  const handler = toMessageHandler(protocol);
+  return serveStdio(message => handler.handle(context, message), {
+    unreadable: () => ({ error: 'A message is one line of JSON.' }),
+    ...(input === undefined ? {} : { input }),
+    ...(output === undefined ? {} : { output }),
+  });
+}
+
 export interface Libretto<Context> extends Base<Context> {
   toHTTPServer(options: HTTPServerOptions<Context>): Promise<Server>;
   toMCPServer(options: MCPServerOptions<Context>): Promise<void>;
+  toMessageServer(options: MessageServerOptions<Context>): Promise<void>;
 }
 
 /** An app's protocol, from its scenes, with its doors as methods, those that open a server too. */
@@ -75,5 +97,6 @@ export function libretto<Context>(scenes: readonly Scene<Context>[], options: Li
     ...app,
     toHTTPServer: options => toHTTPServer(app, options),
     toMCPServer: options => toMCPServer(app, options),
+    toMessageServer: options => toMessageServer(app, options),
   };
 }

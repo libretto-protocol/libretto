@@ -6,12 +6,14 @@
  *     app.toObjects()                              toObjects(app)
  *     app.toHTTPEndpoints({ swagger })             toHTTPEndpoints(app, options)
  *     app.toMCPHandler({ name, version })          toMCPHandler(app, options)
+ *     app.toMessageHandler()                       toMessageHandler(app)
  *
  * `libretto(scenes, { types })` gives the scenes the types their code says (`libretto types`).
  *
  * Under Node, `libretto` also has the doors that open a server (node/index.ts).
  */
 import type { McpBinding, McpOptions } from './mcp.ts';
+import { toMessageHandler, type MessageHandler } from './messages.ts';
 import { toObjects, type Objects } from './objects.ts';
 import { protocolOf, toHTTPEndpoints, toMCPHandler, withTypes, type Endpoint, type HTTPEndpointsOptions, type Protocol, type Scene, type Types } from './scenes.ts';
 
@@ -19,6 +21,7 @@ export interface Libretto<Context> extends Protocol<Context> {
   toObjects(): Objects<Context>;
   toHTTPEndpoints(options?: HTTPEndpointsOptions): { readonly [route: string]: Endpoint<Context> };
   toMCPHandler(options: McpOptions<Context>): McpBinding<Context>;
+  toMessageHandler(): MessageHandler<Context>;
 }
 
 export type LibrettoOptions = {
@@ -37,5 +40,6 @@ export function libretto<Context>(scenes: readonly Scene<Context>[], options: Li
     toObjects: () => toObjects(protocol),
     toHTTPEndpoints: options => toHTTPEndpoints(protocol, options),
     toMCPHandler: options => toMCPHandler(protocol, options),
+    toMessageHandler: () => toMessageHandler(protocol),
   };
 }

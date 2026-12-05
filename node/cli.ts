@@ -7,6 +7,7 @@
  *     libretto preview protocol app.ts     a shell where `app` is libretto(scenes)
  *     libretto preview objects app.ts      a shell where `app` is libretto(scenes).toObjects()
  *     libretto preview http app.ts         an HTTP server: the scenes, Swagger UI, and MCP at /.libretto/mcp
+ *     libretto preview messages app.ts     the protocol as JSON messages, one to a line, on input and output
  *     libretto preview mcp app.ts          the Model Context Protocol on this process's input and output
  *     libretto preview all app.ts          the HTTP server, and the objects shell, in one process
  *
@@ -31,12 +32,13 @@ import { Scene, toHTTPEndpoints, toMCPHandler, type Endpoint } from '../src/scen
 import { libretto, type Libretto } from './index.ts';
 import { typesOf } from './generator.ts';
 import { serveStdio } from './stdio.ts';
+import { toMessageHandler } from '../src/messages.ts';
 
 const USAGE = `Usage:
   libretto preview <door> <app> [--no-watch]
-      doors: protocol, objects, http, mcp, all
+      doors: protocol, objects, messages, http, mcp, all
       http, all: [--host 127.0.0.1] [--port 8790] [--context '{}']
-      mcp: [--context '{}']
+      messages, mcp: [--context '{}']
   libretto types <app> [--out <file>] [--check]
 `;
 
@@ -85,7 +87,7 @@ if (command === 'types') {
 
 const [, door, path] = positionals;
 if (command !== 'preview' || door === undefined || path === undefined) fail('Say what to preview, and the app.');
-if (!['protocol', 'objects', 'http', 'mcp', 'all'].includes(door as string)) fail(`There is no door called ${door}: protocol, objects, http, mcp and all are.`);
+if (!['protocol', 'objects', 'messages', 'http', 'mcp', 'all'].includes(door as string)) fail(`There is no door called ${door}: protocol, objects, messages, http, mcp and all are.`);
 
 const entry = resolve(path as string);
 const folder = dirname(entry);
@@ -238,6 +240,13 @@ if (door === 'protocol' || door === 'objects') {
 else if (door === 'all') {
   await http();
   shell('objects', () => app.toObjects());
+} else if (door === 'messages') {
+  // Over input and output, only the answers are written to the output.
+  const context = contextOf(values.context);
+  let handler = toMessageHandler(app);
+  swaps.push(() => { handler = toMessageHandler(app); });
+  await serveStdio(message => handler.handle(context, message), { unreadable: () => ({ error: 'A message is one line of JSON.' }) });
+  process.exit(0);
 } else {
   // Over input and output, only the protocol's messages are written to the output.
   const context = contextOf(values.context);
