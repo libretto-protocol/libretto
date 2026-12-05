@@ -127,7 +127,8 @@ await app.close()                                    // closes what it serves
 - **Serve** takes several targets; those on one port or socket share one server, the longest path asked first. Everything for a person goes to the error stream. Signals close the servers (a socket's file goes too).
 - **Options:** `--context` (`{}` if not given), `--header` (for reaching over HTTP), `--watch` (an app module only), `--name` and `--version` for mcp (its folder's name and `0`, printed when serving). `--live` was dropped: objects always watch, at the cost of one reread per open object after each action.
 - **The library gained `socketOf`,** and `libretto(messages(), http('http+unix://…'))` under Node, over Node's own HTTP client.
-- **The `counter` MCP server** in the author's `~/.claude.json` runs `node/libretto.ts preview mcp`, which no longer exists: it would be `node/cli.ts examples/counter/app.js serve mcp stdio://`.
+- **`libretto help` ends with every target** as a matrix: binding by transport, reach or serve.
+- **The `counter` MCP server** that the author had configured was removed at their word; they will add it again if needed, as `node/cli.ts examples/counter/app.js serve mcp stdio://`.
 
 **The counter** (`examples/counter/`):
 

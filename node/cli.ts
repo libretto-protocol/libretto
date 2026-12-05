@@ -76,6 +76,17 @@ Examples
       mcp http://127.0.0.1:8790/mcp
   libretto messages stdio://ssh box libretto app.js \\
       serve messages stdio:/// engage messages
+
+Every target
+               http://  http+unix://  stdio://cmd/  stdio://
+  messages     both     both          reach         serve
+  resources    serve    serve         -             -
+  mcp          serve    serve         -             serve
+  app module   reach
+
+  reach: the target before engage or serve
+  serve: a target after serve
+  both:  either
 `;
 
 const fail = (sentence: string): never => {
