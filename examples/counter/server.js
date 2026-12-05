@@ -1,11 +1,11 @@
-// The counter's scenes over HTTP, on http://127.0.0.1:8790. The server, who
-// is asking and which paths are served are the app's.
+// The counter's scenes over HTTP, mounted at http://127.0.0.1:8790/libretto.
+// The server, who is asking and what is served beside the app are its own.
 import {createServer} from 'node:http'
 import {libretto} from '@viliai/libretto'
 import scenes from './app.js'
 
 const
-    handle = libretto(scenes).toHTTPHandler(),
+    handle = libretto(scenes).toHTTPHandler({base: '/libretto'}),
 
     server =
         createServer(async (req, res) => {
@@ -18,7 +18,7 @@ const
             if (userName === 'Jar Jar') {
                 const [, headers, said] = await handle(
                     context,
-                    {method: 'GET', path: '/unauthorized'},
+                    {method: 'GET', path: '/libretto/unauthorized'},
                 )
                 return res.writeHead(401, headers).end(said)
             }
