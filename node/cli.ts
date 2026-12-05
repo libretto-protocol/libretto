@@ -77,16 +77,16 @@ Examples
   libretto messages stdio://ssh box libretto app.js \\
       serve messages stdio:/// engage messages
 
-Every target
-               http://  http+unix://  stdio://cmd/  stdio://
-  messages     both     both          reach         serve
-  resources    serve    serve         -             -
-  mcp          serve    serve         -             serve
-  app module   reach
+Every binding and transport
+               http://, http+unix://   stdio://
+  messages     reach, serve            reach, serve
+  resources    serve                   -
+  mcp          serve                   serve
 
-  reach: the target before engage or serve
-  serve: a target after serve
-  both:  either
+  reach: the first target; serve: a target after serve.
+  On stdio, reach names the command of a program that
+  serves; serve names none, as this program is started.
+  Any HTTP or MCP client reaches what is served.
 `;
 
 const fail = (sentence: string): never => {
