@@ -64,7 +64,7 @@ await app.close()                                    // closes what it serves
 **Watching (step 3):**
 - **The protocol:** `watch(context, {address}, watcher) → Promise<stop>` tells the watcher the scene at once (before it resolves) and each time its version moves; `changed()` rereads every watch; `close()` stops them all. A taken act rereads every watch before it answers, so its notices go out before its answer. Rereads run one after another. A scene that is not there is told once and not watched.
 - **Messages:** `{"id": 6, "watch": {"address": …}}` answers the scene under its `id`, then sends `{"watch": 6, "version", "tree"}` unasked; `{"id": 7, "unwatch": {"watch": 6}}` → `{"id": 7, "stopped": true}`. A watch needs an `id` and a connection: `Peer` gained `send` and `closed`; stdio gives them, HTTP does not, so a watch over HTTP is refused. Watches end with the connection. MCP does not watch.
-- **Objects:** an open scene watches itself; `$open(address, context)` (with `$`, like `$protocol`, so no scene's name is taken; the handover said `open`), `$version`, `$subscribe(callback) → off`, `$close()`. One address and context share one counted object; contexts match by JSON, or by identity where they have none. `$refresh` is gone.
+- **Objects:** an open scene watches itself; `$open(address, context)` (with `$`, like `$protocol`, so no scene's name is taken: the author chose it over `open`), `$version`, `$subscribe(callback) → off`, `$close()`. One address and context share one counted object; contexts match by JSON, or by identity where they have none. `$refresh` is gone.
 - **Not done:** the spec's section 6 does not define `watch` yet.
 
 **Scenes** (`src/scenes.ts`):
@@ -197,7 +197,7 @@ await app.close()
 **Step 4: the client.**
 - **`await libretto(messages(), stdio(['node', 'server.js']))`:** the command as a list, never split from a string.
 - **`await libretto(messages(), http('http://host/libretto/messages', {headers: context => ({…})}))`:** the client half of `http`, on `fetch`, in the browser entry too. In a browser, cookies go with same-origin requests on their own.
-- **The scene list is read when connecting,** one message, so the named functions and Tab work. `open(address)` works regardless.
+- **The scene list is read when connecting,** one message, so the named functions and Tab work. `$open(address)` works regardless.
 - **Over stdio** a remote has no context per call: the server's process has one.
 - **Objects come only over `messages`,** since only `messages` can list `scenes` and `shape`.
 - **Over stdio the server can speak first,** so live objects work there in this step.
