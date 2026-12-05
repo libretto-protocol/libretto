@@ -81,7 +81,15 @@ export class Scene<Context = any> {
   }
 }
 
-export const scene = <Context = any>(name: string, handler: Handler<Context>, options: SceneOptions = {}): Scene<Context> => new Scene(name, handler, options);
+/**
+ * A scene. It is not generic on purpose: for a generic call TypeScript must look into the handler to know the call's
+ * type, so two scenes that link to each other could not have their types inferred. Here the call's type is `Scene`
+ * whatever the handler holds, and no scene needs a type written on it. An app that wants its context checked says it
+ * where it gives it, as `libretto<Context>(scenes)`.
+ */
+export function scene(name: string, handler: Handler<any>, options: SceneOptions = {}): Scene {
+  return new Scene(name, handler, options);
+}
 
 type Inputs = { readonly [key: string]: JsonGroup };
 
