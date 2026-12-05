@@ -403,8 +403,11 @@ export function mount(root: HTMLElement, options: FaceOptions): Face {
   /** A link: it opens its scene in this face. */
   function link(key: string, node: JsonGroup): HTMLElement {
     const to = textOf(get(node, 'to'));
-    const label = keysOf(node).filter(name => name !== 'to' && isScalar(get(node, name))).map(name => textOf(get(node, name))).join(' · ');
-    const anchor = h('a', { href: options.page === true ? to : `#${to}` }, label === '' ? words(key) : label);
+    // Its title, where it has one (spec 7.5); else what else it holds, as before; else its key.
+    const title = get(node, 'title');
+    const description = get(node, 'description');
+    const label = typeof title === 'string' ? title : keysOf(node).filter(name => name !== 'to' && name !== 'description' && isScalar(get(node, name))).map(name => textOf(get(node, name))).join(' · ');
+    const anchor = h('a', { href: options.page === true ? to : `#${to}`, ...(typeof description === 'string' ? { title: description } : {}) }, label === '' ? words(key) : label);
     anchor.addEventListener('click', event => {
       if (options.page === true && (event.metaKey || event.ctrlKey || event.shiftKey)) return;
       event.preventDefault();

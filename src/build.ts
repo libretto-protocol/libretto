@@ -122,8 +122,16 @@ export const talk = (members: BuiltObject & { readonly lines: readonly Built[] }
 export const card = (members: BuiltObject & { readonly id: string; readonly summary: string }): Named => new Named('card', members);
 export const field = (members: BuiltObject & { readonly value: Built; readonly set: Action }): Named => new Named('field', members);
 export const image = (members: BuiltObject & { readonly description: string }): Named => new Named('image', members);
-/** A link to a scene, or to an address. */
-export const link = (to: string | { readonly address: string }, members: BuiltObject = {}): Named => new Named('link', { to: typeof to === 'string' ? to : to.address, ...members });
+/** What a link says of itself (spec 7.5): its words as a face shows them, and where it leads, as a sentence. */
+export type LinkFields = { readonly title?: string; readonly description?: string };
+
+/** A link to a scene, or to an address, with its title and description where it has them. */
+export const link = (to: string | { readonly address: string }, fields: LinkFields & BuiltObject = {}): Named => {
+  for (const name of ['title', 'description'] as const) {
+    if (fields[name] !== undefined && typeof fields[name] !== 'string') throw new Error(`A link's ${name} is a string.`);
+  }
+  return new Named('link', { to: typeof to === 'string' ? to : to.address, ...fields });
+};
 
 function actionJson(built: Action): JsonGroup {
   const entries: Array<[string, Json]> = [[MARK, 'action']];

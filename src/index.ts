@@ -5,7 +5,7 @@
 export type * from './types.ts';
 export { apply, applyInPlace } from './apply.ts';
 export { get, isList, isObject, keyOf, keysOf, kindOf, nameOf, partName, pretty, readJson, same, writeJson, type Kind } from './json.ts';
-export { Action, Named, Raw, State, action, card, field, fromJson, image, link, part, raw, state, talk, toJson, write, type ActionFields, type Built, type BuiltGroup, type BuiltObject } from './build.ts';
+export { Action, Named, Raw, State, action, card, field, fromJson, image, link, part, raw, state, talk, toJson, write, type ActionFields, type LinkFields, type Built, type BuiltGroup, type BuiltObject } from './build.ts';
 export { actionAt, actions, at } from './path.ts';
 export { check, isName } from './check.ts';
 export { difference, type DifferenceOptions } from './difference.ts';

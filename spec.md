@@ -596,6 +596,8 @@ Another scene that the seat can open.
 | Member | |
 | --- | --- |
 | `to` | That scene's address. Always there. |
+| `title` | Its words as a face shows them. Where it is absent, a face uses the link's key. |
+| `description` | Where it leads, as one sentence in the app's words. |
 
 A link is state. Opening it is a read of its address (6.1) and changes nothing. What changes something is an action.
 

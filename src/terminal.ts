@@ -30,6 +30,8 @@ export type Command = {
   readonly steps: ReadonlyArray<string | null>;
   /** The action as the first row that has it holds it, for an action. */
   readonly action?: JsonGroup;
+  /** The link as the first row that has it holds it, for a link. */
+  readonly link?: JsonGroup;
   /** Why it cannot be done now, where every row that has it says the same. */
   readonly off?: string;
 };
@@ -84,7 +86,8 @@ function inline(node: Json | undefined): string | undefined {
   if (isList(node)) return node.every(item => item === null || typeof item !== 'object') ? (node.length === 0 ? 'none' : node.map(item => textOf(item)).join(', ')) : undefined;
   const name = partName(node);
   if (name === 'link') {
-    const label = keysOf(node).filter(key => key !== 'to').map(key => inline(get(node, key))).filter(text => text !== undefined).join(' · ');
+    const title = get(node, 'title');
+    const label = typeof title === 'string' ? title : keysOf(node).filter(key => key !== 'to' && key !== 'description').map(key => inline(get(node, key))).filter(text => text !== undefined).join(' · ');
     return `${label === '' ? '' : `${label} `}→ ${textOf(get(node, 'to'))}`;
   }
   if (name === 'image') return `[picture: ${textOf(get(node, 'description'))}]`;
@@ -162,16 +165,16 @@ export function commands(tree: JsonGroup): Command[] {
       return;
     }
     const name = names.join('.');
-    const add = (kind: Command['kind'], action?: JsonGroup): void => {
+    const add = (kind: Command['kind'], action?: JsonGroup, link?: JsonGroup): void => {
       const off = action === undefined ? undefined : get(action, 'off');
       const seen = offs.get(name) ?? new Set();
       seen.add(typeof off === 'string' ? off : undefined);
       offs.set(name, seen);
-      if (!found.has(name)) found.set(name, { name, kind, steps, ...(action === undefined ? {} : { action }) });
+      if (!found.has(name)) found.set(name, { name, kind, steps, ...(action === undefined ? {} : { action }), ...(link === undefined ? {} : { link }) });
     };
     if (isAction(node)) return add('act', node);
     const part = partName(node);
-    if (part === 'link') return add('open');
+    if (part === 'link') return add('open', undefined, node as JsonGroup);
     if (part === 'talk' && names.length > 0) add('talk');
     for (const key of keysOf(node)) visit(get(node, key), [...names, key], [...steps, key]);
   };
@@ -219,7 +222,10 @@ export function commandLines(tree: JsonGroup, style: Style = plain): string[] {
     const rows = command.steps.filter(step => step === null).map(() => '<row>').join(' ');
     const typed = [`/${command.name}`, rows, argumentsOf(command.action)].filter(part => part !== '').join(' ');
     let what: string;
-    if (command.kind === 'open') what = 'Opens it.';
+    if (command.kind === 'open') {
+      const description = command.link === undefined ? undefined : get(command.link, 'description');
+      what = typeof description === 'string' ? description : 'Opens it.';
+    }
     else if (command.kind === 'talk') what = 'Opens the talk.';
     else {
       const description = command.action === undefined ? undefined : get(command.action, 'description');

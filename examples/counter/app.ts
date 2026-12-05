@@ -1,7 +1,7 @@
 // A home and two counters, each with a count of its own: one goes up from 0,
 // the other down from 100. The types are the code's own: the generator reads
 // them for the preview, Swagger included.
-import {scene, state} from '@viliai/libretto'
+import {link, scene, state} from '@viliai/libretto'
 
 const db = {up: 0, down: 100}
 
@@ -9,7 +9,10 @@ export const
     homeScene =
         scene('home', ({userName = ''}) => ({
             greeting: state('Welcome ' + userName, {title: 'Greeting'}),
-            incrementScene,
+            incrementScene: link(incrementScene, {
+                title: 'Count up',
+                description: 'A counter that goes up from 0.',
+            }),
             decrementScene,
         })),
 

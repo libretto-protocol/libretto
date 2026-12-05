@@ -126,7 +126,16 @@ export function shapeOfTree(tree: BuiltGroup, traced: Traced): { tree: JsonGroup
       };
     }
     if (node instanceof Named) {
-      if (node.name === 'link') return { type: 'object', properties: { $: { const: 'link' }, to: { const: node.members.to as Json } }, required: ['$', 'to'] };
+      if (node.name === 'link') {
+        const said = (name: string): JsonGroup => typeof node.members[name] === 'string' ? { [name]: { const: node.members[name] as string } } : {};
+        return {
+          type: 'object',
+          ...(typeof node.members.title === 'string' ? { title: node.members.title } : {}),
+          ...(typeof node.members.description === 'string' ? { description: node.members.description } : {}),
+          properties: { $: { const: 'link' }, to: { const: node.members.to as Json }, ...said('title'), ...said('description') },
+          required: ['$', 'to'],
+        };
+      }
       const members = schemaOf(node.members, key, path);
       return { ...members, properties: { $: { const: node.name }, ...(members.properties as JsonGroup) }, required: ['$', ...(members.required as string[])] };
     }
