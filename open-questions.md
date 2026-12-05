@@ -36,6 +36,13 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
 21. **The terminal stays,** with presenters as the web has them, and an action is printed where it is declared, a row's on its row, not in a list of commands at the end.
 22. **The showcase** shows the web with its presenter, with an app's own on one route, and with an app's own everywhere; a Raw tab shows Libretto's JSON as it travels, with an act written by hand and its changes, and the React client beside it, as another reader of that JSON; every sample shows the server's file and the page's apart. The shop loses its desk and is written to be read in one sitting.
 23. **Talk and card stay in the core** (decided 5 December 2026, on the branch `scenes`), replacing decision 16, which only the unmerged branch `serve-and-mount` carried out. A conversation with a model is becoming as common in an app as a form, and Vili needs it: its AI members, Together and its Agent views. A talk says what a plain group cannot, the same way in every app: a line that grows as it is written, a status that changes once, `own`, `only` and `ai`; its questions are cards. Spec sections 7.1 and 7.2 stay, and decision 15 stands. B6 (whose turn it is), B13 (an answer of nothing) and B14 (who is here) stay closed: they are the app's own members. Where documents about talk were deleted with decision 16, they come back when the documents are updated.
+24. **Address parameters** (decided 5 December 2026). A template names whole path segments and a handler takes their
+    values after its context. The library takes strings and safe decimal integers. Runtime schemas are explicit where
+    a parameter is typed or constrained. Links and named object calls take parameter values and produce concrete
+    addresses. A handler can return `refused` for a scene a seat cannot open. Templates and schemas are discoverable in
+    `scenes` and `shape`. The author can supply representative `shapeParams`, and a refused example leaves the shape
+    unknown. In HTTP the longest scene prefix wins, with literal segments first at equal depth. Equivalent templates
+    are rejected, and a refusal does not fall through to another route.
 
 ## 2. Adopted on the author's instruction
 

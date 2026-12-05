@@ -19,6 +19,7 @@
  * for a path that is none of the app's, which the server answers itself. `app.handler(resources())` gives it, and
  * `app.serve(resources(), http({ port, context }))` serves it.
  */
+import { addressSteps, routesOf } from './addresses.ts';
 import { isObject } from './json.ts';
 import { toOpenAPI } from './shape.ts';
 import type { Protocol } from './scenes.ts';
@@ -54,7 +55,7 @@ export type ResourcesHandler<Context> = HTTPHandler<Context> & {
 export type ResourcesOptions = {
   /**
    * `true`: the scenes' OpenAPI document is served at `/.libretto/openapi.json`, made from their shapes, and Swagger UI
-   * for it at `/.libretto/api`. A scene with no shape is left out of it.
+   * for it at `/.libretto/api`. A template with no tree shape still has a `GET`.
    */
   readonly swagger?: boolean;
   /** The document's title and version. */
@@ -134,18 +135,6 @@ function linked(node: Json, at: (address: string) => string): Json {
   return out;
 }
 
-/** An address's steps: `/` has none, `/orders/7` has `orders` and `7`. */
-const stepsOf = (address: string): string[] => address.split('/').slice(1).filter(step => step !== '');
-
-/** A path's steps, each decoded, or undefined where one cannot be. */
-const decoded = (path: string): string[] | undefined => {
-  try {
-    return stepsOf(path).map(decodeURIComponent);
-  } catch {
-    return undefined;
-  }
-};
-
 /** A path a binding is served under: `''` for the root, or a path such as `/libretto`, with no `/` at its end. */
 export function pathOf(path: string | undefined): string {
   const given = path ?? '';
@@ -165,16 +154,7 @@ export function resourcesHandler<Context>(protocol: Protocol<Context>, options: 
     ...(typeof answer.moved === 'string' ? { moved: at(answer.moved) } : {}),
   });
 
-  /** The scene a path names, and the action's path after its address: the scene whose address is the longest. */
-  const sceneOf = (steps: readonly string[]): { address: string; rest: string[] } | undefined => {
-    let found: { address: string; rest: string[] } | undefined;
-    for (const { address } of protocol.scenes) {
-      const own = stepsOf(address);
-      if (own.length > steps.length || !own.every((step, index) => steps[index] === step)) continue;
-      if (found === undefined || own.length > stepsOf(found.address).length) found = { address, rest: steps.slice(own.length) };
-    }
-    return found;
-  };
+  const routes = routesOf(protocol.scenes);
 
   const handle = async (context: Context, request: HTTPRequest): Promise<HTTPResponse | undefined> => {
     const method = request.method.toUpperCase();
@@ -189,13 +169,14 @@ export function resourcesHandler<Context>(protocol: Protocol<Context>, options: 
     }
     if (options.swagger === true && method === 'GET' && path === SWAGGER_PAGE) return [200, { 'content-type': 'text/html; charset=utf-8' }, swaggerUI(`${base}${OPENAPI}`, base)];
 
-    const steps = decoded(path);
-    if (steps === undefined) return undefined;
-    const found = sceneOf(steps);
+    const steps = addressSteps(path);
+    if (steps === undefined || steps.includes('')) return undefined;
+    const found = routes.match(steps, false);
     if (found === undefined) return undefined;
     const { address, rest } = found;
-
-    // The scene itself: read with a GET.
+    // A scene itself takes GET; below it only action requests belong to the binding.
+    if (rest.length > 0 && method !== 'POST') return undefined;
+    if (found.params === undefined) return refusal({ sentence: `There is no scene at ${address}.`, code: 'gone' });
     if (rest.length === 0) {
       if (method !== 'GET') return [405, { allow: 'GET' }, ''];
       const answer = await protocol.read(context, { address }) as ReadAnswer & JsonGroup;
@@ -205,9 +186,7 @@ export function resourcesHandler<Context>(protocol: Protocol<Context>, options: 
       return [200, { 'content-type': JSON_TYPE, etag: tagOf(answer.version), 'cache-control': 'private, no-cache' }, json(answer)];
     }
 
-    // One of its actions: taken, or checked, with a POST. Anything else under a scene's address is not the app's: a
-    // server may serve its own files beside it.
-    if (method !== 'POST') return undefined;
+    // One of its actions: taken, or checked, with a POST.
     let input: unknown;
     try {
       input = request.body === undefined || request.body.trim() === '' ? undefined : JSON.parse(request.body);
@@ -232,7 +211,7 @@ export function resourcesHandler<Context>(protocol: Protocol<Context>, options: 
     }
     const answer = await protocol.act(context, { address, path: rest, ...given, ...(at === undefined ? {} : { at }) }) as ActAnswer & JsonGroup;
     if (answer.taken !== true) return refusal(answer);
-    return [200, { 'content-type': JSON_TYPE, etag: tagOf(answer.version as string) }, json(answer)];
+    return [200, { 'content-type': JSON_TYPE, ...(typeof answer.version === 'string' ? { etag: tagOf(answer.version) } : {}) }, json(answer)];
   };
   return Object.assign(handle, {
     document: async () => toOpenAPI(await protocol.shape(), { ...options.info, ...(base === '' ? {} : { base }) }),

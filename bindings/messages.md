@@ -36,6 +36,9 @@ A request is a JSON object with one member that names it, holding that request's
 
 A binding passes the request's members to the server as they are: it adds none and drops none.
 
+The `scenes` and `shape` answers may describe address templates with their parameter schemas, as in spec 6.9.
+A read, act, check or watch uses the concrete address, such as `/orders/42`.
+
 ## 2. An answer
 
 The answer is the protocol's own (spec section 6), a JSON object, with the request's `id` beside its members:

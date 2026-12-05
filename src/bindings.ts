@@ -37,7 +37,7 @@ export type Binding<Context> = Resources | MessageBinding<Context>;
 export const resources = (options: ResourcesOptions = {}): Resources => ({ binding: 'resources', options });
 /** The protocol as JSON messages. */
 export const messages = (): Messages => ({ binding: 'messages' });
-/** The Model Context Protocol. A model reads the first scene first, unless `first` says another address. */
+/** The Model Context Protocol. A model starts at the first listed literal address unless `first` says where. */
 export const mcp = <Context>(options: McpOptions<Context>): Mcp<Context> => ({ binding: 'mcp', options });
 
 /** HTTP under a path, for a server of one's own: it listens, and gives the context with each call. */
@@ -168,9 +168,8 @@ export function unreadableOf(binding: MessageBinding<unknown>): () => Json {
 /** A message binding as a function: one message, as one context, and its answer. */
 export function messageHandlerOf<Context>(protocol: Protocol<Context>, binding: MessageBinding<Context>): MessageHandler<Context> {
   if (binding.binding === 'messages') return messagesHandler(protocol);
-  const first = protocol.scenes[0];
   const { origins: _origins, ...options } = binding.options;
-  const made = mcpBinding(protocol, { ...(first === undefined ? {} : { first: first.address }), ...options });
+  const made = mcpBinding(protocol, options);
   return (context, message, peer) => made.handle(context, message, peer);
 }
 

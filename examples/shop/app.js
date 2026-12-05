@@ -1,8 +1,7 @@
-// A small shop: one order, the customer it belongs to, its items, and a desk
-// to ask about it, whose reply is written word by word. Two seats use it:
-// the reader, who may pay, and the clerk, who may ship. The context says
-// which, {"seat": "clerk"}; the reader where it says none.
-import {action, link, scene, talk} from '@viliai/libretto'
+// A small shop: its orders, their customers and items, and a desk whose
+// replies are written word by word. The reader may pay and the clerk may
+// ship. The context says who is asking, {"seat": "clerk"} for the clerk.
+import {action, link, refused, scene, talk} from '@viliai/libretto'
 
 const
     PRICES = {'Tea, 250 g': 950, Teapot: 1900, Strainer: 450},
@@ -24,20 +23,44 @@ const
 
     money = cents => (cents / 100).toFixed(2) + ' EUR',
 
-    shop = {
-        customer: 'A. Reader',
-        order: {
+    NUMBER = {type: 'integer', minimum: 1},
+
+    customers = new Map([[7, 'A. Reader'], [8, 'B. Reader']]),
+
+    orders = new Map([
+        [42, {
             number: 42,
+            customer: 7,
             status: 'open',
             items: [
                 {id: 'a1', name: 'Tea, 250 g', quantity: 2},
                 {id: 'b7', name: 'Teapot', quantity: 1},
             ],
             lines: [],
-        },
-        replying: false,
-        next: 1,
-    },
+            replying: false,
+            next: 1,
+        }],
+        [43, {
+            number: 43,
+            customer: 8,
+            status: 'paid',
+            items: [{id: 'a1', name: 'Strainer', quantity: 1}],
+            lines: [],
+            replying: false,
+            next: 1,
+        }],
+    ]),
+
+    orderRow = order => ({
+        id: String(order.number),
+        number: order.number,
+        customer: customers.get(order.customer),
+        status: order.status,
+        open: link(orderScene, {
+            params: {number: order.number},
+            title: 'Order ' + order.number,
+        }),
+    }),
 
     totalOf = order => money(order.items.reduce(
         (sum, item) => sum + item.quantity * PRICES[item.name], 0)),
@@ -47,13 +70,11 @@ const
         : order.status === 'paid' ? 'It ships on the next working day.'
         : 'It is on its way.',
 
-    // The desk's reply, a line from its first word, written a word at a
-    // time; each word changes the order without anyone acting.
-    reply = changed => {
+    reply = (order, changed) => {
         const
-            words = answerOf(shop.order).split(' '),
+            words = answerOf(order).split(' '),
             line = {
-                id: 'l' + shop.next++, speaker: 'Desk', ai: true,
+                id: 'l' + order.next++, speaker: 'Desk', ai: true,
                 text: words.shift(), status: 'writing',
             },
             timer = setInterval(() => {
@@ -61,26 +82,35 @@ const
                     line.text += ' ' + words.shift()
                 else {
                     line.status = 'said'
-                    shop.replying = false
+                    order.replying = false
                     clearInterval(timer)
                 }
                 void changed()
             }, 300)
 
-        shop.order.lines.push(line)
-        shop.replying = true
+        order.lines.push(line)
+        order.replying = true
     }
 
 export const
+    homeScene = scene('home', () => ({
+        orders: [...orders.values()].map(orderRow),
+    })),
+
     orderScene =
-        scene('order', ({seat = 'reader'}) => {
-            const
-                {order} = shop,
-                closed = order.status === 'open'
-                    ? undefined : 'The order is already paid.'
+        scene('order', ({seat = 'reader'}, {number}) => {
+            const order = orders.get(number)
+            if (!order)
+                return refused('There is no order ' + number + '.', 'gone')
+            const closed = order.status === 'open'
+                ? undefined : 'The order is already paid.'
 
             return {
-                customer: link(customerScene, {title: shop.customer}),
+                orders: link(homeScene, {title: 'All orders'}),
+                customer: link(customerScene, {
+                    params: {number: order.customer},
+                    title: customers.get(order.customer),
+                }),
                 order: {
                     number: order.number,
                     status: order.status,
@@ -105,20 +135,21 @@ export const
                     })),
                     say: action(({line}, {changed}) => {
                         order.lines.push({
-                            id: 'l' + shop.next++,
-                            speaker: seat === 'clerk' ? 'Clerk' : shop.customer,
+                            id: 'l' + order.next++,
+                            speaker: seat === 'clerk'
+                                ? 'Clerk' : customers.get(order.customer),
                             text: line, status: 'said', by: seat,
                         })
-                        reply(changed)
+                        reply(order, changed)
                     }, {
                         input: SAY,
                         description: 'Asks the desk about this order.',
-                        off: shop.replying
+                        off: order.replying
                             ? 'The desk is answering.' : undefined,
                     }),
                 }),
                 add: action(({name, quantity = 1}) => {
-                    order.items.push({id: 'n' + shop.next++, name, quantity})
+                    order.items.push({id: 'n' + order.next++, name, quantity})
                 }, {title: 'Add an item', input: ADD, off: closed}),
                 pay: action(() => { order.status = 'paid' }, {
                     description: 'Pays for the order.',
@@ -136,12 +167,28 @@ export const
                         : undefined,
                 }),
             }
-        }, {address: '/'}),
+        }, {
+            address: '/orders/{number}',
+            params: {number: NUMBER},
+            shapeParams: {number: 42},
+        }),
 
     customerScene =
-        scene('customer', () => ({
-            name: shop.customer,
-            orderScene: link(orderScene, {title: 'The order'}),
-        }))
+        scene('customer', (_, {number}) => {
+            const name = customers.get(number)
+            if (!name)
+                return refused('There is no customer ' + number + '.', 'gone')
+            return {
+                name,
+                orders: [...orders.values()]
+                    .filter(order => order.customer === number).map(orderRow),
+                home: link(homeScene, {title: 'All orders'}),
+            }
+        }, {
+            address: '/customers/{number}',
+            params: {number: NUMBER},
+            shapeParams: {number: 7},
+            context: {type: 'object'},
+        })
 
-export default [orderScene, customerScene]
+export default [homeScene, orderScene, customerScene]

@@ -17,7 +17,7 @@ const CODES: { readonly [kind: string]: readonly [string, string] } = {
 };
 
 /** Runs the terminal on this process's input and output, at `address`, until `:quit` or the input's end. */
-export async function runTerminal<Context>(app: SessionApp<Context>, context: Context, address: string, look: TerminalLook = {}): Promise<void> {
+export async function runTerminal<Context>(app: SessionApp<Context>, context: Context, address: string | undefined, look: TerminalLook = {}): Promise<void> {
   const screen = process.stdout.isTTY === true && process.stdin.isTTY === true;
   const style: Style = screen && process.env.NO_COLOR === undefined ? (kind, text) => `${CODES[kind]?.[0] ?? ''}${text}${CODES[kind]?.[1] ?? ''}` : (_kind, text) => text;
 
@@ -34,14 +34,15 @@ export async function runTerminal<Context>(app: SessionApp<Context>, context: Co
     } else process.stdout.write(`${text}\n`);
   };
 
-  const session = new Session(app, context, address, {
+  const session = new Session(app, context, address ?? '/', {
     say,
     ...(screen ? { confirm: (question: string) => new Promise<boolean>(resolve => { lines.question(`${question} `, answer => resolve(/^y(es)?$/i.test(answer.trim()))); }) } : {}),
     style,
   }, look);
 
   lines.setPrompt('> ');
-  await session.start();
+  if (address === undefined) say('Use :open with a concrete scene address.');
+  else await session.start();
   if (screen) lines.prompt();
   for (;;) {
     const next = await typed.next();

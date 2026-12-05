@@ -12,6 +12,7 @@
  * A call may ask the person a question while it runs (bindings/mcp.md section 7a): the app is given `ask` through its
  * seat, by the option `asking`, wherever the client can be asked.
  */
+import { isTemplate } from './addresses.ts';
 import { MARK, memberOf } from './apply.ts';
 import { actionAt, at } from './path.ts';
 import type { Protocol } from './scenes.ts';
@@ -25,7 +26,7 @@ export type McpOptions<Seat = unknown> = {
   readonly title?: string;
   /** What a model is told of the app before it reads anything, ahead of the binding's own few sentences. */
   readonly instructions?: string;
-  /** The address a model reads first. `/` where it is not given. */
+  /** The address a model reads first. Defaults to the first listed literal address, or `/` without a list. */
   readonly first?: string;
   /** The longest a read is held, in seconds. 20 where it is not given. */
   readonly longest?: number;
@@ -141,8 +142,9 @@ const PATH = { type: 'array', items: { type: 'string' }, description: 'The actio
 const INPUT = { type: 'object', description: 'The action\'s arguments, as its "input" schema in the tree describes them. Leave it out for an action with no "input".' };
 
 /** The binding for a protocol. */
-export function mcpBinding<Seat>(server: Pick<Protocol<Seat>, 'read' | 'act' | 'check'>, options: McpOptions<Seat>): McpBinding<Seat> {
-  const first = options.first ?? '/';
+export function mcpBinding<Seat>(server: Pick<Protocol<Seat>, 'read' | 'act' | 'check'> & Partial<Pick<Protocol<Seat>, 'scenes'>>, options: McpOptions<Seat>): McpBinding<Seat> {
+  const scenes = server.scenes ?? [];
+  const first = options.first ?? (scenes.length === 0 ? '/' : scenes.find(each => !isTemplate(each.address))?.address);
   const longest = options.longest ?? 20;
   const lastOf = options.last ?? 30;
   const most = options.most ?? 40000;
@@ -150,7 +152,7 @@ export function mcpBinding<Seat>(server: Pick<Protocol<Seat>, 'read' | 'act' | '
 
   const instructions = [
     options.instructions,
-    `This app is read and used as scenes. Call "read" with an address, first ${JSON.stringify(first)}, to get the scene there as one JSON tree: what is so, and what can be done.`,
+    `This app is read and used as scenes. Call "read" with a concrete address${first === undefined ? '' : `, first ${JSON.stringify(first)},`} to get the scene there as one JSON tree: what is so, and what can be done.`,
     'In a tree, an object with "$": "action" is something you can do. Its name is its path, and you do it with "act" (or "destroy" where its "effect" is "destroy"). An action with "off" cannot be done now, and "off" says why. An object with "$": "link" leads to another scene: read its "to".',
     'Every answer names a "version". Give it back as "since" on the next read of that address, or as "at" on an act, to get only what changed.',
   ].filter(line => line !== undefined).join('\n\n');

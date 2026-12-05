@@ -5,18 +5,16 @@ that is done leaves it; the history says when.
 
 ## Next, in this order
 
-1. **Address parameters** (`/orders/{number}`): designed, waiting for the author's yes (handover section 4). Then the
-   shop at `/orders/{number}` and `/customers/{number}`, with its list of orders.
-2. **A fetch adapter:** a Web `Request` in and a `Response` out around `app.handler`, the shape Next.js route handlers,
+1. **A fetch adapter:** a Web `Request` in and a `Response` out around `app.handler`, the shape Next.js route handlers,
    Remix, Hono, Bun, Deno and Cloudflare Workers expect.
-3. **`useScene` for React, and an experiment with server rendering:** the counter in Next.js, a server component
+2. **`useScene` for React, and an experiment with server rendering:** the counter in Next.js, a server component
    reading the scene in-process and a client component going on from the same tree and version, to see whether one
    definition for the interface, an agent and an API holds up in a framework. It needs a way to start a client from a
    given tree. Prior art: `git show fec378e:examples/react/src/libretto.ts`.
-4. **The docs and the site:** the README, `open-questions.md` (decisions 17 to 22 are the unmerged branch's) and the
+3. **The docs and the site:** the README, `open-questions.md` (decisions 17 to 22 are the unmerged branch's) and the
    site still describe the layer that was deleted, and link the showcase that was. Talk and card stay in the core
    (decision 23): any document about them that went with decision 16 comes back.
-5. **Tests,** designed last, which end this round: none are written, run or changed before then. Whether
+4. **Tests,** designed last, which end this round: none are written, run or changed before then. Whether
    `conformance` comes back is decided with them (a test of Vili's imports it).
 
 ## Waiting

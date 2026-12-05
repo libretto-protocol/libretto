@@ -19,6 +19,7 @@
  */
 import { MARK } from './apply.ts';
 import { isList, isObject, partName } from './json.ts';
+import { addressOf, type AddressParams } from './addresses.ts';
 import type { Protocol } from './scenes.ts';
 import type { ActAnswer, CheckAnswer, Json, JsonGroup, Path, ReadAnswer } from './types.ts';
 
@@ -159,7 +160,7 @@ function keyOf(context: unknown, others: WeakMap<object, number>): string {
  * The objects of an app: a function for each scene, by its name, which opens it; `$open`, which opens any address; and
  * `$protocol`, which they use.
  */
-export type Objects<Context> = { readonly [name: string]: (context: Context) => Promise<Live> } & {
+export type Objects<Context> = { readonly [name: string]: (context: Context, params?: AddressParams) => Promise<Live> } & {
   readonly $open: (address: string, context: Context) => Promise<Live & Own>;
   readonly $protocol: Protocol<Context>;
 };
@@ -189,8 +190,10 @@ export function toObjects<Context>(protocol: Protocol<Context>): Objects<Context
       return opened;
     },
   };
-  const opens: { [name: string]: (context: Context) => Promise<Live> } = {};
-  for (const { name, address } of protocol.scenes) opens[name] = context => opener.open(address, context);
+  const opens: { [name: string]: (context: Context, params?: AddressParams) => Promise<Live> } = {};
+  for (const scene of protocol.scenes) {
+    opens[scene.name] = async (context, params) => opener.open(addressOf(scene, params), context);
+  }
   Object.defineProperty(opens, '$open', { value: opener.open });
   Object.defineProperty(opens, '$protocol', { value: protocol });
   return opens as unknown as Objects<Context>;

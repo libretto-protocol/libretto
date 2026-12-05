@@ -9,6 +9,7 @@
  * A plain object gives its keys in JavaScript's order, which puts a key that reads as a whole number first. Spec 3.2
  * gives the place of such a key no meaning.
  */
+import { addressOf, type AddressParams, type SceneAddress } from './addresses.ts';
 import { FIELDS, MARK, groupOf, nameOf, put } from './apply.ts';
 import { entriesOf, fieldProblem, isList, keyOf, memberOf, where, writeJson } from './json.ts';
 import type { Json, JsonGroup, Path, Result, Step } from './types.ts';
@@ -123,14 +124,16 @@ export const card = (members: BuiltObject & { readonly id: string; readonly summ
 export const field = (members: BuiltObject & { readonly value: Built; readonly set: Action }): Named => new Named('field', members);
 export const image = (members: BuiltObject & { readonly description: string }): Named => new Named('image', members);
 /** What a link says of itself (spec 7.5): its words as a face shows them, and where it leads, as a sentence. */
-export type LinkFields = { readonly title?: string; readonly description?: string };
+export type LinkFields = { readonly title?: string; readonly description?: string; readonly params?: AddressParams };
 
 /** A link to a scene, or to an address, with its title and description where it has them. */
-export const link = (to: string | { readonly address: string }, fields: LinkFields & BuiltObject = {}): Named => {
+export const link = (to: string | SceneAddress, fields: LinkFields & BuiltObject = {}): Named => {
   for (const name of ['title', 'description'] as const) {
     if (fields[name] !== undefined && typeof fields[name] !== 'string') throw new Error(`A link's ${name} is a string.`);
   }
-  return new Named('link', { to: typeof to === 'string' ? to : to.address, ...fields });
+  const { params, to: _to, ...members } = fields;
+  if (typeof to === 'string' && params !== undefined) throw new Error('Give a scene to a link with address parameters.');
+  return new Named('link', { to: typeof to === 'string' ? to : addressOf(to, params), ...members });
 };
 
 function actionJson(built: Action): JsonGroup {

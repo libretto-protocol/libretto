@@ -18,7 +18,7 @@ export type MountOptions = Pick<PresentOptions, 'renderers'> & {
 export type Mounted = { readonly close: () => void };
 
 export async function mount<Context>(element: HTMLElement, app: Pick<Libretto<Context>, 'watch' | 'act' | 'changed'>, context: Context, options: MountOptions = {}): Promise<Mounted> {
-  const addressNow = (): string => decodeURIComponent(location.hash.slice(1)) || '/';
+  const addressNow = (): string => location.hash.slice(1) || '/';
   let address = addressNow();
   let face: Face | undefined;
   let stop: (() => void) | undefined;

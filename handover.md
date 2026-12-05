@@ -18,10 +18,9 @@ sessions before it and cannot message the other agent sessions on this machine: 
 - **How the author works:** one step at a time. Do one step, show it (the code that matters, what you tried and what it
   gave), commit it, and wait. Where the author weighs a decision, bring a pick, a runner-up and a short trade-off, and
   do not decide for them. Build when asked, or when the author has said to go ahead on that topic.
-- **What is next:** address parameters (section 4). Their design was put to the author and is **waiting for a yes**;
-  do not build it before the author answers. Then, in this order: a fetch adapter, `useScene` with a Next.js experiment
-  on the counter, then the docs and the site, then the tests, which end this round of work. `ROADMAP.md` is the
-  project's only list of work (there is no issue tracker): keep it current.
+- **What is next:** a fetch adapter, then `useScene` with a Next.js experiment on the counter, then the docs and the
+  site, then the tests, which end this round of work. Address parameters are implemented (section 4).
+  `ROADMAP.md` is the project's only list of work.
 
 ## 2. The author's rules
 
@@ -48,7 +47,7 @@ These come from the author's own instructions, which a fresh agent does not see 
 - **Verify before claiming;** say plainly what was not verified. Stop every server you start, by its process ID; never
   `pkill` a pattern that can match the author's processes or your own shell.
 - **Commit after each piece of work.** Never commit the author's own uncommitted files or experiments.
-- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 23). A decision the author makes that
+- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 24). A decision the author makes that
   reverses or settles one goes there.
 
 ## 3. Vili
@@ -68,37 +67,18 @@ what is on `main` is what Vili builds against.
 - **Talking to Vili:** an earlier session messaged Vili's agent session directly. This session cannot. Where Vili's
   needs matter to a decision, ask the author, who relays. Do not change anything under `../vili`.
 
-## 4. Next: address parameters (designed, waiting for the author's yes)
+## 4. Address parameters
 
-The aim: scenes at `/orders/{number}`, so that an app can have `/orders/42` and the shop its list of orders again.
+The shop has a list of orders at `/`, orders at `/orders/{number}` and customers at `/customers/{number}`.
+A scene handler takes `(context, params)` and can return `refused(sentence, 'gone' | 'forbidden')`.
+`scene()` takes `address`, the parameter schemas in `params`, and optional representative `shapeParams`.
+The library takes string parameters and safe decimal integers. Query matching and multi-segment parameters are out
+of this step. The decisions are in `open-questions.md` (24).
 
-```js
-const orderScene = scene('order', ({seat}, {number}) => {
-    const order = orders.get(number)
-    if (!order) return refused('There is no order ' + number + '.', 'gone')
-    return {customer: link(customerScene, {params: {number: order.customer}}), …}
-}, {address: '/orders/{number}', params: {number: {type: 'integer'}}})
-```
-
-The picks put to the author, each with its runner-up:
-
-1. **The handler takes the parameters as a second argument,** `(context, params)`. Runner-up: merged into the
-   context.
-2. **Each parameter has a JSON Schema in `params`;** `/orders/42` gives the integer 42, `/orders/abc` is refused
-   `gone`. Without `params`, a string. The generator can read the types from an annotation.
-3. **A handler may return `refused(sentence, code)`,** answered as the read's refusal (`gone`, `forbidden`). Today a
-   handler can only return a tree. Runner-up: a separate `load(params, context)`.
-4. **`link(scene, {params})`** writes the address; a scene with parameters cannot be a bare short-form link.
-5. **`scenes` lists templates too,** with their `params`; `shape` runs a template scene on example parameters made
-   from their schemas. Spec 6.9 changes (it now says such a scene "is not listed"). Runner-up: not listed, which
-   leaves `resources` unable to route them and OpenAPI without their paths.
-6. **`resources` matches paths against templates,** the longest fixed match winning as now; OpenAPI gets path
-   parameters. `messages` and `mcp` carry whole addresses already and do not change.
-7. **Objects:** `objects.order(context, {number: 42})`; in the command's shell, `app.order({number: 42})`.
-   `$open('/orders/42')` still works.
-8. **Left out:** query strings (an address is matched by its path), and a parameter over several segments.
-
-After it, move the shop to `/orders/{number}` and `/customers/{number}` with its list of orders.
+`link(scene, {params})`, `objects.order(context, {number: 42})` and the command's `app.order({number: 42})`
+all form a concrete address. `scenes` and `shape` publish templates and parameter schemas. HTTP chooses a scene by
+its longest matching prefix and gives literals priority at equal depth. OpenAPI includes both the scene's parameters
+and any row ID in an action's path.
 
 ## 5. What is built
 
@@ -165,7 +145,7 @@ await app.serve(binding, http({port | socket, host, path, limit, context: reques
 - **`resources`** (`src/resources.ts`, `bindings/http.md`): `GET` a scene's address, `POST` an action's path under it
   with the arguments as the body; `If-Match` strict (the scene is read before acting); `Libretto-Request: check`;
   `moved` as 200; refusals as problem documents; a mount path from the transport; OpenAPI and Swagger UI under
-  `/.libretto/` with `swagger: true`. It reaches only listed scenes, without queries.
+  `/.libretto/` with `swagger: true`. It reaches listed scenes and their templates, without queries.
 - **`mcp`** (`src/mcp.ts`, `bindings/mcp.md`): four tools (`read`, `act`, `destroy`, `check`), questions to the person
   through `asking`; over HTTP POST only, 202, 400, 405, and the `Origin` rule (`origins`).
 
@@ -197,7 +177,7 @@ whose default export is the context or a function of each request), `--header`, 
 | Folder | What |
 | --- | --- |
 | `examples/counter/` | `app.js` (with schemas), `app.ts` and `app.types.json` (typed), `node.js` (the protocol and objects from Node), `server.js` (a server of its own: resources, MCP and messages), `browser.js` with `page.html` (the web presenter) |
-| `examples/shop/` | `app.js`: the order at `/` (customer, order, items, a talk with the desk, add, pay, ship) and the customer at `/customer`; two seats by the context (`{"seat": "clerk"}`); `browser.js` with `page.html` (`?as=clerk`), whose page rereads once a second for the desk's reply |
+| `examples/shop/` | `app.js`: orders at `/`, detail scenes at `/orders/{number}` and `/customers/{number}`, with items, a desk, add, pay and ship on each order. Two seats by context (`{"seat": "clerk"}`). The browser page (`?as=clerk`) rereads for the desk's reply. |
 
 Run them with the command, for example `node node/cli.ts examples/shop/app.js engage terminal`, or
 `PORT=8790 node examples/shop/browser.js`.
@@ -208,7 +188,7 @@ Run them with the command, for example `node node/cli.ts examples/shop/app.js en
 shape (6.9) as optional requests, the bindings as they are (`messages.md` new, `http.md` rewritten for `resources`,
 `mcp.md` with HTTP and without the map's tools and the MCP App). Vili uses the protocol, so the spec must stay current:
 any change to what travels (a request, an answer, a binding's form) goes into the spec in the same piece of work.
-Address parameters will change spec 6.9 and `bindings/http.md`.
+Spec 6.9 and the messages and HTTP binding documents describe address templates.
 
 The README, `open-questions.md` (decisions 17 to 22 describe the direction of the unmerged branch `serve-and-mount`)
 and the site still describe the deleted layer: that is the docs work, after the experiments.

@@ -14,6 +14,7 @@ import { createInterface } from 'node:readline';
 import { start, type REPLServer } from 'node:repl';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { isTemplate, type AddressParams } from '../src/addresses.ts';
 import { socketOf, unreadableOf, type MessageBinding } from '../src/bindings.ts';
 import type { Peer } from '../src/mcp.ts';
 import type { HTTPHandler, HTTPRequest } from '../src/resources.ts';
@@ -354,7 +355,9 @@ const sceneLines = (): string => {
   const width = Math.max(...app.scenes.map(each => each.name.length));
   return app.scenes.map(each => `  ${each.name.padEnd(width)}  ${each.address}`).join('\n');
 };
-const first = (): { name: string; address: string } => app.scenes[0] ?? { name: 'home', address: '/' };
+const first = () => app.scenes.length === 0
+  ? { name: 'home', address: '/' }
+  : app.scenes.find(each => !isTemplate(each.address));
 const interactive = process.stdin.isTTY === true;
 
 /** Ends the app, a program it started included, and this process. */
@@ -368,8 +371,8 @@ const end = async (code = 0): Promise<never> => {
 /** The app as objects, each scene opened with the context already said. */
 function objectsOf(): unknown {
   const objects = app.toObjects();
-  const bound: { [name: string]: () => Promise<unknown> } = {};
-  for (const { name } of app.scenes) bound[name] = () => (objects[name] as (context: unknown) => Promise<unknown>)(context);
+  const bound: { [name: string]: (params?: AddressParams) => Promise<unknown> } = {};
+  for (const { name } of app.scenes) bound[name] = params => objects[name]!(context, params);
   Object.defineProperty(bound, '$open', { value: (address: string) => objects.$open(address, context) });
   return bound;
 }
@@ -478,15 +481,16 @@ if (mode === 'terminal') {
   // The page says what it is, and :help what can be typed: no greeting.
   const binding = { app };
   swaps.push(() => { binding.app = app; });
-  await runTerminal({ watch: (...args) => binding.app.watch(...args), act: (...args) => binding.app.act(...args) }, context, first().address);
+  await runTerminal({ watch: (...args) => binding.app.watch(...args), act: (...args) => binding.app.act(...args) }, context, first()?.address);
   await end();
 } else if (mode !== undefined) {
   const target = where(reached);
   if (interactive) {
+    const entry = first();
     const greeting = {
-      objects: `Objects of ${target}.\n\`app\` opens each scene, such as s = await app.${first().name}().\nA scene's state is values; its actions and links, functions.`,
-      protocol: `The protocol of ${target}.\n\`app\` reads, acts, checks and watches, such as\nawait app.read({address: '${first().address}'}).`,
-      messages: `Messages of ${target}, one JSON object a line.\nTo read ${first().name}: {"id": 1, "read": {"address": "${first().address}"}}`,
+      objects: `Objects of ${target}.\n\`app\` opens each scene, such as s = await app.${entry === undefined ? '$open(address)' : `${entry.name}()`}.\nA scene's state is values; its actions and links, functions.`,
+      protocol: `The protocol of ${target}.\n\`app\` reads, acts, checks and watches, such as\nawait app.read(${entry === undefined ? '{address}' : `{address: '${entry.address}'}`}).`,
+      messages: `Messages of ${target}, one JSON object a line.\n${entry === undefined ? 'Give a concrete address in each read.' : `To read ${entry.name}: {"id": 1, "read": {"address": "${entry.address}"}}`}`,
     }[mode];
     process.stdout.write(`${greeting}\nIts scenes:\n${sceneLines()}\n${options.watch ? 'Watching its files.\n' : ''}\n`);
   }

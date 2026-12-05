@@ -546,13 +546,21 @@ A watch says nothing of `busy` (6.4): a scene that is busy and changes nothing s
 
 Two requests describe an app rather than one scene. Neither has members, and neither is made as a seat: what they answer is the same for every seat.
 
-**Scenes** lists the scenes a reader can open by an address known ahead, each by a name and its address:
+**Scenes** lists the scenes the server describes ahead of a read, each by a unique name and a concrete address or an
+address template:
 
 ```json
-{ "scenes": [{ "name": "home", "address": "/" }, { "name": "increment", "address": "/increment" }] }
+{ "scenes": [
+  { "name": "home", "address": "/" },
+  { "name": "order", "address": "/orders/{number}", "params": { "number": { "type": "integer" } } }
+] }
 ```
 
-It is not every address the app answers: a scene whose address carries a value (`/orders/42`) is reached by a link, not listed. A listed scene may still be refused to a seat. A name is a word for a program, such as a function's name in a reader's code, and is unique in the list.
+In a template, each parameter occupies a whole path segment and each name appears once. A name starts with a letter
+or underscore and uses ASCII letters, digits and underscores. `params` maps these names to JSON Schemas. A parameter
+with no schema is a string. Every parameter supplies a value in the concrete address, such as `/orders/42`. The
+server MAY list other addresses only by links. A seat uses concrete addresses in requests and receives concrete
+addresses in links. A listed scene may still be absent or refused to the seat.
 
 **Shape** says, for each listed scene, what its tree can ever hold and offer:
 
@@ -562,7 +570,7 @@ It is not every address the app answers: a scene whose address carries a value (
 
 | Member of a scene's shape | |
 | --- | --- |
-| `name`, `address` | As `scenes` gives them. |
+| `name`, `address`, `params` | As `scenes` gives them. |
 | `tree` | A JSON Schema of the scene's tree as section 4 writes it, with each action and named part as an object whose `$` is a constant. |
 | `actions` | Each action the scene can ever offer, by a key made of its path's steps joined by `.`, with `[]` after a list's key where a row's `id` is: `items[].remove`. Each has `path`, its steps with `null` where a row's `id` goes, and the fields an action says of itself (3.4) but `off`, which only the tree can say, now. |
 | `unknown` | In place of `tree` and `actions`, where the server cannot say the scene's shape ahead: why, as a sentence. |
@@ -570,7 +578,7 @@ It is not every address the app answers: a scene whose address carries a value (
 Rules:
 
 - **The shape is the same for every seat.** It says what could exist, never what a seat may do: a server refuses what a seat may not do whatever the shape showed. So an app keeps out of a shape what is not for all to know.
-- Every tree a server gives at a scene's address fits that scene's shape, where it has one.
+- Every tree a server gives at a scene's address fits that scene's shape, where it has one. A template's shape applies across its concrete addresses.
 - A reader uses the shape to know a scene before reading it: to make a typed client, an API's document, or a list of tools.
 
 ## 7. The named parts

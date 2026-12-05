@@ -13,7 +13,8 @@
  * between calls. A version is made from the tree's content, so an action on a version that is no longer the scene's
  * is still refused; a read is answered whole, and at once.
  */
-import { Action, Named, Raw, State, actionAt, toJson, type Built, type BuiltGroup } from './build.ts';
+import { addressOf, addressSteps, isTemplate, routesOf, schemasOf, type AddressParams, type ParamSchemas, type SceneAddress } from './addresses.ts';
+import { Action, Named, Raw, State, actionAt, link, toJson, type Built, type BuiltGroup } from './build.ts';
 import { check } from './check.ts';
 import { fits } from './arguments.ts';
 import type { ActAnswer, ActRequest, CheckAnswer, CheckRequest, Issues, Json, JsonGroup, Path, ReadAnswer, ReadRequest } from './types.ts';
@@ -28,8 +29,15 @@ import { exampleOf, fitsSkeleton, shapeOfTree, skeletonOf, type Kind, type Scene
 export type Tree = { readonly [key: string]: Node | undefined };
 export type Node = Built | Scene<any> | ((input: any) => unknown) | readonly Node[] | Tree;
 
-/** What a scene's handler gives: its tree, for a context. */
-export type Handler<Context> = (context: Context) => Tree | Promise<Tree>;
+const REFUSAL = Symbol('libretto.scene.refusal');
+type SceneRefusal = { readonly [REFUSAL]: true; readonly answer: { readonly sentence: string; readonly code: 'gone' | 'forbidden' } };
+
+/** A scene cannot be opened with this address or context. */
+export const refused = (sentence: string, code: SceneRefusal['answer']['code']): SceneRefusal =>
+  ({ [REFUSAL]: true, answer: { sentence, code } });
+
+/** What a handler gives for a context and the values in its address. */
+export type Handler<Context, Params = any> = (context: Context, params: Params) => Tree | SceneRefusal | Promise<Tree | SceneRefusal>;
 
 /** What a scene says beyond its name and handler. */
 export type SceneOptions = {
@@ -38,6 +46,10 @@ export type SceneOptions = {
    * the app's root; an app with no scene of that name has nothing there.
    */
   readonly address?: string;
+  /** A JSON Schema for each address parameter. A parameter without a schema is a string. */
+  readonly params?: ParamSchemas;
+  /** A representative address to use when describing the scene's shape. */
+  readonly shapeParams?: AddressParams;
   /**
    * The context's JSON Schema: what the handler is given. A scene whose handler takes a context and that has no schema
    * of it has no shape known ahead.
@@ -60,17 +72,21 @@ export class Scene<Context = any> {
   readonly name: string;
   readonly handler: Handler<Context>;
   readonly address: string;
+  readonly params: ParamSchemas;
+  readonly shapeParams: AddressParams | undefined;
   readonly context: JsonGroup | undefined;
   readonly inputs: { readonly [key: string]: JsonGroup };
 
   constructor(name: string, handler: Handler<Context>, options: SceneOptions = {}) {
     if (!NAME.test(name)) throw new Error(`A scene's name is words of a-z, 0-9 and "-", joined by "/": ${JSON.stringify(name)} is not.`);
     const address = options.address ?? (name === HOME ? '/' : `/${name}`);
-    if (address !== '/' && !(address.startsWith('/') && NAME.test(address.slice(1)))) throw new Error(`A scene's address is "/" or "/" and words of a-z, 0-9 and "-", joined by "/": ${JSON.stringify(address)} is not.`);
     if (options.context !== undefined && (options.context === null || typeof options.context !== 'object' || Array.isArray(options.context))) throw new Error('A scene\'s context is a JSON Schema, an object.');
     this.name = name;
     this.handler = handler;
     this.address = address;
+    this.params = schemasOf(address, options.params);
+    this.shapeParams = options.shapeParams;
+    if (this.shapeParams !== undefined) addressOf(this, this.shapeParams);
     this.context = options.context;
     this.inputs = options.inputs ?? {};
   }
@@ -113,7 +129,7 @@ function long(node: Node | undefined, key: string, inputs: Inputs): Built | unde
     if (node.length > 0) throw new Error(`The function at ${key} takes arguments, and its input is not known. Give action(fn, { input }), take its arguments apart with defaults, or type them and let the generator read them.`);
     return new Action({}, node);
   }
-  if (node instanceof Scene) return new Named('link', { to: node.address });
+  if (node instanceof Scene) return link(node);
   if (node instanceof Action) {
     const fn = node.attached;
     const input = node.input !== undefined ? undefined : inputs[key] ?? (typeof fn === 'function' && fn.length > 0 ? read(fn) : undefined);
@@ -138,7 +154,13 @@ export function withTypes<Context>(scenes: readonly Scene<Context>[], types: Typ
     const found = types[each.name];
     if (found === undefined) return each;
     const context = each.context ?? found.context;
-    return new Scene(each.name, each.handler, { address: each.address, ...(context === undefined ? {} : { context }), inputs: { ...found.inputs, ...each.inputs } });
+    return new Scene(each.name, each.handler, {
+      address: each.address,
+      params: each.params,
+      ...(each.shapeParams === undefined ? {} : { shapeParams: each.shapeParams }),
+      ...(context === undefined ? {} : { context }),
+      inputs: { ...found.inputs, ...each.inputs },
+    });
   });
 }
 
@@ -149,7 +171,10 @@ export function withTypes<Context>(scenes: readonly Scene<Context>[], types: Typ
 export type ActionTools = { readonly changed: () => Promise<void> };
 
 /** A scene as a protocol knows it: its name and its address. */
-export type SceneOf = { readonly name: string; readonly address: string };
+export type SceneOf = SceneAddress & { readonly name: string };
+
+const listed = ({ name, address, params }: Scene): SceneOf =>
+  ({ name, address, ...(isTemplate(address) ? { params } : {}) });
 
 /** What a watch is told: the scene as a read answers it, at once and each time its version moves. */
 export type Watcher = (answer: ReadAnswer) => void;
@@ -192,24 +217,36 @@ function shapeOf<Context>(scene: Scene<Context>): Promise<{ shape: SceneShape; s
   let found = shapes.get(scene);
   if (found === undefined) {
     found = (async () => {
-      const { name, address } = scene;
+      const description = listed(scene);
       // A handler that takes no context needs no schema of it; one whose defaults make all of its context is run on an
       // empty one, the defaults filling it in.
       let empty = false;
       if (scene.handler.length > 0 && scene.context === undefined) {
         const defaults = contextFromDefaults(scene.handler);
-        if (defaults === undefined) return { shape: { name, address, unknown: 'it says no schema of its context' } };
-        if (!defaults.ok) return { shape: { name, address, unknown: `it says no schema of its context, and ${defaults.missing.join(', ')} ${defaults.missing.length === 1 ? 'has' : 'have'} no default` } };
+        if (defaults === undefined) return { shape: { ...description, unknown: 'it says no schema of its context' } };
+        if (!defaults.ok) return { shape: { ...description, unknown: `it says no schema of its context, and ${defaults.missing.join(', ')} ${defaults.missing.length === 1 ? 'has' : 'have'} no default` } };
         empty = true;
       }
       try {
         const traced = new Map<string, JsonGroup | null>();
         const example = (empty ? {} : scene.context === undefined ? undefined : exampleOf(scene.context, traced)) as Context;
-        const tree = long(await scene.handler(example), '', scene.inputs) as BuiltGroup;
+        const params = scene.shapeParams ?? Object.fromEntries(
+          Object.entries(scene.params).map(([name, schema]) => [name, exampleOf(schema, new Map(), name)]),
+        ) as AddressParams;
+        if (scene.shapeParams === undefined && isTemplate(scene.address)) {
+          try {
+            addressOf(scene, params);
+          } catch {
+            return { shape: { ...description, unknown: 'its address needs a representative example in shapeParams' } };
+          }
+        }
+        const given = await scene.handler(example, params);
+        if (REFUSAL in given) return { shape: { ...description, unknown: 'its handler refused the example context or address parameters' } };
+        const tree = long(given, '', scene.inputs) as BuiltGroup;
         written(scene, tree);
-        return { shape: { name, address, ...shapeOfTree(tree, traced) }, skeleton: skeletonOf(tree) };
+        return { shape: { ...description, ...shapeOfTree(tree, traced) }, skeleton: skeletonOf(tree) };
       } catch (error) {
-        return { shape: { name, address, unknown: `its handler failed on an example of its context: ${error instanceof Error ? error.message : String(error)}` } };
+        return { shape: { ...description, unknown: `its shape could not be found from its examples: ${error instanceof Error ? error.message : String(error)}` } };
       }
     })();
     shapes.set(scene, found);
@@ -218,8 +255,12 @@ function shapeOf<Context>(scene: Scene<Context>): Promise<{ shape: SceneShape; s
 }
 
 /** A scene's tree, built and written, with its version. A scene with a shape is held to it. */
-async function build<Context>(scene: Scene<Context>, context: Context): Promise<{ tree: BuiltGroup; json: JsonGroup; version: string }> {
-  const tree = long(await scene.handler(context), '', scene.inputs) as BuiltGroup;
+async function build<Context>(
+  scene: Scene<Context>, context: Context, params: AddressParams,
+): Promise<SceneRefusal['answer'] | { tree: BuiltGroup; json: JsonGroup; version: string }> {
+  const given = await scene.handler(context, params);
+  if (REFUSAL in given) return given.answer;
+  const tree = long(given, '', scene.inputs) as BuiltGroup;
   const json = written(scene, tree);
   const { skeleton } = await shapeOf(scene);
   const problem = skeleton === undefined ? undefined : fitsSkeleton(tree, skeleton);
@@ -229,19 +270,30 @@ async function build<Context>(scene: Scene<Context>, context: Context): Promise<
 
 /** The protocol of scenes. An address that is no scene's is refused as `gone`. */
 export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol<Context> {
-  const byAddress = new Map<string, Scene<Context>>();
-  for (const each of scenes) {
-    if (byAddress.has(each.address)) throw new Error(`Two scenes are at ${each.address}.`);
-    if (scenes.some(other => other !== each && other.name === each.name)) throw new Error(`Two scenes are named ${each.name}.`);
-    byAddress.set(each.address, each);
+  const routes = routesOf(scenes);
+  const names = new Set<string>();
+  for (const scene of scenes) {
+    if (names.has(scene.name)) throw new Error(`Two scenes are named ${scene.name}.`);
+    names.add(scene.name);
   }
   type Refusal = { sentence: string; code: string; issues?: Issues };
 
+  const gone = (address: string): Refusal => ({ sentence: `There is no scene at ${address}.`, code: 'gone' });
+  const sceneAt = (address: string) => {
+    const steps = addressSteps(address);
+    if (steps === undefined) return undefined;
+    const found = routes.match(steps, true);
+    const params = found?.params;
+    return found === undefined || params === undefined ? undefined : { scene: found.scene, params };
+  };
+
   /** Whether an action would be taken: the scene and the action, or why not. An act and a check judge alike. */
   const judge = async (context: Context, address: string, path: Path, given: Json | undefined, at: string | undefined): Promise<Refusal | { scene: Scene<Context>; action: Action; input: JsonGroup }> => {
-    const found = byAddress.get(address);
+    const found = sceneAt(address);
     if (found === undefined) return gone(address);
-    const { tree, version } = await build(found, context);
+    const built = await build(found.scene, context, found.params);
+    if ('sentence' in built) return built;
+    const { tree, version } = built;
     // The version the client acted on: an action on a scene that has changed since is refused.
     if (at !== undefined && at !== version) return { sentence: 'The scene has changed since it was read.', code: 'stale' };
     const action: Action | undefined = actionAt(tree, path);
@@ -250,15 +302,14 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
     const input = given ?? {};
     const misfit = fits(action.input, input);
     if (misfit !== undefined) return misfit as Refusal;
-    return { scene: found, action, input: input as JsonGroup };
+    return { scene: found.scene, action, input: input as JsonGroup };
   };
-  const gone = (address: string): Refusal => ({ sentence: `There is no scene at ${address}.`, code: 'gone' });
 
   const read = async (context: Context, address: string): Promise<ReadAnswer> => {
-    const found = byAddress.get(address);
+    const found = sceneAt(address);
     if (found === undefined) return gone(address);
-    const { json, version } = await build(found, context);
-    return { version, tree: json };
+    const built = await build(found.scene, context, found.params);
+    return 'sentence' in built ? built : { version: built.version, tree: built.json };
   };
 
   // The watches, each with the version it was last told. Rereads run one after another, so a watcher is never told an
@@ -282,7 +333,7 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
   };
 
   return {
-    scenes: scenes.map(({ name, address }) => ({ name, address })),
+    scenes: scenes.map(listed),
 
     shape: async () => Promise.all(scenes.map(async each => (await shapeOf(each)).shape)),
 
@@ -318,9 +369,9 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
       // Beside its arguments, an action is given `changed`, for what it goes on changing after it answers: a reply that
       // a timer writes word by word reads every watched scene again as each word is written.
       const value = await (action.attached as (input: JsonGroup, tools: ActionTools) => Built | void | Promise<Built | void>)(input, { changed: reread });
-      const now = await build(scene, context);
+      const now = await read(context, request.address);
       await reread();
-      return { taken: true, version: now.version, ...(value === undefined ? {} : { value: toJson(value) }) };
+      return { taken: true, ...('version' in now ? { version: now.version } : {}), ...(value === undefined ? {} : { value: toJson(value) }) };
     },
 
     async check(context, request) {

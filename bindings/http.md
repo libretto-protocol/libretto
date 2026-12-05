@@ -22,7 +22,19 @@ An action's path (spec 3.6) follows its scene's address, one step a path segment
 
 **Under a path.** A server MAY give the binding a path of its own, such as `/libretto`: then `/libretto` is the scene at `/`, `/libretto/increment` the scene at `/increment`, and every address the binding gives out says so, each link's `to` in a tree and the address of `moved`. The addresses of the protocol stay as they are.
 
-**Which scene a path names.** The scenes the binding knows are the ones the server lists (spec 6.9). Where a path could be one scene's action and lie under another scene's address, the scene whose address is the longer wins: with scenes at `/` and `/orders`, `POST /orders/cancel` is the action `cancel` of `/orders`, not the action `orders.cancel` of `/`.
+**Which scene a path names.** The scenes the binding knows are the ones the server lists (spec 6.9), including
+templates such as `/orders/{number}`. The longest matching scene prefix owns the path. At equal length, a literal
+segment wins at the first position where one route has a literal and the other has a parameter. For example,
+`/orders/new` wins over `/orders/{number}` for `GET /orders/new`. Two templates that differ only in parameter names
+are equivalent and cannot both be listed. With scenes at `/` and `/orders/{number}`, `POST /orders/42/pay` takes the
+action `pay` at the concrete address `/orders/42`.
+
+Split a path into segments before decoding each segment once. The reference library takes string parameters as
+decoded segments and integers in decimal form (`0` or digits without a leading zero, with a minus sign for negative
+values), within JavaScript's safe integer range. String parameters must be nonempty and may contain neither a slash,
+backslash, control character, nor a whole segment of `.` or `..`. A parameter that fails to decode or fit is unavailable
+as a scene. The binding never retries another route after selecting one. The address supplied to the protocol is the
+concrete scene prefix. The action path is the remaining decoded steps.
 
 **What is not the binding's.** A path under no scene's address, and any method but `POST` on a path below a scene's, is left to the server, which may serve its own resources beside the app's (a health check, its own documents) and answers `404` where it has none. A scene's own address takes only `GET`, and answers any other method `405` with `Allow: GET`.
 
@@ -67,11 +79,12 @@ A server decides a request's seat from its credentials: a token in `Authorizatio
 
 ## 6. The OpenAPI document
 
-A server MAY describe the binding in an OpenAPI document (3.1), made from the scenes' shapes (spec 6.9) and from nothing else, so that it shows every reader the same: a `GET` for each listed scene, with its tree's schema; a `POST` for each action, with its arguments' schema, its value's schema, its refusals by status, and its `effect` as `x-effect`. The reference library serves it at `/.libretto/openapi.json` and Swagger UI for it at `/.libretto/api`, under the binding's path, where it is asked to; no scene's address may then start with `/.libretto`.
+A server MAY describe the binding in an OpenAPI document (3.1), made from the scenes' shapes (spec 6.9) and from nothing else, so that it shows every reader the same: a `GET` for each listed scene, with its tree's schema; a `POST` for each action, with its arguments' schema, its value's schema, its refusals by status, and its `effect` as `x-effect`. A template supplies required path parameters to its `GET` and action operations. Where its
+tree shape is unknown, the `GET` can still describe the address and its parameters. The reference library serves it at `/.libretto/openapi.json` and Swagger UI for it at `/.libretto/api`, under the binding's path, where it is asked to; no scene's address may then start with `/.libretto`.
 
 ## 7. Not yet
 
-- **Addresses with values.** Only the scenes the server lists are reached: a scene at `/orders/42`, reached by a link, is not, and an address's query is not read.
+- **Queries.** Scene matching uses the request path. The binding does not read query parameters.
 - **Differences and held reads.** `since`, `wait`, `settled`, `part` and `last` have no place yet; a reader that needs them uses the messages binding.
 - **A key,** by `Idempotency-Key`, for an act sent again.
 - **`HEAD`,** and `304` for a read whose `If-None-Match` names the version now.
