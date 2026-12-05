@@ -199,6 +199,8 @@ export function resourcesHandler<Context>(protocol: Protocol<Context>, options: 
     if (rest.length === 0) {
       if (method !== 'GET') return [405, { allow: 'GET' }, ''];
       const answer = await protocol.read(context, { address }) as ReadAnswer & JsonGroup;
+      // Another address is an answer, not a refusal, and not a redirect: the reader learns where the scene is.
+      if (typeof answer.moved === 'string') return [200, { 'content-type': JSON_TYPE, 'cache-control': 'no-store' }, json(answer)];
       if (typeof answer.version !== 'string') return refusal(answer);
       return [200, { 'content-type': JSON_TYPE, etag: tagOf(answer.version), 'cache-control': 'private, no-cache' }, json(answer)];
     }
@@ -219,8 +221,15 @@ export function resourcesHandler<Context>(protocol: Protocol<Context>, options: 
       return checked.ok === true ? [200, { 'content-type': JSON_TYPE }, JSON.stringify(checked)] : refusal(checked);
     }
     // `If-Match` names the version the client acted on, as an entity tag; `*` names none.
+    // `If-Match` as HTTP means it (RFC 9110, 13.1.1): an act is taken only where the scene is at that version now, whatever
+    // a server would let through by its own judgment of `at`. The scene is read first, then acted on.
     const matched = header(request, 'if-match')?.trim();
     const at = matched === undefined || matched === '*' ? undefined : versionOfTag(matched) ?? matched;
+    if (at !== undefined) {
+      const now = await protocol.read(context, { address }) as ReadAnswer & JsonGroup;
+      if (typeof now.version !== 'string') return refusal(now);
+      if (now.version !== at) return refusal({ taken: false, sentence: 'The scene has changed since that version.', code: 'stale' });
+    }
     const answer = await protocol.act(context, { address, path: rest, ...given, ...(at === undefined ? {} : { at }) }) as ActAnswer & JsonGroup;
     if (answer.taken !== true) return refusal(answer);
     return [200, { 'content-type': JSON_TYPE, etag: tagOf(answer.version as string) }, json(answer)];

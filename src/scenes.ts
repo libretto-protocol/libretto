@@ -280,7 +280,12 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
 
     shape: async () => Promise.all(scenes.map(async each => (await shapeOf(each)).shape)),
 
-    read: (context, request) => read(context, request.address),
+    // A read that holds the version now is told that nothing changed (spec 6.1); any other is answered whole.
+    async read(context, request) {
+      const answer = await read(context, request.address);
+      if (request.since !== undefined && 'version' in answer && answer.version === request.since) return { version: answer.version, since: request.since, changes: [] };
+      return answer;
+    },
 
     async watch(context, request, watcher) {
       const answer = await read(context, request.address);
