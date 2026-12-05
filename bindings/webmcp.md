@@ -4,7 +4,7 @@ Working draft. 4 December 2026. For [spec.md](../spec.md), working draft, versio
 
 WebMCP lets a web page offer tools to an agent in the browser: a model that acts in the page beside the person, or for them. This document says how a page that shows a Libretto scene offers it. It is written against the WebMCP draft of the W3C Web Machine Learning Community Group dated 3 December 2026, which is not a standard and is changing; Chrome offers it as an origin trial. Section 6 says what was read of it.
 
-The reference library has this binding in its browser face (`web/webmcp.ts`), which offers the scene it shows wherever the browser has WebMCP, and does nothing where it has not.
+The reference library has no implementation of this binding now. It had one in its browser face (`web/webmcp.ts`), which went with that face on 5 December 2026; the presenter that replaced it (`web/present.ts`) offers no tools yet. The binding stands as written.
 
 ## 1. What is different here
 

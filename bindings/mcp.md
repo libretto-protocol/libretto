@@ -1,10 +1,10 @@
 # Libretto over the Model Context Protocol
 
-Working draft. 4 December 2026. For [spec.md](../spec.md), working draft, version 0.
+Working draft. 4 December 2026, updated 5 December 2026. For [spec.md](../spec.md), working draft, version 0.
 
 This document says how the three requests of spec section 6 travel over the Model Context Protocol, so that a model in any host reads a scene and acts in it. It is written against that protocol's revision 2026-07-28, the latest released on the day above, and a server that follows it also answers a client of an earlier revision (section 8). Section 10 lists what was read of that protocol and what was not checked.
 
-The reference library has the whole binding as its entry `@viliai/libretto/mcp`, and carries the protocol over a process's input and output with `@viliai/libretto/stdio`.
+The reference library has it as the binding `mcp({ name, version })`, over a process's input and output (`app.serve(mcp(…), stdio({ context }))`) or over HTTP (`app.serve(mcp(…), http({ port, path, context }))`, or `app.handler(mcp(…), http({ path }))` in a server of one's own).
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as RFC 2119 defines them.
 
@@ -16,7 +16,7 @@ Three facts about the protocol decide most of this binding.
 - **A list of tools is the server's, not a conversation's.** The list a server answers "MAY change over time" but "MUST NOT vary per-connection or as a side effect of other requests on the connection". It "MAY vary by the authorization presented on the request". So the tools cannot follow the scene one model has open. They can follow who the caller is, and what the app holds now.
 - **A model is given a turn only by an answer.** A notification reaches the host, not the model. What wakes a model is the answer to a call it made.
 
-So the binding is made of a few fixed tools that carry the three requests as they are. Tools made from a scene's actions are a second, optional form, for an app that declares a map of its scenes (section 6).
+So the binding is made of a few fixed tools that carry the three requests as they are. A second form, a tool for each action of every scene made from a map an app declared, was drafted and taken out on 5 December 2026 (section 9).
 
 ## 2. The fixed tools
 
@@ -115,26 +115,7 @@ A host caps what one answer may hold (section 10), so the binding reads less tha
 - A server has a `last` that it uses where a model gives none, chosen at set-up, 30 where nothing is chosen. So a long list reaches a model by its last rows, with `cut` saying how many it has (spec 6.6). A model that wants more gives a larger `last`. An act that gives `at` is answered with changes between the same views.
 - A server has a greatest size of answer, chosen at set-up, 40,000 characters where nothing is chosen. A read whose answer would pass it is refused with the code `large`, and the sentence names what the scene holds at its top, with the size of each, so that the model reads one of them by `part`. An act whose changes would pass it is answered without them: the action was taken, and the model reads again.
 
-## 6. A scene's actions as tools, from the app's map
-
-This form is optional, and a server that has it also has the four tools of section 2.
-
-A server whose app declares a map (bindings/http.md section 8) offers each action of every scene in the map as a tool of its own. A tool made from an action gives a host what `act` cannot: the action's own arguments as the tool's schema, its own description, and its own hints. The list is made from the map alone, so it is the same for every caller and at every listing, as the protocol asks; it changes only when the app's map does.
-
-**An action is a tool.**
-
-| The tool's | comes from |
-| --- | --- |
-| `name` | the template's words and the action's keys, joined by `_`: `orders_add` for `add` at `/orders/{number}` |
-| `title`, `description` | the action's; "It cannot be undone." is added where its `effect` is `destroy` |
-| `inputSchema` | the action's `input`, with an argument before its own for each `{name}` of the scene's template, and `_id`, `_id2` for each row on the way |
-| `annotations` | `effect` `read`: `readOnlyHint: true`. `destroy`: `destructiveHint: true`. Absent: `destructiveHint: false`. |
-
-An argument of the template or a row that meets one of the action's own takes a `_` in front. The tool's answer is the answer of an act (section 3). A call is an act at the address the template's values make, at the path its rows' `id`s make.
-
-**A tool's name** keeps each word where it is made of ASCII letters, digits, `_` and `-`, and is cut at 40 characters. Where a word was changed or the name was cut, or where two tools, or one of the four of section 2, would have one name, it ends in `_` and six characters made from the template and the action's key, the same at every listing. The action's true name stays its path.
-
-**An action that is off** is listed like any other, and calling it is refused with its sentence. **An action a seat does not have** (the shop's `ship` for a customer) is listed too, since the list is the same for every caller, and calling it is refused with the code `gone`.
+Section 6, tools made from an app's map, was taken out (section 9).
 
 ## 7. Who the seat is
 
@@ -159,33 +140,17 @@ How the question travels depends on the era (section 8):
 - **Revision 2026-07-28** has no requests from a server. A call that asks is answered with `"resultType": "input_required"`, its question under `inputRequests` by its key, and `requestState`. The client calls again with the person's answer under `inputResponses` and the same `requestState`, and **the call is run again from its start**, `ask` now answering at once. So an action asks before it changes anything. `requestState` carries the answers of earlier questions of the same call. It is no more trusted than `inputResponses`, which the same client sends.
 - **Earlier revisions** have a connection. The server sends `elicitation/create` to the client while the call runs, and waits for the answer. The capability is the one declared in `initialize`, which the transport remembers.
 
-## 7b. A reader over this binding
+## 7b. Over HTTP
 
-The binding is made for a model's host, and any other reader can come through it the same way: the three requests are calls of the four tools, and a tool's answer is the request's answer. The reference library has this reader's half as `@viliai/libretto/mcp-reader` (`mcpSeated`), as it has `httpSeated` for HTTP. Its terminal face uses it to give a person a terminal on any server that speaks this binding, started as a program the way a host starts it:
+The binding rides the protocol's own HTTP transport (Streamable HTTP), answering with JSON and never with an event stream, since it sends nothing unasked:
 
-```
-node node/terminal.ts --mcp "node examples/shop/stdio.ts" /orders/42
-```
+- Each message is the body of a `POST` to the binding's path, and its answer the response's body, `200` and `application/json`.
+- A notification, or a client's answer to the server, needs no answer: `202` with no body.
+- A body that is not JSON is `400`, with the protocol's parse error as its body. Any other method is `405`, with `Allow: POST`.
+- **The `Origin` header,** which the protocol requires a server to check against DNS rebinding: a request that has one is taken only where that origin is one the server was told to take (`origins`), and is `403` otherwise. A request with none, as a model's host sends it, is taken. A page in a browser on another site cannot reach the server through the person's browser.
+- The seat comes from the request (section 7). A server MAY refuse a request before reading its message, as for a seat it cannot prove, with `401`.
 
-What such a reader meets that a reader over HTTP does not:
-
-- **An action that cannot be undone has its own tool.** A reader that does not look the action up first calls `act`; the refusal with the code `effect` says that nothing was done, and the reader calls `destroy`.
-- **A read is answered by the tool's rules.** A long list comes by its last rows unless `last` asks for more, and a scene larger than one answer may hold is refused with the code `large` and a sentence that says what to read instead.
-- **Some members have no place in the tools' arguments** and are not sent: an act's `key`, and `part` and `last` on an act.
-- **A question for the person** (section 7a) is the reader's to put to them where it can: it declares `elicitation`, and answers what the server asks. The library's reader speaks revision 2025-11-25 unless it is told another, since over a connection a question arrives while the call runs, and nothing is run twice. Told to speak 2026-07-28, it makes the call again with the answers.
-
-## 7c. The scene drawn for the person, in the conversation
-
-A host that speaks the extension MCP Apps (`io.modelcontextprotocol/ui`, its specification of 26 January 2026) draws a page a server gives it in the conversation, in a sandboxed frame, beside a call of a tool. A server MAY offer the face that way, and then every app it serves has an interface inside such a host, with no page written for it.
-
-- **The tool `show`,** beside the four, with `address`: it shows the person the scene there. It answers what `read` answers, so the model sees what the person is shown. Its `_meta.ui.resourceUri` names the page, `ui://libretto/face`. The model calls it where the person would rather see the scene, or should act there themselves; it reads with `read` as before, which draws nothing.
-- **The page** is a resource of that address, of the type `text/html;profile=mcp-app`, listed by `resources/list` and given by `resources/read` as one HTML document that holds all it needs, since the frame loads nothing from elsewhere. It holds the face, its look, and the app's presenters.
-- **What the person does there goes through the host** as calls of the same tools: `read` to draw and follow the scene, `act` and `destroy` to take an action, `check` while a form is filled. So the person and the model act through one door, on one tree, as one seat, the seat of the connection.
-- **The page asks nothing of the frame that a sandbox may refuse.** It sends a form on its button and on Enter, not on the form's own `submit`, which a frame without forms never fires, and asks before an action that cannot be undone in the page, not with `confirm`, which a frame without modals answers no to. It takes the host's theme, and says its height as it changes.
-
-The reference library has it as the option `face` of the binding, made by `faceApp` (`@viliai/libretto/face-app`, which builds the page with esbuild); the example shop offers it with its own presenters. `node node/app-host.ts "<command>"` is a small host for trying it without a chat app: it plays the model's part, calls `show`, and passes the page's messages on.
-
-**What was tried, and what was not.** On 5 December 2026, with that small host in a browser: the page was read and drawn in a frame sandboxed with scripts alone; it opened with `ui/initialize`, took the address from the tool's input, read and followed the scene through the host, drew the shop's own receipt in the host's dark theme, added an item, said a line to the desk and showed the reply as it was written, asked before paying and sent nothing when told no, and reported its height. That host was written from the specification by the same hand as the page, so it shows that the two agree with one reading of it, not that a real host agrees. **No chat host has been tried.** The specification was read on 5 December 2026 through a tool that fetches a page and reports on it; it names the request that opens the page both `initialize` and `ui/initialize`, and the page sends `ui/initialize` with its name as `appInfo`.
+A question for the person (section 7a) reaches a client of revision 2026-07-28 over HTTP as over any transport. A client of an earlier revision is asked only over a connection, which this transport does not keep, so it is not asked.
 
 ## 8. Two eras of the protocol
 
@@ -200,18 +165,14 @@ The server remembers nothing of either between two messages. The tools and their
 
 Adopted on 4 December 2026, on the author's instruction to adopt what the draft's writer was confident of. Each can be reopened.
 
-1. **The fixed tools are the binding,** and tools made from actions are an option for an app that declares a map (section 6). The protocol settles it: a list of tools may not follow a connection, so it cannot follow the scene a model has open. Hosts point the same way: two interfaces that models are called through fix the list for a whole conversation, and one host reads it again only when a person asks. Before the protocol's revision was read, the fixed tools were meant as the fallback.
+1. **The fixed tools are the binding.** The protocol settles it: a list of tools may not follow a connection, so it cannot follow the scene a model has open. Hosts point the same way: two interfaces that models are called through fix the list for a whole conversation, and one host reads it again only when a person asks. Before the protocol's revision was read, the fixed tools were meant as the fallback.
 2. **They are `read`, `act`, `destroy` and `check`,** where "open, read, act" was first agreed. With no session there is no scene held open for a caller, so opening a scene is reading its address. `destroy` is how `effect` reaches a host's hints when one tool carries every action. `check` is there so that all three requests travel.
-3. **A tool's name,** for a tool made from an action: ASCII letters, digits, `_` and `-`, at most 40 characters, and a suffix of six characters where the name lost something or would meet another. No dot, though the protocol allows one: one model provider's interface refuses it. Forty characters, because hosts put the server's name in front and one host cuts the whole at 63.
-4. **A model reads the state in a tool's answer,** and nowhere else for now. The protocol's resources are for a host to offer a person. Few hosts let a model read one by itself, and the largest family of hosts does not follow a resource's changes.
-5. **An answer's text is the request's answer as JSON,** in both places. Whether it is the whole tree or a difference is the model's choice, by giving `since` or `at`.
-6. **A version is kept by the model,** as an argument, or not at all. A model that forgets pays with a larger answer and nothing else.
-7. **The seat is what the transport proves:** a checked token over HTTP, the process's own seat over standard input and output.
-8. **Rows that differ, and an empty list, get no tool of their own,** and the action is taken through `act`.
-9. **An action that is off is listed unchanged as a tool,** and refused when called. In the tree it stands with its sentence, as always.
-10. **A tool made from an action has the whole answer of an act as its output schema,** with the action's `output` describing `value` inside it, where the action's `output` alone was first agreed. The protocol requires a tool's structured answer to fit its output schema, and an answer must also say `taken`, `version`, `busy` and `moved`.
+3. **A model reads the state in a tool's answer,** and nowhere else for now. The protocol's resources are for a host to offer a person. Few hosts let a model read one by itself, and the largest family of hosts does not follow a resource's changes.
+4. **An answer's text is the request's answer as JSON,** in both places. Whether it is the whole tree or a difference is the model's choice, by giving `since` or `at`.
+5. **A version is kept by the model,** as an argument, or not at all. A model that forgets pays with a larger answer and nothing else.
+6. **The seat is what the transport proves:** a checked token over HTTP, the process's own seat over standard input and output.
 
-**What this found for the description of the whole app** (open question B2), as evidence and not as a plan: a host that wants a tool for every action can be given one only from a description known ahead, and not from the tree, which shows no empty list's actions. This is why the map was made (bindings/http.md section 8); without one, everything goes through `act`, which works in every host that was looked at.
+**Taken out on 5 December 2026.** A tool for each action, made from an app's map (its names, its rows, its actions that are off, its output schema), and the scene drawn for the person in the conversation as an MCP App, with a tool `show`. The library that made them was replaced, and the map with it. A tool for each action can be made again from the scenes' shapes (spec 6.9), which say every action a scene can ever offer, where a host is found that needs it; without one, everything goes through `act`, which works in every host that was looked at.
 
 ## 10. What was read, and what was not checked
 
@@ -228,4 +189,4 @@ Not checked, or not found:
 - **One host was tried, once.** On 4 December 2026 a coding host, version 2.1.325, started the example shop as a program and listed the four tools. Asked to open an order, add an item, ask the desk and wait for its reply, a model made four calls and none was refused: a read, an act that gave `at` and was answered with the changes, an act in the talk that was answered `busy`, and a read with `settled` that was held until the reply was finished. It gave no `since` on that last read and so got the whole tree. Which revision of the protocol the host spoke was not looked at. Everything else about hosts is from their documents.
 - What several hosts do with a changed list, how long they let a call run and how much they take: their documents did not say, or could not be read on that day.
 - Which revision each host speaks.
-- The protocol over HTTP, with its headers and its authorization, is not written. Over a process's input and output it is (`node/stdio.ts`), and was tried by hand with a few messages, not from a host.
+- The protocol over HTTP is written (section 7b) without its authorization, and was tried by hand with `curl` on 5 December 2026: a list of tools, a ping, a notification answered `202`, a body that is not JSON, a `GET`, and an `Origin` that was not given. Over a process's input and output it was tried by hand with a few messages, not from a host.
