@@ -1,0 +1,475 @@
+/**
+ * The terminal, as plain code: a scene's tree printed as lines a person reads, and a line a person types read as what
+ * it asks for. It knows nothing of a terminal itself (node/terminal.ts reads the keyboard and writes the screen), and
+ * nothing of any app: `terminalPresenter` prints any tree from the tree alone, and an app may give presenters of its
+ * own, for a scene or a named part, as on the web.
+ *
+ * Its ways come from Vili's terminal, where they were worked out with people: a page is printed whole when it opens,
+ * and after that only what changed; an action is printed where the tree has it, as the command that takes it,
+ * `/items.remove 2`, a row's on the row's line; a row is named by its number as printed or by its `id`; an argument is
+ * named, `name="Tea, 250 g"`, but an action with one argument takes it bare; what cannot be done now says why. The
+ * terminal's own commands start with `:`, so that they never meet an app's.
+ */
+import { MARK, memberOf } from '../src/apply.ts';
+import { get, isList, isObject, keysOf, partName } from '../src/json.ts';
+import type { Json, JsonGroup, Path } from '../src/types.ts';
+
+/** How wide a printed line may be, in characters. */
+export const COLUMNS = 66;
+
+/** What a part of the page is, for a terminal that draws in colour. */
+export type StyleKind = 'heading' | 'command' | 'dim' | 'speaker' | 'refusal';
+export type Style = (kind: StyleKind, text: string) => string;
+const plain: Style = (_kind, text) => text;
+
+/** What a presenter for the terminal is given: one node of a scene, and the ways to print what is under it. */
+export type TerminalPresented = {
+  /** The scene's address. */
+  readonly address: string;
+  /** The node's key in what holds it, empty for the scene. */
+  readonly key: string;
+  /** The node: the scene's whole tree, or anything in it. */
+  readonly node: Json | undefined;
+  /** Where the node is in the scene's tree. */
+  readonly path: Path;
+  /** The scene's whole tree. */
+  readonly tree: JsonGroup;
+  /** How text is drawn in colour, where the screen has colour. */
+  readonly style: Style;
+  /** How the action at a path is typed, a row by its number: `/items.remove 1`. */
+  typed(path: Path): string;
+  /** Any node as lines: by its named part's presenter where it has one, and otherwise by the presenter of every scene. */
+  draw(key: string, node: Json | undefined, path: Path): string[];
+};
+
+/** A presenter for the terminal: a node as lines. */
+export type TerminalPresenter = (presented: TerminalPresented) => string[];
+
+/** Something a person can type on a page: an action, or a link to open. */
+export type Command = {
+  /** What is typed after the `/`: the keys on the way down, with no row's `id`. */
+  readonly name: string;
+  readonly kind: 'act' | 'open';
+  /** The steps down to the action or the link, with `null` where a row of a list is named when it is typed. */
+  readonly steps: ReadonlyArray<string | null>;
+  /** The action as the first row that has it holds it, for an action. */
+  readonly action?: JsonGroup;
+  /** Why it cannot be done now, where every row that has it says the same. */
+  readonly off?: string;
+};
+
+/** A line as it asks for something. */
+export type Asked =
+  | { readonly act: Path; readonly input: JsonGroup; readonly destroy: boolean }
+  | { readonly open: string }
+  | { readonly own: string; readonly words: readonly string[] }
+  | { readonly say: string }
+  | { readonly problem: string };
+
+const textOf = (value: Json | undefined): string => {
+  if (value === undefined || value === null) return 'none';
+  if (typeof value === 'boolean') return value ? 'yes' : 'no';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number') return String(value);
+  return JSON.stringify(value);
+};
+
+const isAction = (node: Json | undefined): node is JsonGroup => isObject(node) && memberOf(node, MARK) === 'action';
+const isRows = (list: readonly Json[]): boolean => list.length > 0 && list.every(item => isObject(item) && !isAction(item) && typeof get(item, 'id') === 'string');
+
+/** How many characters a text takes on the screen: what a terminal's colour codes add is not counted. */
+const seen = (text: string): number => text.replace(/\x1b\[[0-9;]*m/g, '').length;
+
+/** Words wrapped at a width, each line after the first indented. Never inside a word. */
+export function wrap(text: string, indent = '', columns = COLUMNS): string {
+  const lines: string[] = [];
+  for (const paragraph of text.split('\n')) {
+    // The paragraph's own indentation is kept, and a word is never broken.
+    const lead = /^ */.exec(paragraph)?.[0] ?? '';
+    let line = lead;
+    for (const word of paragraph.slice(lead.length).split(' ')) {
+      if (line.trim() !== '' && seen(line) + 1 + seen(word) > columns) {
+        lines.push(line);
+        line = indent + word;
+      } else line = line.trim() === '' ? line + word : `${line} ${word}`;
+    }
+    lines.push(line);
+  }
+  return lines.join('\n');
+}
+
+/** A value on one line, where it fits on one: a scalar, a link, a picture, a field's value, or a group of these. */
+function inline(node: Json | undefined): string | undefined {
+  if (node === null || node === undefined || typeof node !== 'object') return textOf(node);
+  if (isList(node)) return node.every(item => item === null || typeof item !== 'object') ? (node.length === 0 ? 'none' : node.map(item => textOf(item)).join(', ')) : undefined;
+  if (isAction(node)) return undefined;
+  const name = partName(node);
+  if (name === 'link') {
+    const label = keysOf(node).filter(key => key !== 'to').map(key => inline(get(node, key))).filter(text => text !== undefined).join(' · ');
+    return `${label === '' ? '' : `${label} `}→ ${textOf(get(node, 'to'))}`;
+  }
+  if (name === 'image') return `[picture: ${textOf(get(node, 'description'))}]`;
+  if (name === 'field') return inline(get(node, 'value'));
+  if (name !== undefined) return undefined;
+  const keys = keysOf(node);
+  if (keys.length === 0) return 'none';
+  const parts: string[] = [];
+  for (const key of keys) {
+    const value = get(node, key);
+    if (value !== null && typeof value === 'object' && ['link', 'field', 'image'].indexOf(partName(value) ?? '') < 0) return undefined;
+    parts.push(`${key}: ${inline(value) ?? ''}`);
+  }
+  return parts.join(' · ');
+}
+
+/** How the action or link at a path is typed: its keys joined by `.`, then each row's number in its list. */
+export function typedOf(tree: JsonGroup, path: Path): string {
+  const names: string[] = [];
+  const rows: string[] = [];
+  let node: Json | undefined = tree;
+  for (const step of path) {
+    if (isList(node)) {
+      const index = node.findIndex(item => isObject(item) && get(item, 'id') === step);
+      rows.push(index >= 0 ? String(index + 1) : String(step));
+      node = index >= 0 ? node[index] : undefined;
+    } else {
+      names.push(String(step));
+      node = isObject(node) ? get(node, String(step)) : undefined;
+    }
+  }
+  return [`/${names.join('.')}`, ...rows].join(' ');
+}
+
+/** An action as the line that takes it: how it is typed, with its arguments, what it does, and why it cannot be done now. */
+function commandLine(p: TerminalPresented, action: JsonGroup, path: Path): string {
+  const typed = [p.typed(path), argumentsOf(action)].filter(part => part !== '').join(' ');
+  const description = get(action, 'description');
+  const title = get(action, 'title');
+  const destroy = get(action, 'effect') === 'destroy';
+  const what = `${typeof description === 'string' ? description : typeof title === 'string' ? title : ''}${destroy ? ' It cannot be undone.' : ''}`.trim();
+  const off = get(action, 'off');
+  const why = typeof off === 'string' ? ` ${p.style('dim', `(not now: ${off})`)}` : '';
+  // A command with its arguments is never broken across lines: its spaces are held together while the line is wrapped.
+  return wrap(`${p.style('command', typed.replace(/ /g, ' '))}  ${what}${why}`, '    ').replace(/ /g, ' ');
+}
+
+const indented = (lines: readonly string[], by = '  '): string[] => lines.map(line => line === '' ? '' : line.split('\n').map(each => `${by}${each}`).join('\n'));
+
+/**
+ * Libretto's own presenter for the terminal: any node as lines, drawn from the tree alone. A scene is its members a
+ * blank line apart; a plain value is `key: value`; a list is numbered, a row on one line where it fits, with its
+ * actions beside it; a group is its members under its key; an action is the command that takes it, where it is.
+ */
+export const terminalPresenter: TerminalPresenter = p => {
+  const { key, node, path } = p;
+  if (path.length === 0 && isObject(node)) {
+    const blocks = keysOf(node).map(name => p.draw(name, get(node, name), [name]));
+    return blocks.flatMap((block, index) => index === 0 ? block : ['', ...block]);
+  }
+  if (isAction(node)) return [commandLine(p, node, path)];
+  if (isObject(node) && partName(node) === 'field') {
+    const set = get(node, 'set');
+    return [wrap(`${key}: ${inline(get(node, 'value')) ?? ''}`, '    '), ...(isAction(set) ? indented([commandLine(p, set, [...path, 'set'])]) : [])];
+  }
+  const one = inline(node);
+  if (one !== undefined) {
+    const link = isObject(node) && partName(node) === 'link';
+    return [wrap(`${key}: ${one}${link ? `  ${p.style('dim', p.typed(path))}` : ''}`, '    ')];
+  }
+  if (isList(node)) {
+    const out = [p.style('heading', key)];
+    const rows = isRows(node);
+    node.forEach((item, index) => {
+      const number = `${index + 1}. `;
+      if (!isObject(item)) return out.push(`  ${number}${textOf(item)}`);
+      const id = rows ? get(item, 'id') as string : index;
+      const here = [...path, id];
+      const names = keysOf(item).filter(name => !(rows && name === 'id'));
+      const values = names.filter(name => !isAction(get(item, name)));
+      const acts = names.filter(name => isAction(get(item, name)));
+      const line = inline(Object.fromEntries(values.map(name => [name, get(item, name) as Json])) as JsonGroup);
+      if (line === undefined) {
+        out.push(`  ${number.trimEnd()}`);
+        for (const name of names) out.push(...indented(p.draw(name, get(item, name), [...here, name]), '     '));
+        return;
+      }
+      // A row's actions that take nothing go on its line; the others under it.
+      const bare = acts.filter(name => argumentsOf(get(item, name) as JsonGroup) === '');
+      const beside = bare.map(name => p.style('command', p.typed([...here, name]))).join('  ');
+      out.push(wrap(`  ${number}${line}${beside === '' ? '' : `   ${beside}`}`, '     '));
+      for (const name of acts.filter(each => bare.indexOf(each) < 0)) out.push(...indented([commandLine(p, get(item, name) as JsonGroup, [...here, name])], '     '));
+    });
+    if (node.length === 0) out.push(`  ${p.style('dim', 'none')}`);
+    return out;
+  }
+  if (isObject(node)) {
+    const out = [p.style('heading', key)];
+    for (const name of keysOf(node)) out.push(...indented(p.draw(name, get(node, name), [...path, name])));
+    return out;
+  }
+  return [`${key}: ${textOf(node)}`];
+};
+
+/** Every command a tree offers, in the tree's order: its actions and its links, one command for each list's rows. */
+export function commands(tree: JsonGroup): Command[] {
+  const found = new Map<string, Command>();
+  const offs = new Map<string, Set<string | undefined>>();
+  const visit = (node: Json | undefined, names: string[], steps: Array<string | null>): void => {
+    if (!isObject(node) && !isList(node)) return;
+    if (isList(node)) {
+      if (!isRows(node)) return;
+      for (const item of node) visit(item, names, [...steps, null]);
+      return;
+    }
+    const name = names.join('.');
+    const add = (kind: Command['kind'], action?: JsonGroup): void => {
+      const off = action === undefined ? undefined : get(action, 'off');
+      const seenOffs = offs.get(name) ?? new Set();
+      seenOffs.add(typeof off === 'string' ? off : undefined);
+      offs.set(name, seenOffs);
+      if (!found.has(name)) found.set(name, { name, kind, steps, ...(action === undefined ? {} : { action }) });
+    };
+    if (isAction(node)) return add('act', node);
+    if (partName(node) === 'link') return add('open');
+    for (const key of keysOf(node)) visit(get(node, key), [...names, key], [...steps, key]);
+  };
+  visit(tree, [], []);
+  return [...found.values()].map(command => {
+    const seenOffs = offs.get(command.name) as Set<string | undefined>;
+    const off = seenOffs.size === 1 ? [...seenOffs][0] : undefined;
+    return off === undefined ? command : { ...command, off };
+  });
+}
+
+/** How an argument is typed, from its schema. */
+function kindOf(schema: Json | undefined): string {
+  if (!isObject(schema)) return '…';
+  const items = memberOf(schema, 'items');
+  const choices = memberOf(schema, 'enum') ?? memberOf(schema, 'oneOf') ?? (isObject(items) ? memberOf(items, 'enum') ?? memberOf(items, 'anyOf') : undefined);
+  if (isList(choices)) {
+    const named = choices.map(choice => isObject(choice) ? textOf(memberOf(choice, 'title') ?? memberOf(choice, 'const')) : textOf(choice));
+    return `${memberOf(schema, 'type') === 'array' ? 'some of ' : ''}${named.join('|')}`;
+  }
+  const type = memberOf(schema, 'type');
+  const format = memberOf(schema, 'format');
+  if (type === 'string') return typeof format === 'string' ? format : 'text';
+  if (type === 'boolean') return 'yes|no';
+  if (type === 'array') return 'a,b';
+  return typeof type === 'string' ? type : '…';
+}
+
+/** An action's arguments as a person types them: `name=<text> [quantity=<integer>]`. */
+function argumentsOf(action: JsonGroup | undefined): string {
+  const input = action === undefined ? undefined : memberOf(action, 'input');
+  if (!isObject(input)) return '';
+  const properties = memberOf(input, 'properties');
+  const required = memberOf(input, 'required');
+  if (!isObject(properties)) return '';
+  return Object.keys(properties).map(name => {
+    const typed = `${name}=<${kindOf(properties[name])}>`;
+    return isList(required) && required.indexOf(name) >= 0 ? typed : `[${typed}]`;
+  }).join(' ');
+}
+
+/** Every command of a page as lines, for `:help`: each as typed, a row as `<row>`, what it does, and why it cannot be done now. */
+export function commandLines(tree: JsonGroup, style: Style = plain): string[] {
+  return commands(tree).map(command => {
+    const rows = command.steps.filter(step => step === null).map(() => '<row>').join(' ');
+    const typed = [`/${command.name}`, rows, argumentsOf(command.action)].filter(part => part !== '').join(' ');
+    let what: string;
+    if (command.kind === 'open') what = 'Opens it.';
+    else {
+      const description = command.action === undefined ? undefined : get(command.action, 'description');
+      const destroy = command.action !== undefined && get(command.action, 'effect') === 'destroy';
+      what = `${typeof description === 'string' ? description : ''}${destroy ? ' It cannot be undone.' : ''}`.trim();
+    }
+    const off = command.off === undefined ? '' : ` ${style('dim', `(not now: ${command.off})`)}`;
+    return wrap(`  ${style('command', typed.replace(/ /g, ' '))}  ${what}${off}`, '      ').replace(/ /g, ' ');
+  });
+}
+
+/** A line's words: split at spaces, a quoted part kept whole. */
+export function words(line: string): string[] {
+  const found: string[] = [];
+  let word = '';
+  let quote = '';
+  let any = false;
+  for (const character of line) {
+    if (quote !== '') {
+      if (character === quote) quote = '';
+      else word += character;
+    } else if (character === '"' || character === '\'') {
+      quote = character;
+      any = true;
+    } else if (/\s/.test(character)) {
+      if (word !== '' || any) found.push(word);
+      word = '';
+      any = false;
+    } else word += character;
+  }
+  if (word !== '' || any) found.push(word);
+  return found;
+}
+
+/** A typed value as its schema takes it. What cannot be read so is given as typed, and the server says why it does not fit. */
+function valueOf(schema: Json | undefined, typed: string): Json {
+  if (!isObject(schema)) return typed;
+  const type = memberOf(schema, 'type');
+  const choices = memberOf(schema, 'oneOf') ?? memberOf(schema, 'enum');
+  if (isList(choices) && type !== 'array') {
+    const number = /^[1-9]\d*$/.test(typed) ? Number(typed) - 1 : -1;
+    const found = choices.find((choice, index) => index === number || (isObject(choice) ? memberOf(choice, 'title') === typed || memberOf(choice, 'const') === typed : textOf(choice) === typed));
+    if (found !== undefined) return isObject(found) ? memberOf(found, 'const') ?? typed : found;
+  }
+  if (type === 'integer' || type === 'number') {
+    const number = Number(typed);
+    return typed.trim() !== '' && Number.isFinite(number) ? number : typed;
+  }
+  if (type === 'boolean') {
+    const word = typed.toLowerCase();
+    return ['yes', 'y', 'true', 'on'].indexOf(word) >= 0 ? true : ['no', 'n', 'false', 'off'].indexOf(word) >= 0 ? false : typed;
+  }
+  if (type === 'array') {
+    const items = memberOf(schema, 'items');
+    const each = isObject(items) ? (isList(memberOf(items, 'anyOf')) ? { ...items, oneOf: memberOf(items, 'anyOf') as Json } : items) : undefined;
+    return typed === '' ? [] : typed.split(',').map(part => valueOf(each, part.trim()));
+  }
+  if (type === 'object' || (type === undefined && /^[[{]/.test(typed))) {
+    try {
+      return JSON.parse(typed) as Json;
+    } catch {
+      return typed;
+    }
+  }
+  return typed;
+}
+
+/** A row of a list, named by its number as printed or by its `id`. */
+function rowOf(list: Json | undefined, typed: string | undefined): string | undefined {
+  if (!isList(list) || typed === undefined) return undefined;
+  const number = /^[1-9]\d*$/.test(typed) ? Number(typed) : 0;
+  const byNumber = number > 0 && number <= list.length ? list[number - 1] : undefined;
+  const found = isObject(byNumber) ? byNumber : list.find(item => isObject(item) && get(item, 'id') === typed);
+  return isObject(found) ? get(found, 'id') as string : undefined;
+}
+
+/** What a line typed on a page asks for, read against the tree the page shows. */
+export function ask(line: string, tree: JsonGroup): Asked {
+  const text = line.trim();
+  if (text.startsWith(':')) {
+    const [own, ...rest] = words(text.slice(1));
+    return { own: own ?? '', words: rest };
+  }
+  if (!text.startsWith('/')) return { say: text };
+  const [first, ...rest] = words(text.slice(1));
+  const command = commands(tree).find(each => each.name === first);
+  if (command === undefined) return { problem: `There is no command /${first ?? ''} here. :help lists them.` };
+
+  // Down the command's steps, a row taken from the words for each list on the way; then the action's arguments.
+  const full: string[] = [];
+  let node: Json | undefined = tree;
+  let left = rest;
+  for (const step of command.steps) {
+    if (step === null) {
+      const row = rowOf(node, left[0]);
+      const list = full[full.length - 1] ?? 'the list';
+      if (row === undefined) return { problem: left[0] === undefined ? `/${command.name} takes a row of ${list}: its number or its id.` : `There is no row ${left[0]} in ${list}.` };
+      full.push(row);
+      node = isList(node) ? node.find(item => isObject(item) && get(item, 'id') === row) : undefined;
+      left = left.slice(1);
+    } else {
+      full.push(step);
+      node = isObject(node) ? get(node, step) : undefined;
+    }
+  }
+
+  if (command.kind === 'open') return isObject(node) ? { open: textOf(get(node, 'to')) } : { problem: `/${command.name} names nothing now.` };
+  if (!isAction(node)) return { problem: `/${command.name} names nothing now.` };
+
+  const input = memberOf(node, 'input');
+  const properties = isObject(input) && isObject(memberOf(input, 'properties')) ? memberOf(input, 'properties') as JsonGroup : {};
+  const names = Object.keys(properties);
+  const given: { [name: string]: Json } = {};
+  const bare: string[] = [];
+  for (const word of left) {
+    const equals = word.indexOf('=');
+    const name = equals > 0 ? word.slice(0, equals) : '';
+    if (equals > 0 && names.indexOf(name) >= 0) given[name] = valueOf(properties[name], word.slice(equals + 1));
+    else if (equals > 0 && names.length > 0) return { problem: `/${command.name} has no argument ${name}. It takes ${names.join(', ')}.` };
+    else bare.push(word);
+  }
+  if (bare.length > 0) {
+    // A bare value is the one argument there is, or else the one required argument not yet given.
+    const required = isObject(input) && isList(memberOf(input, 'required')) ? (memberOf(input, 'required') as Json[]).filter(name => typeof name === 'string' && !(name in given)) as string[] : [];
+    const one = names.length === 1 ? names[0] : required.length === 1 ? required[0] : undefined;
+    if (one === undefined) return { problem: names.length === 0 ? `/${command.name} takes no arguments.` : `Name each argument of /${command.name}: ${argumentsOf(node)}` };
+    given[one] = valueOf(properties[one], bare.join(' '));
+  }
+  return { act: full, input: given, destroy: get(node, 'effect') === 'destroy' };
+}
+
+/** The face's own help, with the page's commands. */
+export function helpText(tree: JsonGroup | undefined, style: Style = plain): string {
+  const own = [
+    ['/<command> …', 'Does what the page offers. A row is named by its number or its id, an argument as name=value, quoted where it has a space.'],
+    [':open <address>', 'Opens another scene.'],
+    [':back', 'Goes back to the scene before.'],
+    [':redraw', 'Prints the page whole again.'],
+    [':help', 'Prints this.'],
+    [':quit', 'Leaves.'],
+  ].map(([typed, what]) => wrap(`  ${style('command', typed as string)}  ${what as string}`, '      '));
+  const page = tree === undefined ? [] : commandLines(tree, style);
+  return [`${style('heading', 'This terminal')}\n${own.join('\n')}`, ...(page.length === 0 ? [] : [`${style('heading', 'This page')}\n${page.join('\n')}`])].join('\n\n');
+}
+
+/** A talk in a terminal: its said lines by who said them, its questions, and the command that says a line. */
+
+const lineText = (value: Json | undefined): string => typeof value === 'string' ? value : value === undefined || value === null ? '' : String(value);
+
+/** Who said a line, as the terminal shows it. */
+function speakerOf(line: JsonGroup): string {
+  if (get(line, 'own') === true) return 'You';
+  const speaker = get(line, 'speaker');
+  return `${typeof speaker === 'string' ? speaker : 'Notice'}${get(line, 'ai') === true ? ' [AI]' : ''}`;
+}
+
+/** The talk's lines that are said, each as a person reads it; a line still being written is left out until it is said. */
+export const talkTerminalPresenter: TerminalPresenter = p => {
+  const node = isObject(p.node) ? p.node : {};
+  const out = [p.style('heading', p.key)];
+  const lines = ((get(node, 'lines') as Json[] | undefined) ?? []).filter(isObject);
+  const said = lines.filter(line => get(line, 'status') !== 'writing');
+  if (said.length === 0) out.push(`  ${p.style('dim', 'Nothing has been said yet.')}`);
+  for (const line of said) {
+    const status = get(line, 'status');
+    const reason = get(line, 'reason');
+    const only = get(line, 'only');
+    const after = status === 'failed' || status === 'cut' ? ` ${p.style('dim', `(${status === 'failed' ? 'it failed' : 'cut off'}${typeof reason === 'string' ? `: ${reason}` : ''})`)}` : '';
+    const apart = typeof only === 'string' ? `${p.style('dim', `(to ${only})`)} ` : '';
+    out.push(wrap(`  ${p.style('speaker', `${speakerOf(line)}>`)} ${apart}${lineText(get(line, 'text'))}${after}`, '      '));
+  }
+  if (lines.length > said.length) out.push(`  ${p.style('dim', 'A line is being written.')}`);
+  const cards = ((get(node, 'cards') as Json[] | undefined) ?? []).filter(isObject);
+  cards.forEach((card, index) => out.push(...p.draw('card', card, [...p.path, 'cards', typeof get(card, 'id') === 'string' ? get(card, 'id') as string : index]).map(line => `  ${line}`)));
+  const say = get(node, 'say');
+  if (get(node, 'open') === false) out.push(`  ${p.style('dim', 'The talk has ended.')}`);
+  else if (isAction(say)) out.push(...p.draw('say', say, [...p.path, 'say']).map(line => `  ${line}`));
+  for (const name of keysOf(node).filter(each => ['lines', 'say', 'cards', 'open', 'error'].indexOf(each) < 0)) out.push(...p.draw(name, get(node, name), [...p.path, name]).map(line => `  ${line}`));
+  const error = get(node, 'error');
+  if (typeof error === 'string') out.push(`  ${p.style('refusal', error)}`);
+  return out;
+};
+
+/** A card in a terminal: what it asks, then each answer as the command that gives it. */
+
+export const cardTerminalPresenter: TerminalPresenter = p => {
+  const node = isObject(p.node) ? p.node : {};
+  const summary = get(node, 'summary');
+  return [
+    `${p.style('heading', '?')} ${typeof summary === 'string' ? summary : ''}`,
+    ...keysOf(node).filter(name => name !== 'id' && name !== 'summary').flatMap(name => p.draw(name, get(node, name), [...p.path, name]).map(line => `  ${line}`)),
+  ];
+};
+
+/** The presenters of the named parts the terminal draws its own way: a talk and a card (spec 7.1 and 7.2). */
+export const partPresenters: { readonly [name: string]: TerminalPresenter } = { talk: talkTerminalPresenter, card: cardTerminalPresenter };

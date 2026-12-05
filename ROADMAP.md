@@ -10,6 +10,11 @@ that is done leaves it; the history says when.
   was deleted, and link the showcase that was. The spec's section 6 does not define `watch` yet.
   Talk and card stay in the core (decision 23): any document about them that went with decision 16 comes back.
 
+- **Shapes and members that may be absent.** A scene's shape is found by running it once, and every later tree must
+  keep it, `null` standing for "not there now". A list that is empty then, or a row whose member is left out (a talk
+  line's `own`, `ai` or `reason`, which spec 7.1 lets a line leave out), makes a later tree fail: "is not in the
+  scene's shape". A real talk meets this at once.
+
 ## Waiting
 
 - **Live updates in browsers** (Vili needs none: its pages, agents and guests have their own channels, and its held reads wait inside a plain request): a server can send nothing unasked over HTTP's `POST`, so a browser's objects follow

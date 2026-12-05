@@ -25,7 +25,8 @@
     "./version": "./src/version.ts",
     "./types": "./src/types.ts",
     "./generator": "./node/generator.ts",
-    "./web": "./web/index.ts"
+    "./web": "./web/index.ts",
+    "./terminal": "./terminal/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p test/tsconfig.json && tsc -p node/tsconfig.json && tsc -p site/tsconfig.json && tsc -p web/tsconfig.json",

@@ -23,6 +23,7 @@ import { typesOf } from './generator.ts';
 import { http, libretto, mcp, messages, resources, stdio, type Libretto } from './index.ts';
 import { httpServerOf, LIMIT } from './http-server.ts';
 import { serveStdio } from './stdio.ts';
+import { runTerminal } from './terminal.ts';
 
 const HELP = `libretto: reach a Libretto app, then engage it or serve it.
 
@@ -58,6 +59,8 @@ Engage
   protocol           the requests as calls: read, act, check,
                      watch
   messages           the requests as JSON, one per line
+  terminal           each scene a page, its actions / commands
+                     where the tree has them
 
 Serve
   Serves the app at every target given, until stopped.
@@ -199,12 +202,12 @@ const where = (target: Target): string => target.kind === 'module' ? relative(pr
 
 const reached = targetOf(take());
 const action = take();
-let mode: 'objects' | 'protocol' | 'messages' | undefined;
+let mode: 'objects' | 'protocol' | 'messages' | 'terminal' | undefined;
 const served: Target[] = [];
 if (action === undefined) mode = 'objects';
 else if (action === 'engage') {
   const given = take() ?? 'objects';
-  if (given !== 'objects' && given !== 'protocol' && given !== 'messages') fail(`There is no mode ${given}: objects, protocol and messages are.`);
+  if (!['objects', 'protocol', 'messages', 'terminal'].includes(given)) fail(`There is no mode ${given}: objects, protocol, messages and terminal are.`);
   mode = given as typeof mode;
   if (take() !== undefined) fail('engage takes one mode.');
 } else if (action === 'serve') {
@@ -471,7 +474,13 @@ async function engageMessages(): Promise<void> {
   lines.prompt();
 }
 
-if (mode !== undefined) {
+if (mode === 'terminal') {
+  // The page says what it is, and :help what can be typed: no greeting.
+  const binding = { app };
+  swaps.push(() => { binding.app = app; });
+  await runTerminal({ watch: (...args) => binding.app.watch(...args), act: (...args) => binding.app.act(...args) }, context, first().address);
+  await end();
+} else if (mode !== undefined) {
   const target = where(reached);
   if (interactive) {
     const greeting = {
