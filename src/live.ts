@@ -7,7 +7,8 @@
  * An open scene stays current with what it does: after each of its actions, taken or refused, the scene is read again
  * and the object is brought up to date in place, its groups and rows too, a row matched by its `id`, so a reference to
  * any of them still holds. An action is taken on the scene as it is when the action arrives, not on the version last
- * read, so it is never refused as `stale`. What others change shows after the scene's next action.
+ * read, so it is never refused as `stale`. What others change shows after the scene's next action, or once the scene's
+ * `$refresh()` reads it again.
  */
 import { MARK } from './apply.ts';
 import { isList, isObject, partName } from './json.ts';
@@ -55,9 +56,14 @@ async function live<Context>(calls: Calls<Context>, context: Context, address: s
   const at = first.address;
   const root: Group = {};
 
+  const refresh = async (): Promise<Live> => {
+    update(root, (await readTree(calls, context, at)).tree, []);
+    return root;
+  };
+
   const act = async (path: Path, input?: JsonGroup): Promise<ActAnswer> => {
     const answer = await calls.act(context, { address: at, path, ...(input === undefined ? {} : { input }) });
-    update(root, (await readTree(calls, context, at)).tree, []);
+    await refresh();
     return answer;
   };
 
@@ -98,6 +104,9 @@ async function live<Context>(calls: Calls<Context>, context: Context, address: s
   }
 
   update(root, first.tree, []);
+  // `$refresh` reads the scene again, for what others changed. A member's name starts with a letter, so none is called
+  // so; it is not enumerable, so the scene prints as its tree.
+  Object.defineProperty(root, '$refresh', { value: refresh });
   return root;
 }
 
