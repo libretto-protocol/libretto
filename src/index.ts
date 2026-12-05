@@ -7,7 +7,7 @@
 export type * from './types.ts';
 export { Action, Named, Raw, State, action, card, field, fromJson, image, link, part, raw, state, talk, toJson, write, type ActionFields, type LinkFields, type Built, type BuiltGroup, type BuiltObject } from './build.ts';
 export { libretto, type Libretto, type LibrettoOptions } from './libretto.ts';
-export { Scene, scene, type Handler, type Node, type Protocol, type SceneOf, type SceneOptions, type SceneTypes, type Tree, type Types, withTypes } from './scenes.ts';
+export { Scene, scene, type ActionTools, type Handler, type Node, type Protocol, type SceneOf, type SceneOptions, type SceneTypes, type Tree, type Types, withTypes } from './scenes.ts';
 export { Refused, toObjects, type Live, type Objects } from './objects.ts';
 export type { ProtocolOf } from './watched.ts';
 export { HTTPRefusal, http, isHTTPRefusal, mcp, messages, refuse, resources, socketOf, type Binding, type HTTPClient, type HTTPClientOptions, type HTTPListen, type HTTPListenOptions, type HTTPMount, type HTTPMountOptions, type Mcp, type MessageBinding, type Messages, type Resources } from './bindings.ts';

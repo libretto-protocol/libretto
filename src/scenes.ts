@@ -142,6 +142,12 @@ export function withTypes<Context>(scenes: readonly Scene<Context>[], types: Typ
   });
 }
 
+/**
+ * What an action's handler is given beside its arguments: `changed()` says that the app's state changed without an
+ * act, so that every watched scene is read again and its watchers told.
+ */
+export type ActionTools = { readonly changed: () => Promise<void> };
+
 /** A scene as a protocol knows it: its name and its address. */
 export type SceneOf = { readonly name: string; readonly address: string };
 
@@ -309,7 +315,9 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
       if ('sentence' in judged) return { taken: false, ...judged };
       const { scene, action, input } = judged;
       if (typeof action.attached !== 'function') throw new Error(`The action at ${JSON.stringify(request.path)} of ${scene.name} has nothing that does it.`);
-      const value = await (action.attached as (input: JsonGroup) => Built | void | Promise<Built | void>)(input);
+      // Beside its arguments, an action is given `changed`, for what it goes on changing after it answers: a reply that
+      // a timer writes word by word reads every watched scene again as each word is written.
+      const value = await (action.attached as (input: JsonGroup, tools: ActionTools) => Built | void | Promise<Built | void>)(input, { changed: reread });
       const now = await build(scene, context);
       await reread();
       return { taken: true, version: now.version, ...(value === undefined ? {} : { value: toJson(value) }) };

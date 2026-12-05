@@ -32,8 +32,8 @@ export type At = {
   readonly path: Path;
   /** Its key in the group that holds it, where a group holds it. */
   readonly key: string | undefined;
-  /** Draws a child the usual way (or by its own renderer), at `step` under this node. */
-  readonly draw: (child: Json, step: string, key?: string) => Node;
+  /** Draws a child the usual way (or by its own renderer), at `step` under this node, or at the steps of a list. */
+  readonly draw: (child: Json, step: string | Path, key?: string) => Node;
   /** Draws this node as it would be drawn without this renderer. */
   readonly base: () => Node;
   /** Whether actions can be taken: whether the face was given `act`. */
@@ -217,6 +217,26 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
     },
 
     list: (node, at) => {
+      // Plain rows, each an object of values and actions, are a table: a column for each value's key, `id` left out,
+      // and the row's actions in its last cell.
+      const items = node as Json[];
+      const isAct = (member: Json | undefined): boolean => member !== undefined && kindOf(member) === 'action';
+      const plainRow = (item: Json): boolean => isObject(item) && kindOf(item) === 'group'
+        && keysOf(item).every(key => { const member = get(item, key) as Json; return member === null || typeof member !== 'object' || isAct(member); });
+      if (items.length > 0 && items.every(plainRow)) {
+        const rows = items as JsonGroup[];
+        const columns: string[] = [];
+        for (const row of rows) for (const key of keysOf(row)) if (key !== 'id' && !isAct(get(row, key)) && !columns.includes(key)) columns.push(key);
+        const acts = rows.some(row => keysOf(row).some(key => isAct(get(row, key))));
+        const body = h('tbody');
+        rows.forEach((row, index) => {
+          const step = typeof row.id === 'string' ? row.id : String(index);
+          body.append(h('tr', { 'data-key': step },
+            ...columns.map(key => h('td', { 'data-key': key }, at.draw(get(row, key) ?? null, [step, key], key))),
+            acts ? h('td', { 'data-kind': 'row-actions' }, ...keysOf(row).filter(key => isAct(get(row, key))).map(key => at.draw(get(row, key) as Json, [step, key], key))) : undefined));
+        });
+        return h('table', kindAttribute('rows'), h('thead', {}, h('tr', {}, ...columns.map(key => h('th', {}, key)), acts ? h('th', {}) : undefined)), body);
+      }
       const list = h('ul', kindAttribute('list'));
       (node as Json[]).forEach((item, index) => {
         const step = isObject(item) && typeof item.id === 'string' ? item.id : String(index);
@@ -333,7 +353,7 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
   const drawAt = (node: Json, path: Path, key: string | undefined, renderer?: Renderer): Node => {
     const at: At = {
       path, key, acts,
-      draw: (child, step, childKey) => drawAt(child, [...path, step], childKey),
+      draw: (child, step, childKey) => drawAt(child, [...path, ...(typeof step === 'string' ? [step] : step)], childKey),
       base: () => baseOf(node)(node, at),
     };
     return (renderer ?? usualOf(node))(node, at);

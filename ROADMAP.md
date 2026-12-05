@@ -24,4 +24,3 @@ that is done leaves it; the history says when.
 - **Choosing HTTP methods per action** (`DELETE` for `effect: 'destroy'`), which only the app could make REST.
 - **A presenter and a page on the client side:** the web face and the terminal presenter were deleted with the old
   layer. Whether a server offers a `page` comes back here.
-- **The shop, rebuilt** from the counter.

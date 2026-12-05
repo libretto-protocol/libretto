@@ -48,8 +48,10 @@ function blocks(lines: readonly string[]): Array<{ readonly name: string; readon
   const close = (): void => {
     if (current.length === 0) return;
     const first = bare(current[0] as string).trim();
+    // A command is named by itself, which an action's `off` reason, with its own colon, does not change.
     const colon = first.indexOf(':');
-    found.push({ name: colon > 0 ? first.slice(0, colon) : first, text: current.join('\n') });
+    const name = first.startsWith('/') ? first.split(/\s/)[0] as string : colon > 0 ? first.slice(0, colon) : first;
+    found.push({ name, text: current.join('\n') });
     current = [];
   };
   for (const line of lines) {

@@ -1,0 +1,147 @@
+// A small shop: one order, the customer it belongs to, its items, and a desk
+// to ask about it, whose reply is written word by word. Two seats use it:
+// the reader, who may pay, and the clerk, who may ship. The context says
+// which, {"seat": "clerk"}; the reader where it says none.
+import {action, link, scene, talk} from '@viliai/libretto'
+
+const
+    PRICES = {'Tea, 250 g': 950, Teapot: 1900, Strainer: 450},
+
+    ADD = {
+        type: 'object',
+        properties: {
+            name: {type: 'string', title: 'Product', enum: Object.keys(PRICES)},
+            quantity: {type: 'integer', title: 'Quantity', minimum: 1},
+        },
+        required: ['name'],
+    },
+
+    SAY = {
+        type: 'object',
+        properties: {line: {type: 'string', minLength: 1, maxLength: 200}},
+        required: ['line'],
+    },
+
+    money = cents => (cents / 100).toFixed(2) + ' EUR',
+
+    shop = {
+        customer: 'A. Reader',
+        order: {
+            number: 42,
+            status: 'open',
+            items: [
+                {id: 'a1', name: 'Tea, 250 g', quantity: 2},
+                {id: 'b7', name: 'Teapot', quantity: 1},
+            ],
+            lines: [],
+        },
+        replying: false,
+        next: 1,
+    },
+
+    totalOf = order => money(order.items.reduce(
+        (sum, item) => sum + item.quantity * PRICES[item.name], 0)),
+
+    answerOf = order =>
+        order.status === 'open' ? 'It ships once the order is paid.'
+        : order.status === 'paid' ? 'It ships on the next working day.'
+        : 'It is on its way.',
+
+    // The desk's reply, a line from its first word, written a word at a
+    // time; each word changes the order without anyone acting.
+    reply = changed => {
+        const
+            words = answerOf(shop.order).split(' '),
+            line = {
+                id: 'l' + shop.next++, speaker: 'Desk', ai: true,
+                text: words.shift(), status: 'writing',
+            },
+            timer = setInterval(() => {
+                if (words.length > 0)
+                    line.text += ' ' + words.shift()
+                else {
+                    line.status = 'said'
+                    shop.replying = false
+                    clearInterval(timer)
+                }
+                void changed()
+            }, 300)
+
+        shop.order.lines.push(line)
+        shop.replying = true
+    }
+
+export const
+    orderScene =
+        scene('order', ({seat = 'reader'}) => {
+            const
+                {order} = shop,
+                closed = order.status === 'open'
+                    ? undefined : 'The order is already paid.'
+
+            return {
+                customer: link(customerScene, {title: shop.customer}),
+                order: {
+                    number: order.number,
+                    status: order.status,
+                    total: totalOf(order),
+                },
+                items: order.items.map(item => ({
+                    id: item.id,
+                    name: item.name,
+                    quantity: item.quantity,
+                    remove: action(() => {
+                        order.items = order.items.filter(each => each !== item)
+                    }, {description: 'Takes this item out.', off: closed}),
+                })),
+                desk: talk({
+                    lines: order.lines.map(line => ({
+                        id: line.id,
+                        speaker: line.speaker,
+                        text: line.text,
+                        status: line.status,
+                        ...(line.by === seat ? {own: true} : {}),
+                        ...(line.ai ? {ai: true} : {}),
+                    })),
+                    say: action(({line}, {changed}) => {
+                        order.lines.push({
+                            id: 'l' + shop.next++,
+                            speaker: seat === 'clerk' ? 'Clerk' : shop.customer,
+                            text: line, status: 'said', by: seat,
+                        })
+                        reply(changed)
+                    }, {
+                        input: SAY,
+                        description: 'Asks the desk about this order.',
+                        off: shop.replying
+                            ? 'The desk is answering.' : undefined,
+                    }),
+                }),
+                add: action(({name, quantity = 1}) => {
+                    order.items.push({id: 'n' + shop.next++, name, quantity})
+                }, {title: 'Add an item', input: ADD, off: closed}),
+                pay: action(() => { order.status = 'paid' }, {
+                    description: 'Pays for the order.',
+                    effect: 'destroy',
+                    off: seat !== 'reader' ? 'Only the customer pays.'
+                        : closed
+                        ?? (order.items.length === 0
+                            ? 'The order is empty.' : undefined),
+                }),
+                ship: action(() => { order.status = 'shipped' }, {
+                    description: 'Sends the order to the customer.',
+                    off: seat !== 'clerk' ? 'Only the shop ships.'
+                        : order.status === 'open' ? 'The order is not paid yet.'
+                        : order.status === 'shipped' ? 'It is on its way.'
+                        : undefined,
+                }),
+            }
+        }, {address: '/'}),
+
+    customerScene =
+        scene('customer', () => ({
+            name: shop.customer,
+            orderScene: link(orderScene, {title: 'The order'}),
+        }))
+
+export default [orderScene, customerScene]
