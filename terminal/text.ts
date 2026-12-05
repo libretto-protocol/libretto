@@ -141,24 +141,26 @@ export function typedOf(tree: JsonGroup, path: Path): string {
 }
 
 /** An action as the line that takes it: how it is typed, with its arguments, what it does, and why it cannot be done now. */
-function commandLine(p: TerminalPresented, action: JsonGroup, path: Path): string {
-  const typed = [p.typed(path), argumentsOf(action)].filter(part => part !== '').join(' ');
+function commandLine(p: TerminalPresented, action: JsonGroup, path: Path, own?: { readonly typed: string; readonly why: string }): string {
+  const typed = [own?.typed ?? p.typed(path), argumentsOf(action)].filter(part => part !== '').join(' ');
   const description = get(action, 'description');
   const title = get(action, 'title');
   const destroy = get(action, 'effect') === 'destroy';
   const what = `${typeof description === 'string' ? description : typeof title === 'string' ? title : ''}${destroy ? ' It cannot be undone.' : ''}`.trim();
   const off = get(action, 'off');
-  const why = typeof off === 'string' ? ` ${p.style('dim', `(not now: ${off})`)}` : '';
+  const why = own !== undefined ? own.why : typeof off === 'string' ? ` ${p.style('dim', `(not now: ${off})`)}` : '';
   // A command with its arguments is never broken across lines: its spaces are held together while the line is wrapped.
-  return wrap(`${p.style('command', typed.replace(/ /g, ' '))}  ${what}${why}`, '    ').replace(/ /g, ' ');
+  const rest = [what, why.trim()].filter(part => part !== '').join(' ');
+  return wrap(`${p.style('command', typed.replace(/ /g, ' '))}${rest === '' ? '' : `  ${rest}`}`, '    ').replace(/ /g, ' ');
 }
 
 const indented = (lines: readonly string[], by = '  '): string[] => lines.map(line => line === '' ? '' : line.split('\n').map(each => `${by}${each}`).join('\n'));
 
 /**
  * Libretto's own presenter for the terminal: any node as lines, drawn from the tree alone. A scene is its members a
- * blank line apart; a plain value is `key: value`; a list is numbered, a row on one line where it fits, with its
- * actions beside it; a group is its members under its key; an action is the command that takes it, where it is.
+ * blank line apart; a plain value is `key: value`; a list is numbered, a row on one line where it fits, and its rows'
+ * actions are said once under it, each taking a row by its number or id; a group is its members under its key; an
+ * action is the command that takes it, where it is.
  */
 export const terminalPresenter: TerminalPresenter = p => {
   const { key, node, path } = p;
@@ -179,6 +181,8 @@ export const terminalPresenter: TerminalPresenter = p => {
   if (isList(node)) {
     const out = [p.style('heading', key)];
     const rows = isRows(node);
+    // The rows' actions, said once under the list: each name, the first row's action, and the rows that have it.
+    const offered = new Map<string, { action: JsonGroup; typed: string; rows: number[]; off: Map<string, number[]> }>();
     node.forEach((item, index) => {
       const number = `${index + 1}. `;
       if (!isObject(item)) return out.push(`  ${number}${textOf(item)}`);
@@ -186,20 +190,29 @@ export const terminalPresenter: TerminalPresenter = p => {
       const here = [...path, id];
       const names = keysOf(item).filter(name => !(rows && name === 'id'));
       const values = names.filter(name => !isAction(get(item, name)));
-      const acts = names.filter(name => isAction(get(item, name)));
-      const line = inline(Object.fromEntries(values.map(name => [name, get(item, name) as Json])) as JsonGroup);
-      if (line === undefined) {
-        out.push(`  ${number.trimEnd()}`);
-        for (const name of names) out.push(...indented(p.draw(name, get(item, name), [...here, name]), '     '));
-        return;
+      for (const name of names.filter(each => isAction(get(item, each)))) {
+        const action = get(item, name) as JsonGroup;
+        const said = offered.get(name) ?? { action, typed: p.typed([...here, name]).replace(/ \S+$/, ' <row>'), rows: [], off: new Map<string, number[]>() };
+        said.rows.push(index + 1);
+        const off = get(action, 'off');
+        if (typeof off === 'string') said.off.set(off, [...(said.off.get(off) ?? []), index + 1]);
+        offered.set(name, said);
       }
-      // A row's actions that take nothing go on its line; the others under it.
-      const bare = acts.filter(name => argumentsOf(get(item, name) as JsonGroup) === '');
-      const beside = bare.map(name => p.style('command', p.typed([...here, name]))).join('  ');
-      out.push(wrap(`  ${number}${line}${beside === '' ? '' : `   ${beside}`}`, '     '));
-      for (const name of acts.filter(each => bare.indexOf(each) < 0)) out.push(...indented([commandLine(p, get(item, name) as JsonGroup, [...here, name])], '     '));
+      const line = inline(Object.fromEntries(values.map(name => [name, get(item, name) as Json])) as JsonGroup);
+      if (line !== undefined) return out.push(wrap(`  ${number}${line}`, '     '));
+      out.push(`  ${number.trimEnd()}`);
+      for (const name of values) out.push(...indented(p.draw(name, get(item, name), [...here, name]), '     '));
     });
     if (node.length === 0) out.push(`  ${p.style('dim', 'none')}`);
+    if (offered.size > 0) {
+      out.push(`  ${p.style('dim', 'For any row, by its number or id:')}`);
+      for (const { action, typed, rows: having, off } of offered.values()) {
+        const notes: string[] = [];
+        if (having.length < node.length) notes.push(`only ${having.length === 1 ? 'row' : 'rows'} ${having.join(', ')}`);
+        for (const [reason, numbers] of off) notes.push(numbers.length === having.length ? `not now: ${reason}` : `not now for ${numbers.join(', ')}: ${reason}`);
+        out.push(...indented([commandLine(p, action, path, { typed, why: notes.length === 0 ? '' : ` ${p.style('dim', `(${notes.join('; ')})`)}` })], '    '));
+      }
+    }
     return out;
   }
   if (isObject(node)) {
