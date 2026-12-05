@@ -50,7 +50,25 @@ const shell = (app: unknown): void => {
   process.stdout.write(`${scenes.map(each => each.address).join(', ')}\n`);
   const repl = start({ prompt: `${door}> ` });
   repl.context.app = app;
+  // Tab completes as Node's own shell does, without what every object has: `app.` offers `read` and `act`, not `valueOf`.
+  type Done = (error: Error | null, result: [string[], string]) => void;
+  const shown = repl as unknown as { completer: (line: string, done: Done) => void };
+  const complete = shown.completer;
+  shown.completer = (line, done) => complete.call(repl, line, (error, [found, part]) => done(error, [ownOnly(found), part]));
 };
+
+/** Completions without what every object has. An empty string parts groups of them, and is kept only between two. */
+const ownOnly = (found: readonly string[]): string[] => {
+  const kept: string[] = [];
+  for (const each of found) {
+    if (each === '' ? kept.length === 0 || kept.at(-1) === '' : EVERY_OBJECT.has(each.slice(each.lastIndexOf('.') + 1))) continue;
+    kept.push(each);
+  }
+  if (kept.at(-1) === '') kept.pop();
+  return kept;
+};
+
+const EVERY_OBJECT = new Set(Object.getOwnPropertyNames(Object.prototype));
 
 if (door === 'calls') shell(toCalls(scenes));
 else if (door === 'live') shell(toLive(scenes));
