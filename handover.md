@@ -1,83 +1,217 @@
-# Handover: Libretto, while its API is being settled
+# Handover: Libretto, bindings and transports
 
-5 December 2026, fourth handover. For a fresh session. The session that wrote this did the work from the third handover (commit `8d01ecd`, in git history) to here. You have none of its conversation. Read this note first; read other files only when a step needs them.
+5 December 2026, fifth handover. For a fresh session. The session that wrote this started from the fourth handover (`git show 0a601c0:handover.md`) and settled most of the API with the author, step by step, on the branch `scenes`. You have none of its conversation. Read this note first; read other files only when a step needs them.
 
 ## 1. Start here
 
-**We are settling Libretto's API with the author, step by step.** The last session built a large redesign in one go, and the author found it hard to follow. From now on the author leads, one step at a time: do one step, show it, and wait for the next instruction. Never take several steps at once, and never run ahead of what was asked.
+**Work in the worktree `libretto-scenes`, beside the `libretto` folder, on the branch `scenes`.** The `libretto` folder stays on `main`; do not work there. Node 26: `source ~/.nvm/nvm.sh && nvm use 26`.
 
-The author's instruction for you, in substance:
+**The author leads, one step at a time.** Do one step, show it (the code that matters, what you tried and what it gave), commit it, and wait. Never run several steps ahead. When the author asks a question, answer it; build only when asked, or when the author has said "if you have a clear design, just do it" for that topic.
 
-1. **Begin with the app side, as simply as possible.** One scene and nothing else: a counter, shown, with one action, `increment`, that adds one. The state lives in memory; nothing is written anywhere. Write it with the library's helpers for building a scene (`action` for an action; `link` and the others exist for later). Show the author the app's code.
-2. **Serve it over HTTP, plainly.** No authentication, no authorization, no plain REST API, no page for a browser, no map: only Libretto's own JSON over HTTP, read with a `GET` and acted on with a `POST`. Show the author the server's code.
-3. **Start it,** so that the author can open it in their own browser and see the scene. Tell them the address.
-4. **Then wait** for the author's next instruction. Do not build the client side until asked.
+**The next work is agreed: five steps, in this order** (section 4 has the detail):
 
-What comes after, as the author has said it: the counter grows into a full app, and then, feature by feature, one at a time, into the order app (the shop). Each step settles part of the API.
+1. Free the names: take the old layer out of the public API.
+2. The server side of the new API: `serve(binding, transport)` and `handler(binding, http?)`, with the bindings `resources`, `messages`, `mcp` and the transports `stdio`, `http`; `libretto(scenes)` becomes async, with `close()`.
+3. Watching (live updates) in the protocol, `app.changed()`, and objects with `open(address)`, `$version`, `$subscribe`, and shared scenes.
+4. The client: `libretto(messages(), stdio([...]))` and `libretto(messages(), http(url))`, browser-safe for HTTP, with live objects over stdio; an SSH example.
+5. Later: a WebSocket or an event stream for live updates in browsers, `useScene` for React rebuilt, part reads.
 
-Things to know for those steps:
+Start with step 1. Show it and wait.
 
-- **Use the client and server words** with the author: the server side is where the app runs, and the client side is what reads it (a page, a terminal, a model's host, a program).
-- **The author questions why Libretto does authentication at all.** Their view: Libretto specifies what data an app's endpoints give and take, so who is asking may not be Libretto's business. Today every door takes a `seat` function (section 3). For the counter, use the simplest form the code allows (a fixed seat), say so in one line, and leave the question for when the author takes it up. Do not decide it.
-- **Show the least code that makes the point.** The author asked for minimal examples, not tens of lines.
+**Tests wait entirely.** Do nothing about tests: do not write, update, run or delete any, until the author says so. They will be designed at the very end. Remind the author of this in each reply ("Still waiting for your word: the tests."). The author's global instructions also require a twelve-point case before any test is committed.
 
 ## 2. Where things stand
 
 | What | Where | State |
 | --- | --- | --- |
-| `main` | the `libretto` folder, checked out | The state before the redesign, with the decisions recorded (`4e78e88`). Vili builds against this folder. |
-| The redesign | branch `serve-and-mount`, commit `7a35bab` | Built and committed, **not merged**. Its tests are not updated: they still follow the old API (28 type errors under `test/`). |
-| Pushed | nothing | Pushing waits for the author's word. |
+| `main` | the `libretto` folder | At `97580cc` (the first counter). Untouched since. |
+| `scenes` | the worktree, its own `node_modules` | 29 commits on `main`, the last `fec378e`. Not pushed, not merged. |
+| Pushing, merging | — | Only on the author's word. |
+| The author's own files | `examples/counter/app-2.ts` (untracked), a `base: '/foo'` line in `examples/counter/standalone.js` (uncommitted) | The author's experiments. Leave them as they are; never commit them. When you change a file that holds their edit, commit your change without it and put their edit back. |
+| Servers | — | None running. |
 
-**Which code to build the counter on is your first question to the author,** in one line: `main` as it is, or the branch. The branch has the shapes the author was reviewing (`serve(app, [http(...)])`); `main` has `serve(app)` and `handler(server, { seat })`. Keep the folder on `main` whenever you are not working: Vili reads the library live from it (section 6). If you work on the branch, use a separate git worktree outside this folder, and remove it when you stop.
+**Backward compatibility is not a concern.** The author said so: no care for Vili or old names; make it as clean as it can be. Vili (which reads `main` from the other folder) will be moved over later; do not message its session.
 
-What is on the branch, in short (`open-questions.md` decisions 16 to 22 on `main` say each in a sentence):
+`pnpm typecheck` runs four projects. `tsconfig.json`, `node/tsconfig.json` and `web/tsconfig.json` pass. `test/tsconfig.json` fails (the tests still use the old order of `action`'s arguments and the old API); step 1 will make it fail in more places. That is expected; do not fix it.
 
-- **Talk and card are extensions,** `libretto.talk` and `libretto.card` (`extensions/`), no longer in the specification. Section 7 keeps field, image and link.
-- **The words:** a glossary in spec section 2. "Binding" became **door** (`bindings/` is `doors/`); "face" became **presenter**; "channel" is not a term.
-- **Server side:** `serve(app, doors)`. The doors are `http(nodeServer, { seat, page, map })` and `mcp(process, { seat, name, version, page })`. The transport-free pieces are `httpHandler`, `mcpHandler` and `plain`.
-- **Client side:** `mount(place, { from, presenter, routes, parts })`, with `webPresenter` and `terminalPresenter` always given by name, never a hidden default. The terminal prints an action where the tree has it.
-- **One import line:** everything comes from `@viliai/libretto`, under Node and in a browser.
-- **The shop** is rewritten shorter; the showcase has a Raw tab and shows the server's file apart from the client's.
+## 3. What is built (the API as it is now)
 
-**Not settled, and the author was confused by it:** the server's `page` option takes a client file. The server only hosts that file (and, for MCP Apps, hands it to the chat host), but nothing in the API says so. The last session proposed this and got no answer:
-- the client file always calls `mount` itself, leaving out `from` to read from wherever the page came from;
-- the server's option is renamed `client` and only hosts that file.
+The way in, `src/libretto.ts` (and `node/index.ts` under Node, which `@viliai/libretto` resolves to there):
 
-Bring it up only when the steps reach the client side.
+```js
+import {libretto, scene, action, link, state} from '@viliai/libretto'
+import scenes from './app.js'            // an app module's default export is its list of scenes
 
-## 3. The author's preferences
+const app = libretto(scenes, {types})    // the protocol: read, act, check, scenes, shape()
+app.toObjects()                          // objects, with $protocol
+app.toHTTPHandler({base, swagger, mcp})  // (context, {method, path, body, headers}) → [status, headers, body] | undefined
+app.toMCPHandler({name, version})
+app.toMessageHandler()
+await app.toHTTPServer({context: req => …, port, base, swagger})   // Node; resolves {server, url, swagger?, mcp?}
+await app.toMCPServer({name, version, context})                     // Node, stdio
+await app.toMessageServer({context})                                // Node, stdio
+```
 
-Those of the earlier handovers stand (`git show 8d01ecd:handover.md`, section 4, and `git show 226c2ae:handover.md`, section 4). Sharpened in this session:
+Each method is a plain function underneath that takes any protocol (`toObjects(protocol)` and so on). Step 2 replaces these methods.
 
-- **One step at a time,** shown and then waited on. A long turn of many steps is the thing to avoid.
-- **Minimal examples.** The least code that shows the idea.
-- **No hidden defaults.** What draws a scene is always named, never implied.
-- **Bringing a decision:** decide what you are confident of and say so; bring only what you are torn on, with your pick, a runner-up and a short trade-off table.
-- **Honesty over advocacy;** everything in the repository and every reply in English; nothing about the author (name, place, language) in any file.
-- **Commits** after each piece of work; **pushing** only on the author's word.
+**Scenes** (`src/scenes.ts`):
+- `scene(name, handler, {address, context, inputs})`. Not generic on purpose: a generic call made two scenes that link to each other need a type annotation in TypeScript.
+- The handler takes the context and returns a tree.
+- The address is `/` plus the name. The scene named `home` is at `/`; an app with no `home` has nothing at `/`.
+- `context` is the JSON Schema of what the handler is given.
 
-## 4. Tests
+**Trees** (`src/build.ts`):
+- **Values:** plain values, or `state(value, {title, description, …JSON Schema})`. Only the value is written; the schema goes into the shape.
+- **Actions:** `action(fn, {title, description, input, output, effect, off})`, the handler first.
+- **Links:** `link(sceneOrAddress, {title, description})`. Spec 7.5 now defines both members.
+- **Short forms:** a function is an action, and a scene is a link to it.
+- **A short-form function with a parameter** is an action whose input comes from the scene's `inputs`, from the generator, or from its own defaults.
 
-**Never commit a new test, a new case, a changed assertion or a removed test without the author's explicit yes in chat,** asked once per batch with the twelve-point case in the author's global instructions. Running tests also waits for the author's word, by file. The author prefers to see what is built before tests are written for it.
+**The protocol** (`protocolOf` in `src/scenes.ts`):
+- **Stateless:** a version is a hash of the tree, a read always gives the whole tree at once, and nothing is held.
+- **Act and check** judge alike: `stale`, `gone`, `off`, `invalid`.
+- **`scenes`** lists names and addresses; **`shape()`** gives each scene's shape.
 
-`pnpm typecheck` needs no permission (on the branch, `test/` fails it until the tests are brought over). Node 26: `source ~/.nvm/nvm.sh && nvm use 26`.
+**Shapes** (`src/shape.ts`):
+- **How it's found:** a scene's handler is run once on an example of its context, built from the context's schema with two rows in every list. A value passed through from the context takes the context's schema (each example leaf has a unique value).
+- **Every later tree is held to the shape.** A member is always the same kind; `null` stands for "not there now". A tree that breaks this throws.
+- **Without a schema:** a handler with no parameter, or whose destructured properties all have defaults, needs none.
+- **`toOpenAPI(shapes, {title, version, base})`.**
 
-## 5. Running things
+**Defaults read at run time** (`src/defaults.ts`): a function's own text (`fn.toString()`) gives its destructured properties and literal defaults. A property with a default is optional, with the default's type; one without is required, of unknown type.
 
-Start a server in the background and give the author the address. On `main`:
+**The generator** (`node/generator.ts`, `@viliai/libretto/generator`):
+- **What it reads:** with TypeScript 6.0.3's checker (the package `typescript-6`; TypeScript 7 ships no JavaScript API), each scene's context schema and each action's input, from annotations or else defaults.
+- **`typesOf(file)`** returns them; `libretto types app.ts --out app.types.json [--check]` writes or checks the file; `libretto(scenes, {types})` applies them.
+- **The preview** runs it itself.
 
-| Command | What |
+**The HTTP binding** (`src/http-handler.ts`, `toHTTPHandler`):
+- **Routes:** `GET /address` reads a scene. `POST /address/action/path` takes an action; the body is its input, or nothing. A row's step is its `id`.
+- **Headers:** `If-Match` carries the version acted on; `Libretto-Request: check` asks instead of acting.
+- **Precedence:** the deeper scene's address wins over an action's path.
+- **Outside the app:** answers `undefined` for paths that are not the app's, and for anything but `POST` below a scene.
+- **`base`** mounts it under a path. Links and `moved` are written with the base.
+- **`swagger: true`** serves `/.libretto/openapi.json` and Swagger UI at `/.libretto/api`.
+- **What it reports:** `handle.swagger`, `handle.openapi` and `handle.mcp` give the paths it serves; `handle.document()` gives the OpenAPI document with the base in every path, so a server can merge it into its own.
+- **`swaggerUI(documentPath)`** is a page for any document.
+- **The `mcp` option** (MCP at `/.libretto/mcp`) is a mistake: it mixes a second binding into this one. Step 2 removes it.
+
+**The rest:**
+- **Messages** (`src/messages.ts`): `{id?, read|act|check|scenes|shape: {...}}` → the protocol's answer with the `id`.
+- **MCP** (`toMCPHandler`): four tools on the old `src/mcp.ts`.
+- **Objects** (`src/objects.ts`): `toObjects(protocol)` gives a function per scene name, and `$protocol`. An open scene holds values, actions and links as functions, `action.check(input)`, and `$refresh()`. After each of its own actions it reads itself again and updates in place, rows matched by `id`. Its actions carry no `at`, so they are never stale.
+
+**The command** (`node/cli.ts`, `libretto` in `package.json`'s `bin`):
+- **`libretto preview <door> <app>`**, the doors `protocol`, `objects`, `messages`, `http`, `mcp`, `all`.
+- **What `all` opens:** HTTP, Swagger UI and MCP at `/.libretto/mcp` on one port, then the objects shell, all on the same app in one process.
+- **Watching by default:** a resolve hook reimports the app's own files on change; `--no-watch` turns it off.
+- **Its options:** `--port`, `--host` (a path is a Unix socket), `--base`, `--context '{json}'`.
+- **The shells** complete with Tab, without `Object.prototype`'s names, and after `await`.
+
+**The counter** (`examples/counter/`):
+
+| File | What it is |
 | --- | --- |
-| `node node/site.ts` | The site on port 8788. |
-| `node examples/todo/server.ts` | The to-do list on port 8789. |
+| `app.js` | JavaScript, with JSON Schemas: `home`, `increment`, `decrement`, `unauthorized` |
+| `app.ts` | Typed, no schemas: defaults and annotations, `home` with a titled link |
+| `app.types.json` | Generated from `app.ts` |
+| `node.js` | The protocol and objects from Node |
+| `server.js` | A server with its own `/health`, the counter under `/libretto`, its own OpenAPI document at `/openapi.json` and Swagger UI at `/docs`, plus the handler's own Swagger |
+| `standalone.js` | The library's server; `SWAGGER=1` adds Swagger UI |
+| `standalone.ts` | Typed, with `app.types.json` |
 
-On the branch, the shop is `node examples/shop/server.ts` (port 8787, `--mcp` for a model's host), and the site the same as above. Stop what you started before you finish: kill a server by its own command (`pkill -f "^node node/site.ts"`); a pattern that also matches your shell kills the shell.
+Every example server takes `PORT` and prints where it listens.
 
-## 6. Vili
+## 4. The plan in detail
 
-Vili links the library from this folder and builds against whatever is checked out. It imports `mcp` from `libretto/mcp`, `serveStdio`, `Named` and `actionAt` from `libretto/build`, the types, `difference`, `view`, `apply` and `conformance`, and it builds named parts called `talk` and `card`. Merging the branch would break it in two places until its session moves: `talk` and `card` must become `libretto.talk` and `libretto.card` (the library's check refuses a name without a dot that the spec does not define), and `mcp` becomes `mcpHandler` (the branch keeps `mcp` as an alias in `libretto/mcp` until then). Do not message Vili's session about this until the author decides to merge.
+These were settled with the author, with an independent review (Opus, extra-high effort) whose points are folded in below.
 
-## 7. Open, for later
+**The idea.** A *binding* is how the protocol's requests are written: the protocol as calls, objects, JSON messages, the HTTP binding (`resources`), MCP. A *transport* carries them: a function call, stdio, an HTTP server, later a WebSocket. Today every name mixes the two. Message bindings (`messages`, `mcp`) fit any transport that carries JSON. `resources` needs HTTP's own shape (a method, a path, a status) and rides only `http`. The types should make `serve(resources(), stdio(…))` an error. `toObjects()` stays a method: it serves nothing, it is a program's own view of a protocol, local or remote. Swagger and OpenAPI belong to `resources`.
 
-From the third handover, still standing: verb hints for the plain API were decided against (`POST` for every action); B1, how a reader is given a scene's schema (an app's map holds one; the face does not use it yet); the benchmark (planned in `measure/benchmark.md`, to be run just before publishing); names and publishing (decided: `@viliai/libretto`, `github.com/viliai/libretto`, Apache-2.0).
+**The names, decided.**
+- **`libretto(…)` connects to an app,** local or remote. It is always async and always has `close()`. The author weighed the cost of an `await` for a local app and accepted it, for one shape everywhere and because `close()` will stop live updates.
+- **`resources`** is the HTTP binding. "Resource" is HTTP's own word (RFC 9110), not REST's. It is not called REST, because only the app could make its paths REST.
+- **The rest:** `serve`, `handler`, `messages`, `mcp`, `stdio`, `http`, `toObjects` (no change).
+- **No URL shorthand** (`libretto('http://…')`): it hides the binding.
+
+**Step 1: free the names.**
+- **What leaves the public API entirely:** the old layer, meaning `serve` and its simple server (`src/server.ts`), the old HTTP binding `http`/`httpSeated` (`src/http.ts`, `node/http.ts`'s `handler`), `mcpSeated`, `Reader`, `Session`, `plain`, `map`, `tools`. Keep, inside, what the new code uses: `src/mcp.ts` is what `toMCPHandler` wraps; `problem`, `tagOf` and `versionOfTag` from `src/http.ts` are used by `src/http-handler.ts`.
+- **What still uses the old layer, outside the tests:** `examples/shop/*`, `examples/todo/server.ts`, `site/showcase.ts`, `site/api.ts`, `examples/react/src/libretto.ts`, `web/*` (the face reads over the old binding), `node/terminal.ts`, `node/site.ts`, `node/face-app.ts`, `node/app-host.ts`.
+- **Your choice, and the author's:** move each to subpath imports, or set it aside to be rebuilt. The shop is to be rebuilt from the counter anyway. Show the author what you propose to drop before dropping it.
+- **Done looks like:** the main entry exports only the new API and the builders; the three type-checks that pass today still pass.
+
+**Step 2: the server side.**
+
+```js
+const app = await libretto(scenes)
+const who = request => ({userName: request.headers.authorization ?? 'stranger'})
+
+await app.serve(messages(), stdio({context: {userName: 'Ada'}}))
+await app.serve(mcp({name: 'counter', version: '1'}), stdio({context: {userName: 'Ada'}}))
+await app.serve(mcp({name: 'counter', version: '1'}), http({port: 8791, path: '/mcp', context: who}))
+await app.serve(messages(), http({port: 8792, path: '/messages', context: who}))
+const {url} = await app.serve(resources({swagger: true}), http({port: 8790, context: who}))
+
+// Embedding in a server of one's own: no place to listen, no context.
+const scenesAt = app.handler(resources({swagger: true}), http({path: '/libretto'}))
+const mcpAt = app.handler(mcp({name: 'counter', version: '1'}), http({path: '/mcp'}))
+const answer = app.handler(messages())                 // (context, message) → answer
+// in the server: await scenesAt(context, request) ?? await mcpAt(context, request)
+await app.close()
+```
+
+- **`serve` needs a place to listen and a context; `handler` takes neither,** because the server listens and passes the context on each call.
+- **`serve` resolves once serving,** and gives `{url?, close(), closed}`. One lifetime for every transport; today the HTTP and stdio servers differ.
+- **The path belongs to the transport:** `http({path})` replaces `base`. `resources` still writes its links under that path.
+- **The context is given on the transport:** a value on `stdio`; on `http`, a function of the plain `HTTPRequest` (not Node's `IncomingMessage`), so the same function serves embedding too.
+- **What a transport carries for a message binding is `(context, message, peer?) → Promise<answer or nothing>`.** A notification has no answer; answers may come out of order (the stdio reader answers concurrently, so a `messages` request without an `id` cannot be matched); MCP over stdio needs `peer` to ask older clients a question.
+- **MCP's HTTP rules** (POST only, 202 for a notification, a parse-error answer, today in `src/http-handler.ts`) move to `mcp` over `http`. Add the `Origin` check that MCP's spec requires against DNS rebinding.
+- **Overloads** pair each kind of binding with the transports it can ride. `mcp()` and `stdio()` infer the app's `Context`. `McpOptions.version` is required: show it in examples.
+- **Node and the browser:** `stdio` and `http`'s server half exist only in `node/index.ts`; nothing under `src/` imports `node:*`. The client half of `http` (step 4) is in both entries.
+- **The preview** keeps its HTTP doors by combining handlers with `??`. On reload it swaps handlers under a running transport; for stdio, give `serve` a protocol that forwards to the current app (`scenes` as a getter), or keep the internal `serveStdio`.
+- **Move the counter's examples over;** keep them short, within 80 columns, with `PORT` and the start-up lines.
+- **The spec,** section 8, defines a binding as travelling "over one transport": reword it. The word "door" either retires or comes to mean a binding and a transport together.
+
+**Step 3: watching, and objects for any address.**
+- **The protocol gets a fourth request:** `watch(context, {address}, listener) → stop`. As a message, a watch answers the scene at once and then notices unasked (`{"watch": id, "version": …, "tree": …}`) until stopped.
+- **After every act,** read each watched scene again (each with its own watcher's context) and send those whose version moved.
+- **`app.changed()`** reads every watched scene again, for changes from outside: a timer, another process, a database.
+- **The watches live with the app or the connection,** and end with `close()`.
+- **Objects:**
+  - An open scene watches itself and updates in place, unasked.
+  - `open(address, context)` opens any address; it is needed for scenes with parameters and for apps that list few scenes. The named functions stay as a convenience from the scene list.
+  - `$version` and `$subscribe(callback)` let frameworks follow a scene (React's `useSyncExternalStore`).
+  - Two users of one address and context share one open scene, counted; it closes with its last user.
+
+**Step 4: the client.**
+- **`await libretto(messages(), stdio(['node', 'server.js']))`:** the command as a list, never split from a string.
+- **`await libretto(messages(), http('http://host/libretto/messages', {headers: context => ({…})}))`:** the client half of `http`, on `fetch`, in the browser entry too. In a browser, cookies go with same-origin requests on their own.
+- **The scene list is read when connecting,** one message, so the named functions and Tab work. `open(address)` works regardless.
+- **Over stdio** a remote has no context per call: the server's process has one.
+- **Objects come only over `messages`,** since only `messages` can list `scenes` and `shape`.
+- **Over stdio the server can speak first,** so live objects work there in this step.
+- **The SSH example:** `libretto(messages(), stdio(['ssh', 'host', 'libretto', 'preview', 'messages', 'app.ts']))`. It gives encryption, login with existing keys and no open port, for no code of ours.
+
+**Step 5, later:** a WebSocket (Node has the client built in, not the server: a library such as `ws`, or framing by hand) or an event stream beside `POST`, for live updates in browsers; `useScene` rebuilt on the new client (prior art: `examples/react`); reads of one part (`part`) and of a long list's last rows (`last`), which the spec has and the new protocol does not honour.
+
+## 5. The author's preferences (sharpened in this session)
+
+- **One step at a time;** show, commit, wait. Do not take decisions the author is weighing; bring a pick, a runner-up and a short trade-off table.
+- **Minimal, elegant API; no hidden defaults;** what draws or carries something is always named.
+- **Examples:**
+  - **Form:** JavaScript (one typed `.ts` twin where types are the point), no comments beyond a header, within 80 columns.
+  - **Style:** the author's own `const` chains, as in the counter.
+  - **Ports:** every server takes `PORT` with a default, prints where it listens on start, and fails visibly.
+  - **No argument parsing.**
+- **Verify before claiming;** say what was not verified. Stop every server you start, by its process ID; never `pkill` a pattern that can match the author's processes or your own shell.
+- **Commits:** after each piece of work. Never push.
+- **Files:** everything in English; nothing about the author in any file.
+
+## 6. Open, for later
+
+- **Address parameters** (`/orders/{number}`), and a `load` that brings per-request data (the order) into the context.
+- **An integer type for TypeScript inputs:** `number` lets `1.5` pass.
+- **The generator on TypeScript 7's own API,** once one exists.
+- **Choosing HTTP methods per action** (`DELETE` for `effect: 'destroy'`), which only the app could make REST.
+- **The client side's presenter and page:** the web face and terminal presenter still read over the old binding. The fourth handover's question about a server's `page` option comes back here.
+- **Rebuilding the shop** from the counter; updating the site, the README and the spec for everything above.
