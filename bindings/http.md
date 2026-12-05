@@ -168,6 +168,8 @@ A link keeps where it leads, as a URL, and not only an id: a program follows it 
 | `POST /orders/42/add` | An act of `add`: its arguments are the body, a JSON object. `200` with what it gave, `204` where it gave nothing, `201` with `Location` where it took the caller elsewhere. |
 | `POST /orders/42/items/b7/remove` | An act in a row: the row's `id` is one step of the path, where its key has `[]`. |
 
+Every action is a `POST`, whatever its `effect`. A read is a scene: a search is the `GET` of an address with its query, `/books?q=tea`, and not an action. So an action whose `effect` is `read` is rare, and where an app has one it is a sign that it should have been a scene. A `DELETE` for an action whose `effect` is `destroy` would say what HTTP does not mean by it, since such an action seldom deletes the resource at its URL. The OpenAPI document says each action's `effect` as `x-effect` (8.5).
+
 A refusal is a problem document with the statuses of section 5. A path that is no scene and no action is `404`. An act that says `If-Match` with the entity tag a `GET` gave, in either form, is done only where the scene is still at that version, and is refused with `412` otherwise (section 3).
 
 ### 8.4 Two forms at one address
