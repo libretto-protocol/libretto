@@ -16,7 +16,8 @@
  * keeps the app as it was first loaded.
  *
  * Over HTTP and MCP every request is made with the context given by `--context`, as JSON; `{}` where it is not given.
- * A host with a `/` in it is a Unix domain socket's path, and the port is then not used.
+ * A host with a `/` in it is a Unix domain socket's path, and the port is then not used. `--base /path` mounts the app
+ * under that path.
  *
  * `libretto types <app> --out <file>` writes the types as JSON, for an app's own server to give `libretto(scenes,
  * { types })`; `--check` fails where the file is no longer what the code says.
@@ -38,7 +39,7 @@ import { toMessageHandler } from '../src/messages.ts';
 const USAGE = `Usage:
   libretto preview <door> <app> [--no-watch]
       doors: protocol, objects, messages, http, mcp, all
-      http, all: [--host 127.0.0.1] [--port 8790] [--context '{}']
+      http, all: [--host 127.0.0.1] [--port 8790] [--base /path] [--context '{}']
       messages, mcp: [--context '{}']
   libretto types <app> [--out <file>] [--check]
 `;
@@ -58,6 +59,7 @@ const { positionals, values } = parseArgs({
     out: { type: 'string' },
     check: { type: 'boolean', default: false },
     watch: { type: 'boolean', default: true },
+    base: { type: 'string', default: '' },
   },
 });
 
@@ -178,7 +180,7 @@ const MCP = { name: basename(folder) === '' ? 'libretto' : basename(folder), ver
 /** The HTTP server: the scenes, Swagger UI and MCP, over the app as it is now. */
 async function http(): Promise<void> {
   const context = contextOf(values.context);
-  const handlerOf = () => toHTTPHandler(app, { swagger: true, mcp: MCP });
+  const handlerOf = () => toHTTPHandler(app, { swagger: true, mcp: MCP, ...(values.base === '' ? {} : { base: values.base }) });
   let handle = handlerOf();
   swaps.push(() => { handle = handlerOf(); });
   const server = createServer(async (req, res) => {
@@ -194,8 +196,8 @@ async function http(): Promise<void> {
     if (socket) server.listen(values.host);
     else server.listen(Number(values.port), values.host);
   });
-  const where = socket ? `http://localhost (on ${values.host})` : `http://${values.host}:${values.port}`;
-  const base = socket ? '' : where;
+  const where = `${socket ? `http://localhost (on ${values.host})` : `http://${values.host}:${values.port}`}${values.base}`;
+  const base = socket ? values.base : where;
   process.stdout.write([
     `Scenes: ${app.scenes.map(each => each.address).join(', ')}`,
     `HTTP: ${where}`,

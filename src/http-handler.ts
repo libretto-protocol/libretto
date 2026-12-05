@@ -11,6 +11,9 @@
  * would be taken, doing nothing. Where a path could name an action of one scene and lie under another scene's address,
  * the scene whose address is the longer wins.
  *
+ * With `base`, the app is mounted under a path: `/libretto` is the scene at `/`, `/libretto/increment` its action, and
+ * every path the app gives out says so.
+ *
  * `toHTTPHandler(protocol)` is a function the app's own server calls with the context and the request; it answers the
  * response as plain values, which the app writes, changing its status where it wants, or `undefined` for a path that is
  * none of the app's, which the app answers itself.
@@ -49,6 +52,12 @@ export type HTTPHandlerOptions = {
    * context the request is given.
    */
   readonly mcp?: McpOptions<any>;
+  /**
+   * Where the app is mounted, such as `/libretto`: only paths under it are the app's, the scene at `/` being at the base
+   * itself. Every path the app gives out says it: a link's `to`, where a scene moved, the OpenAPI document's server and
+   * Swagger UI's. A scene's address in the protocol stays as it is.
+   */
+  readonly base?: string;
 };
 
 const JSON_TYPE = 'application/json';
@@ -58,7 +67,7 @@ const MCP = '/.libretto/mcp';
 const SWAGGER = 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14';
 
 /** Swagger UI, loaded from a CDN by this page alone: it reads the document and calls the routes it lists. */
-const swaggerPage = (): string => `<!doctype html>
+const swaggerPage = (base: string): string => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -70,8 +79,8 @@ const swaggerPage = (): string => `<!doctype html>
 <div id="swagger"></div>
 <script src="${SWAGGER}/swagger-ui-bundle.js"></script>
 <script>
-fetch('${OPENAPI}').then(response => response.json()).then(spec => {
-  spec.servers = [{ url: location.origin }];
+fetch('${base}${OPENAPI}').then(response => response.json()).then(spec => {
+  spec.servers = [{ url: location.origin + '${base}' }];
   SwaggerUIBundle({ spec, dom_id: '#swagger', tryItOutEnabled: true, displayRequestDuration: true, defaultModelsExpandDepth: 0 });
 });
 </script>
@@ -90,6 +99,18 @@ const refusal = (answer: JsonGroup): HTTPResponse => {
   return [status, headers, body];
 };
 
+/** A tree with each link's `to` as the path that reaches it. */
+function linked(node: Json, at: (address: string) => string): Json {
+  if (node === null || typeof node !== 'object') return node;
+  if (Array.isArray(node)) return node.map(each => linked(each, at));
+  const out: { [key: string]: Json } = {};
+  const link = (node as JsonGroup).$ === 'link';
+  for (const [key, value] of Object.entries(node as JsonGroup)) {
+    out[key] = link && key === 'to' && typeof value === 'string' && value.startsWith('/') ? at(value) : linked(value as Json, at);
+  }
+  return out;
+}
+
 /** An address's steps: `/` has none, `/orders/7` has `orders` and `7`. */
 const stepsOf = (address: string): string[] => address.split('/').slice(1).filter(step => step !== '');
 
@@ -105,6 +126,16 @@ const decoded = (path: string): string[] | undefined => {
 /** A protocol over HTTP, as a function the app's own server calls. */
 export function toHTTPHandler<Context>(protocol: Protocol<Context>, options: HTTPHandlerOptions = {}): HTTPHandler<Context> {
   const mcp = options.mcp === undefined ? undefined : toMCPHandler(protocol, options.mcp);
+  const base = options.base ?? '';
+  if (base !== '' && !/^(\/[^/?#]+)+$/.test(base)) throw new Error(`A base is a path such as "/libretto", with no "/" at its end: ${JSON.stringify(base)} is not.`);
+  /** An address as the path that reaches it. */
+  const at = (address: string): string => address === '/' ? (base === '' ? '/' : base) : `${base}${address}`;
+  /** An answer with every address it gives out as a path: each link of its tree, and where a scene moved. */
+  const json = (answer: JsonGroup): string => JSON.stringify(base === '' ? answer : {
+    ...answer,
+    ...(answer.tree === undefined ? {} : { tree: linked(answer.tree as Json, at) }),
+    ...(typeof answer.moved === 'string' ? { moved: at(answer.moved) } : {}),
+  });
 
   /** The scene a path names, and the action's path after its address: the scene whose address is the longest. */
   const sceneOf = (steps: readonly string[]): { address: string; rest: string[] } | undefined => {
@@ -119,7 +150,10 @@ export function toHTTPHandler<Context>(protocol: Protocol<Context>, options: HTT
 
   return async (context, request) => {
     const method = request.method.toUpperCase();
-    const path = request.path.split('?')[0] as string;
+    const full = request.path.split('?')[0] as string;
+    // Only what is under the base is the app's; the base itself is its root.
+    if (base !== '' && full !== base && !full.startsWith(`${base}/`)) return undefined;
+    const path = full.slice(base.length) === '' ? '/' : full.slice(base.length);
 
     if (path === MCP && mcp !== undefined) {
       // Nothing is sent to a client unasked, so there is no stream to open.
@@ -135,9 +169,10 @@ export function toHTTPHandler<Context>(protocol: Protocol<Context>, options: HTT
       return answer === undefined ? [202, {}, ''] : [200, { 'content-type': JSON_TYPE }, JSON.stringify(answer)];
     }
     if (options.swagger === true && method === 'GET' && path === OPENAPI) {
-      return [200, { 'content-type': JSON_TYPE }, JSON.stringify(toOpenAPI(await protocol.shape(), options.info), null, 2)];
+      const document = toOpenAPI(await protocol.shape(), options.info);
+      return [200, { 'content-type': JSON_TYPE }, JSON.stringify(base === '' ? document : { ...document, servers: [{ url: base }] }, null, 2)];
     }
-    if (options.swagger === true && method === 'GET' && path === SWAGGER_PAGE) return [200, { 'content-type': 'text/html; charset=utf-8' }, swaggerPage()];
+    if (options.swagger === true && method === 'GET' && path === SWAGGER_PAGE) return [200, { 'content-type': 'text/html; charset=utf-8' }, swaggerPage(base)];
 
     const steps = decoded(path);
     if (steps === undefined) return undefined;
@@ -150,7 +185,7 @@ export function toHTTPHandler<Context>(protocol: Protocol<Context>, options: HTT
       if (method !== 'GET') return [405, { allow: 'GET' }, ''];
       const answer = await protocol.read(context, { address }) as ReadAnswer & JsonGroup;
       if (typeof answer.version !== 'string') return refusal(answer);
-      return [200, { 'content-type': JSON_TYPE, etag: tagOf(answer.version), 'cache-control': 'private, no-cache' }, JSON.stringify(answer)];
+      return [200, { 'content-type': JSON_TYPE, etag: tagOf(answer.version), 'cache-control': 'private, no-cache' }, json(answer)];
     }
 
     // One of its actions: taken, or checked, with a POST. Anything else under a scene's address is not the app's: a
@@ -173,6 +208,6 @@ export function toHTTPHandler<Context>(protocol: Protocol<Context>, options: HTT
     const at = matched === undefined || matched === '*' ? undefined : versionOfTag(matched) ?? matched;
     const answer = await protocol.act(context, { address, path: rest, ...given, ...(at === undefined ? {} : { at }) }) as ActAnswer & JsonGroup;
     if (answer.taken !== true) return refusal(answer);
-    return [200, { 'content-type': JSON_TYPE, etag: tagOf(answer.version as string) }, JSON.stringify(answer)];
+    return [200, { 'content-type': JSON_TYPE, etag: tagOf(answer.version as string) }, json(answer)];
   };
 }
