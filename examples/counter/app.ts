@@ -1,6 +1,6 @@
 import {scene} from '@viliai/libretto'
 
-const db = {up: 0, down: 100}
+let counter = 0
 
 export const
     homeScene =
@@ -12,17 +12,17 @@ export const
 
     counterOneScene =
         scene('counterOne', () => ({
-            counter: db.up,
-            increment: ({step = 1}) => { db.up += step },
-            reset: () => { db.up = 0 },
+            counter,
+            increment: ({step = 1}) => { counter += step },
+            reset: () => { counter = 0 },
             homeScene,
         })),
 
     counterTwoScene =
         scene('counterTwo', () => ({
-            counter: db.down,
-            decrement: ({step = 1}) => { db.down -= step },
-            reset: () => { db.down = 100 },
+            counter,
+            decrement: ({step = 1}) => { counter -= step },
+            reset: () => { counter = 0 },
             homeScene,
         }))
 
