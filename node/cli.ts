@@ -67,7 +67,8 @@ Serve
 Options
   --context <json>  what every call is made as: {} if not given
   --context <file>  a module whose default export is that, or
-                    a function of each HTTP request making it
+                    a function of each HTTP request making it,
+                    which may throw refuse(401, 'Sign in.')
   --header <h: v>   a header every HTTP call carries
   --limit <bytes>   the most a request's body holds: 1048576
   --swagger         serve Swagger UI beside resources

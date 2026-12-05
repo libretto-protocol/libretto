@@ -1,9 +1,11 @@
 /**
  * The library's own HTTP server, which `serve` and the `libretto` command both listen with: each request read into
  * plain values, its body no longer than a limit, its context made from it, and its answer from the first handler that
- * has one. A failure is answered 500 with no word of what failed, which goes to the error stream instead.
+ * has one. A context function may refuse a request (`refuse` in bindings.ts), answered with its status. Any other
+ * failure is answered 500 with no word of what failed, which goes to the error stream instead.
  */
 import { createServer, type IncomingMessage, type Server } from 'node:http';
+import { isHTTPRefusal } from '../src/bindings.ts';
 import type { HTTPHandler, HTTPRequest } from '../src/resources.ts';
 
 /** The most bytes a request's body holds where no limit is given: 1 MB. */
@@ -42,7 +44,14 @@ export function httpServerOf<Context>(
         return res.end(`A request's body holds at most ${limit} bytes.`, () => req.destroy());
       }
       const request: HTTPRequest = { method: req.method ?? 'GET', path: req.url ?? '/', body, headers: req.headers };
-      const made = await context(request);
+      let made: Context;
+      try {
+        made = await context(request);
+      } catch (error) {
+        if (!isHTTPRefusal(error)) throw error;
+        const body = JSON.stringify({ sentence: error.message, code: 'refused', status: error.status, detail: error.message });
+        return res.writeHead(error.status, { ...error.headers, 'content-type': 'application/problem+json' }).end(body);
+      }
       for (const handle of handlers()) {
         const answer = await handle(made, request);
         if (answer === undefined) continue;

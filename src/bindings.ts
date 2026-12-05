@@ -67,6 +67,31 @@ export type HTTPListenOptions<Context> = HTTPMountOptions & ({
   readonly limit?: number;
 };
 
+const REFUSED = Symbol.for('libretto.http.refused');
+
+/**
+ * What a context function throws to refuse a request before the app sees it: `refuse(401, 'Sign in first.')`. The
+ * server answers with that status and a problem document with the sentence, and `headers` beside, such as
+ * `www-authenticate`. Anything else a context function throws is a failure, answered 500.
+ */
+export class HTTPRefusal extends Error {
+  readonly [REFUSED] = true;
+  readonly status: number;
+  readonly headers: { readonly [name: string]: string };
+  constructor(status: number, sentence: string, headers: { readonly [name: string]: string } = {}) {
+    super(sentence);
+    if (!Number.isInteger(status) || status < 400 || status > 599) throw new Error(`A refusal's status is from 400 to 599: not ${status}.`);
+    this.status = status;
+    this.headers = headers;
+  }
+}
+
+/** Refuses a request from a context function: throw what it gives. */
+export const refuse = (status: number, sentence: string, headers?: { readonly [name: string]: string }): HTTPRefusal => new HTTPRefusal(status, sentence, headers);
+
+/** Whether a thrown value is a refusal, wherever the library that made it was loaded from. */
+export const isHTTPRefusal = (error: unknown): error is HTTPRefusal => typeof error === 'object' && error !== null && (error as { [REFUSED]?: boolean })[REFUSED] === true;
+
 /**
  * A Unix domain socket's URL, as Python's `requests-unixsocket` writes it: `http+unix://`, the socket's path with each
  * `/` as `%2F`, then the path on the server. `http+unix://%2Frun%2Fapp.sock/messages` is `/messages` on `/run/app.sock`.
