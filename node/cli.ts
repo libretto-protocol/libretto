@@ -411,6 +411,20 @@ const ownOnly = (found: readonly string[]): string[] => {
 };
 const EVERY_OBJECT = new Set(Object.getOwnPropertyNames(Object.prototype));
 
+/**
+ * A message as a person reads it on a terminal: indented, and coloured where the terminal takes colours and
+ * `NO_COLOR` is not set: keys blue, strings green, numbers yellow, `true`, `false` and `null` magenta.
+ */
+function shown(message: Json): string {
+  const text = JSON.stringify(message, null, 2);
+  if (process.env.NO_COLOR !== undefined || !process.stdout.hasColors?.()) return text;
+  const paint = (code: number, part: string): string => `\x1b[${code}m${part}\x1b[39m`;
+  return text.replace(/("(?:[^"\\]|\\.)*")(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g, (part, string: string | undefined, colon: string | undefined, word: string | undefined) => {
+    if (string !== undefined) return colon !== undefined ? `${paint(34, string)}${colon}` : paint(32, string);
+    return paint(word !== undefined ? 35 : 33, part);
+  });
+}
+
 /** Messages on this terminal: a prompt, each answer printed, and what a watch tells printed as it comes. */
 async function engageMessages(): Promise<void> {
   const binding = messages();
@@ -425,7 +439,7 @@ async function engageMessages(): Promise<void> {
   prompted = lines;
   let closed = (): void => {};
   const peer: Peer = {
-    send: message => say(JSON.stringify(message)),
+    send: message => say(shown(message)),
     closed: new Promise<void>(resolve => { closed = resolve; }),
     request: async () => { throw new Error('Nothing is asked of this terminal.'); },
     capabilities: undefined,
@@ -437,15 +451,15 @@ async function engageMessages(): Promise<void> {
         try {
           message = JSON.parse(line) as Json;
         } catch {
-          process.stdout.write(`${JSON.stringify(unreadableOf(binding)())}\n`);
+          process.stdout.write(`${shown(unreadableOf(binding)())}\n`);
           return lines.prompt();
         }
         answering++;
         try {
           const answer = await handle(context, message, peer);
-          if (answer !== undefined) process.stdout.write(`${JSON.stringify(answer)}\n`);
+          if (answer !== undefined) process.stdout.write(`${shown(answer)}\n`);
         } catch (error) {
-          process.stdout.write(`${JSON.stringify({ error: sentenceOf(error) })}\n`);
+          process.stdout.write(`${shown({ error: sentenceOf(error) })}\n`);
         } finally {
           answering--;
         }
