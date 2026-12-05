@@ -8,6 +8,7 @@ that is done leaves it; the history says when.
 - **Tests,** designed once the API stands: none are written, run or changed before then.
 - **The docs:** the README, `bindings/*.md`, `open-questions.md`, the site and the spec still describe the layer that
   was deleted, and link the showcase that was. The spec's section 6 does not define `watch` yet.
+  Talk and card stay in the core (decision 23): any document about them that went with decision 16 comes back.
 
 ## Waiting
 
