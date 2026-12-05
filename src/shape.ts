@@ -230,13 +230,25 @@ const PROBLEM = {
 };
 const problemOf = (description: string): JsonGroup => ({ description, content: { 'application/problem+json': { schema: PROBLEM } } });
 
+export type OpenAPIOptions = {
+  /** The document's title and version. */
+  readonly title?: string;
+  readonly version?: string;
+  /**
+   * Where the app is mounted, such as `/libretto`, written into every path: `/libretto/increment/increment`. So the
+   * document's paths can be put beside a server's own, in its own document.
+   */
+  readonly base?: string;
+};
+
 /**
  * The OpenAPI document of scenes' shapes (OpenAPI 3.1), as the HTTP handler serves them (http-handler.ts): for each
  * scene with a shape, a `GET` at its address that reads it, and for each of its actions a `POST` at the action's own
  * path under it, the body being the action's arguments, a row's `id` a parameter of the path. A scene with no shape is
  * left out, and so is an action whose path lies under another scene's address; the document says which.
  */
-export function toOpenAPI(shapes: readonly SceneShape[], info: { readonly title?: string; readonly version?: string } = {}): JsonGroup {
+export function toOpenAPI(shapes: readonly SceneShape[], options: OpenAPIOptions = {}): JsonGroup {
+  const info = options;
   const paths: { [path: string]: { [method: string]: JsonGroup } } = {};
   const left: string[] = shapes.filter(each => each.tree === undefined).map(each => `${each.address} (${each.unknown})`);
   const stepsOf = (address: string): string[] => address.split('/').slice(1).filter(step => step !== '');
@@ -301,6 +313,8 @@ export function toOpenAPI(shapes: readonly SceneShape[], info: { readonly title?
       };
     }
   }
+  const base = options.base ?? '';
+  const mounted = base === '' ? paths : Object.fromEntries(Object.entries(paths).map(([path, item]) => [path === '/' ? base : `${base}${path}`, item]));
   return {
     openapi: '3.1.0',
     info: {
@@ -308,6 +322,6 @@ export function toOpenAPI(shapes: readonly SceneShape[], info: { readonly title?
       version: info.version ?? '0',
       ...(left.length === 0 ? {} : { description: `Left out: ${left.join('; ')}.` }),
     },
-    paths,
+    paths: mounted,
   };
 }

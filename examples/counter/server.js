@@ -1,19 +1,36 @@
 // A server that has endpoints of its own, with the counter's scenes added
-// beside them under /libretto, on http://127.0.0.1:8790, or the port PORT
-// says. The server, who is asking and everything outside /libretto are its
-// own.
+// beside them under /libretto and in its own OpenAPI document, on
+// http://127.0.0.1:8790, or the port PORT says. The server, who is asking
+// and everything outside /libretto are its own.
 import {createServer} from 'node:http'
-import {libretto} from '@viliai/libretto'
+import {libretto, toOpenAPI} from '@viliai/libretto'
 import scenes from './app.js'
 
 const
-    handle = libretto(scenes).toHTTPHandler({base: '/libretto'}),
+    app = libretto(scenes),
+    handle = app.toHTTPHandler({base: '/libretto'}),
+
+    // The server's own OpenAPI document, the counter's paths put beside its
+    // own, each under /libretto.
+    openapi = async () => ({
+        openapi: '3.1.0',
+        info: {title: 'A server with a counter', version: '1'},
+        paths: {
+            '/health': {get: {responses: {200: {description: 'ok'}}}},
+            ...toOpenAPI(await app.shape(), {base: '/libretto'}).paths,
+        },
+    }),
 
     server =
         createServer(async (req, res) => {
             // The server's own endpoints, as they were before Libretto.
             if (req.method === 'GET' && req.url === '/health')
                 return res.writeHead(200).end('ok')
+
+            if (req.method === 'GET' && req.url === '/openapi.json')
+                return res
+                    .writeHead(200, {'content-type': 'application/json'})
+                    .end(JSON.stringify(await openapi()))
 
             const
                 userName = req.headers.authorization ?? 'stranger',

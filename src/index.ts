@@ -17,7 +17,7 @@ export { libretto, type Libretto, type LibrettoOptions } from './libretto.ts';
 export { toMessageHandler, type MessageHandler } from './messages.ts';
 export { toHTTPHandler, type HTTPHandler, type HTTPHandlerOptions, type HTTPRequest, type HTTPResponse } from './http-handler.ts';
 export { Scene, scene, toMCPHandler, type Handler, type Node, type Protocol, type SceneOf, type SceneOptions, type SceneTypes, type Tree, type Types, withTypes } from './scenes.ts';
-export { toOpenAPI, type ActionShape, type SceneShape } from './shape.ts';
+export { toOpenAPI, type ActionShape, type OpenAPIOptions, type SceneShape } from './shape.ts';
 export { Refused, toObjects, type Live, type Objects } from './objects.ts';
 export { Reader, type Seen } from './reader.ts';
 export { overText } from './text.ts';
