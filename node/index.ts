@@ -16,12 +16,12 @@
  * connects to an app a program serves on its input and output: the program is started, and ended by `close()`. The
  * program's process has one context, so a remote over stdio is given none: its objects open as `home()`.
  */
-import { createServer, request as httpRequest, type IncomingMessage } from 'node:http';
+import { request as httpRequest } from 'node:http';
 import { httpHandlerOf, messageHandlerOf, socketOf, unreadableOf, type HTTPClient, type HTTPListen, type MessageBinding, type Messages, type Resources } from '../src/bindings.ts';
 import { appOf, protocolFor, type Libretto as Base, type LibrettoOptions } from '../src/libretto.ts';
 import { httpConnection, remoteOf, type Post } from '../src/remote.ts';
-import type { HTTPRequest } from '../src/resources.ts';
 import type { Protocol, Scene } from '../src/scenes.ts';
+import { httpServerOf } from './http-server.ts';
 import { serveStdio, stdioConnection } from './stdio.ts';
 
 export * from '../src/index.ts';
@@ -71,31 +71,15 @@ export interface Libretto<Context> extends Base<Context> {
   serve(binding: Resources | MessageBinding<Context>, transport: HTTPListen<Context>): Promise<HTTPServing>;
 }
 
-/** A request of Node's server as plain values, its body read whole. */
-async function requestOf(req: IncomingMessage): Promise<HTTPRequest> {
-  const body = (await Array.fromAsync(req.setEncoding('utf8'))).join('');
-  return { method: req.method ?? 'GET', path: req.url ?? '/', body, headers: req.headers };
-}
-
 /**
- * A binding on a server of the library's own: each request made with the context `context` gives, 404 for a path
- * that is none of the binding's, and 500 where the app fails. It resolves once it listens, and fails where it cannot,
- * a port another server holds for one.
+ * A binding on a server of the library's own (http-server.ts): each request made with the context `context` gives,
+ * 404 for a path that is none of the binding's, 413 for a body over the limit, and 500 where the app fails, what
+ * failed going to the error stream. It resolves once it listens, and fails where it cannot, a port another server
+ * holds for one.
  */
 async function serveHTTP<Context>(protocol: Protocol<Context>, binding: Resources | MessageBinding<Context>, transport: HTTPListen<Context>): Promise<HTTPServing> {
   const handle = httpHandlerOf(protocol, binding, transport.path);
-  const server = createServer(async (req, res) => {
-    try {
-      const request = await requestOf(req);
-      const answer = await handle(await transport.context(request), request);
-      if (answer === undefined) return res.writeHead(404).end();
-      const [status, headers, said] = answer;
-      res.writeHead(status, headers).end(said);
-    } catch (error) {
-      if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
-      res.end(error instanceof Error ? error.message : 'The server failed.');
-    }
-  });
+  const server = httpServerOf(() => [handle], transport.context, transport.limit);
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject).once('listening', () => { server.off('error', reject); resolve(); });
     if ('socket' in transport) server.listen(transport.socket);
@@ -103,7 +87,7 @@ async function serveHTTP<Context>(protocol: Protocol<Context>, binding: Resource
   });
   const closed = new Promise<void>(resolve => server.once('close', () => resolve()));
   const under = (path: string): string => 'socket' in transport
-    ? `unix:${transport.socket}:${path === '' ? '/' : path}`
+    ? `http+unix://${encodeURIComponent(transport.socket)}${path === '' ? '/' : path}`
     : `http://${transport.host ?? '127.0.0.1'}:${transport.port}${path}`;
   const swagger = 'swagger' in handle ? handle.swagger : undefined;
   return {

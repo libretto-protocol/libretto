@@ -7,7 +7,7 @@
  * (generator.ts), and with `--watch` it is loaded again when its files change, its state starting again.
  */
 import { existsSync, readFileSync, watch, writeFileSync } from 'node:fs';
-import { createServer, type IncomingMessage, type Server } from 'node:http';
+import type { Server } from 'node:http';
 import { registerHooks } from 'node:module';
 import { basename, dirname, relative, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -16,11 +16,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { socketOf, unreadableOf, type MessageBinding } from '../src/bindings.ts';
 import type { Peer } from '../src/mcp.ts';
-import type { HTTPHandler } from '../src/resources.ts';
+import type { HTTPHandler, HTTPRequest } from '../src/resources.ts';
 import { Scene } from '../src/scenes.ts';
 import type { Json } from '../src/types.ts';
 import { typesOf } from './generator.ts';
 import { http, libretto, mcp, messages, resources, stdio, type Libretto } from './index.ts';
+import { httpServerOf, LIMIT } from './http-server.ts';
 import { serveStdio } from './stdio.ts';
 
 const HELP = `libretto: reach a Libretto app, then engage it or serve it.
@@ -60,11 +61,16 @@ Engage
 
 Serve
   Serves the app at every target given, until stopped.
-  Targets on one port or socket share it.
+  Targets on one port or socket share it. A failure is
+  answered 500 with no word of it, and told to stderr.
 
 Options
   --context <json>  what every call is made as: {} if not given
+  --context <file>  a module whose default export is that, or
+                    a function of each HTTP request making it
   --header <h: v>   a header every HTTP call carries
+  --limit <bytes>   the most a request's body holds: 1048576
+  --swagger         serve Swagger UI beside resources
   --watch           reload an app module when its files change
   --name <name>     what mcp calls itself: its folder's name
   --version <v>     and its version: 0
@@ -136,7 +142,7 @@ type Transport =
   | { readonly kind: 'stdio'; readonly command: readonly string[] };
 type Target = { readonly kind: 'module'; readonly path: string } | { readonly kind: 'binding'; readonly binding: BindingName; readonly transport: Transport };
 
-const options = { context: undefined as string | undefined, headers: [] as string[], watch: false, name: undefined as string | undefined, version: undefined as string | undefined };
+const options = { context: undefined as string | undefined, headers: [] as string[], watch: false, name: undefined as string | undefined, version: undefined as string | undefined, limit: undefined as string | undefined, swagger: false };
 let at = 0;
 
 /** The next word that is not an option, the options before it taken. A stdio command's words are read raw instead. */
@@ -149,6 +155,8 @@ function take(): string | undefined {
     else if (option === '--watch') options.watch = true;
     else if (option === '--name') options.name = value();
     else if (option === '--version') options.version = value();
+    else if (option === '--limit') options.limit = value();
+    else if (option === '--swagger') options.swagger = true;
     else fail(`There is no option ${option}.`);
   }
   return words[at++];
@@ -216,14 +224,31 @@ for (const each of served) {
 }
 if (served.filter(each => each.kind === 'binding' && each.transport.kind === 'stdio').length > 1) fail('This process has one input and output, so one target on stdio://.');
 
-let context: unknown = {};
+// The context: JSON, or a module whose default export is the context, or a function that makes it from each HTTP
+// request. Elsewhere (engaging, stdio) such a function is called once, with no request.
+let contextOf: (request?: HTTPRequest) => unknown = () => ({});
 if (options.context !== undefined) {
+  const given = options.context;
+  let json: { value: unknown } | undefined;
   try {
-    context = JSON.parse(options.context);
+    json = { value: JSON.parse(given) };
   } catch {
-    fail('--context is JSON, such as \'{"userName": "Ada"}\'.');
+    json = undefined;
   }
+  if (json !== undefined) contextOf = () => (json as { value: unknown }).value;
+  else if (existsSync(given)) {
+    const made = (await import(pathToFileURL(resolve(given)).href).catch(error => fail(`${given} could not be loaded: ${sentenceOf(error)}`)) as { default?: unknown }).default;
+    if (made === undefined) fail(`${given} has no default export: the context, or a function of the request that makes it.`);
+    contextOf = typeof made === 'function' ? made as (request?: HTTPRequest) => unknown : () => made;
+  } else fail(`--context is JSON, such as '{"userName": "Ada"}', or a module that makes it: ${given} is neither.`);
 }
+// One context for what has no request: engaging, and serving on stdio.
+const context: unknown = mode !== undefined || served.some(each => each.kind === 'binding' && each.transport.kind === 'stdio')
+  ? await Promise.resolve().then(() => contextOf()).catch(error => fail(`The context could not be made with no request: ${sentenceOf(error)}`))
+  : undefined;
+const limit = options.limit === undefined ? LIMIT : Number(options.limit);
+if (!Number.isInteger(limit) || limit <= 0) fail(`--limit is a number of bytes: not ${options.limit}.`);
+if (options.swagger && !served.some(each => each.kind === 'binding' && each.binding === 'resources')) fail('--swagger serves Swagger UI beside resources, and none is served.');
 const headers: { [name: string]: string } = {};
 for (const each of options.headers) {
   const colon = each.indexOf(':');
@@ -452,7 +477,7 @@ if (mode !== undefined) {
 const mcpOptions = { name: options.name ?? (reached.kind === 'module' ? basename(folder) : 'libretto'), version: options.version ?? '0' };
 
 /** A binding by its name. */
-const bindingOf = (name: BindingName) => name === 'resources' ? resources({ swagger: true }) : name === 'mcp' ? mcp(mcpOptions) : messages();
+const bindingOf = (name: BindingName) => name === 'resources' ? resources({ swagger: options.swagger }) : name === 'mcp' ? mcp(mcpOptions) : messages();
 
 /** An HTTP URL's place and path: where it listens, and under which path. */
 function placeOf(transport: Transport): { key: string; listen: (server: Server) => void; origin: string; path: string } {
@@ -491,20 +516,7 @@ if (served.length > 0) {
     const handlersOf = (): HTTPHandler<unknown>[] => targets.map(each => app.handler(bindingOf(each.binding) as never, http({ path: each.path })) as HTTPHandler<unknown>);
     let handlers = handlersOf();
     swaps.push(() => { handlers = handlersOf(); });
-    const server = createServer(async (req: IncomingMessage, res) => {
-      try {
-        const body = (await Array.fromAsync(req.setEncoding('utf8'))).join('');
-        const request = { method: req.method ?? 'GET', path: req.url ?? '/', body, headers: req.headers };
-        let answer;
-        for (const handle of handlers) if ((answer = await handle(context, request)) !== undefined) break;
-        if (answer === undefined) return res.writeHead(404).end();
-        const [status, responseHeaders, said] = answer;
-        res.writeHead(status, responseHeaders).end(said);
-      } catch (error) {
-        if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
-        res.end(sentenceOf(error));
-      }
-    });
+    const server = httpServerOf(() => handlers, contextOf, limit);
     await new Promise<void>((done, failed) => {
       server.once('error', failed).once('listening', () => done());
       place.listen(server);
@@ -512,7 +524,7 @@ if (served.length > 0) {
     servers.push(server);
     for (const each of targets) {
       told.push(`${each.binding.padEnd(9)} ${place.origin}${each.path === '' ? '/' : each.path}`);
-      if (each.binding === 'resources') told.push(`          Swagger UI: ${place.origin}${each.path}/.libretto/api`);
+      if (each.binding === 'resources' && options.swagger) told.push(`          Swagger UI: ${place.origin}${each.path}/.libretto/api`);
     }
   }
   const onStdio = served.find(each => each.kind === 'binding' && each.transport.kind === 'stdio') as { binding: BindingName } | undefined;

@@ -47,6 +47,7 @@ export type HTTPMount = { readonly transport: 'http'; readonly path: string };
 export type HTTPListen<Context> = HTTPMount & ({ readonly port: number; readonly host?: string } | { readonly socket: string }) & {
   /** The context a request is made with, from the request: who is asking, from its headers, say. */
   readonly context: (request: HTTPRequest) => Context | Promise<Context>;
+  readonly limit?: number;
 };
 
 export type HTTPMountOptions = {
@@ -62,6 +63,8 @@ export type HTTPListenOptions<Context> = HTTPMountOptions & ({
   readonly socket: string;
 }) & {
   readonly context: (request: HTTPRequest) => Context | Promise<Context>;
+  /** The most bytes a request's body holds: a longer one is answered 413. 1 MB where it is not given. */
+  readonly limit?: number;
 };
 
 /**
