@@ -28,7 +28,8 @@ import { basename, dirname, relative, resolve, sep } from 'node:path';
 import { start, type REPLServer } from 'node:repl';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { Scene, toHTTPEndpoints, toMCPHandler, type Endpoint } from '../src/scenes.ts';
+import { Scene, toMCPHandler } from '../src/scenes.ts';
+import { toHTTPHandler } from '../src/http-handler.ts';
 import { libretto, type Libretto } from './index.ts';
 import { typesOf } from './generator.ts';
 import { serveStdio } from './stdio.ts';
@@ -177,14 +178,14 @@ const MCP = { name: basename(folder) === '' ? 'libretto' : basename(folder), ver
 /** The HTTP server: the scenes, Swagger UI and MCP, over the app as it is now. */
 async function http(): Promise<void> {
   const context = contextOf(values.context);
-  const endpointsOf = (): { readonly [route: string]: Endpoint<unknown> } => toHTTPEndpoints(app, { swagger: true, mcp: MCP });
-  let endpoints = endpointsOf();
-  swaps.push(() => { endpoints = endpointsOf(); });
+  const handlerOf = () => toHTTPHandler(app, { swagger: true, mcp: MCP });
+  let handle = handlerOf();
+  swaps.push(() => { handle = handlerOf(); });
   const server = createServer(async (req, res) => {
-    const endpoint = endpoints[`${req.method} ${(req.url ?? '/').split('?')[0]}`];
-    if (endpoint === undefined) return res.writeHead(404).end();
     const body = (await Array.fromAsync(req.setEncoding('utf8'))).join('');
-    const [status, headers, said] = await endpoint(context, { body, headers: req.headers });
+    const answer = await handle(context, { method: req.method ?? 'GET', path: req.url ?? '/', body, headers: req.headers });
+    if (answer === undefined) return res.writeHead(404).end();
+    const [status, headers, said] = answer;
     res.writeHead(status, headers).end(said);
   });
   const socket = values.host.includes('/');

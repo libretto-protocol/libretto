@@ -1,35 +1,40 @@
 // The counter's scenes over HTTP, on http://127.0.0.1:8790. The server, who
-// is asking and which routes are served are the app's.
+// is asking and which paths are served are the app's.
 import {createServer} from 'node:http'
 import {libretto} from '@viliai/libretto'
 import scenes from './app.js'
 
 const
-    endpoints = libretto(scenes).toHTTPEndpoints(),
+    handle = libretto(scenes).toHTTPHandler(),
 
     server =
         createServer(async (req, res) => {
             const
                 userName = req.headers.authorization ?? 'stranger',
                 context = {userName},
-                endpoint = endpoints[req.method + ' ' + req.url]
+                body =
+                    (await Array.fromAsync(req.setEncoding('utf8'))).join('')
 
             if (userName === 'Jar Jar') {
-                const [, headers, body] =
-                    await endpoints['GET /unauthorized'](context)
-                return res.writeHead(401, headers).end(body)
+                const [, headers, said] = await handle(
+                    context,
+                    {method: 'GET', path: '/unauthorized'},
+                )
+                return res.writeHead(401, headers).end(said)
             }
 
-            if (!endpoint)
+            const answer = await handle(context, {
+                method: req.method,
+                path: req.url,
+                body,
+                headers: req.headers,
+            })
+
+            if (!answer)
                 return res.writeHead(404).end()
 
-            const body =
-                (await Array.fromAsync(req.setEncoding('utf8'))).join('')
-
-            send(res, await endpoint(context, {body, headers: req.headers}))
-        }),
-
-    send = (res, [status, headers, body]) =>
-        res.writeHead(status, headers).end(body)
+            const [status, headers, said] = answer
+            res.writeHead(status, headers).end(said)
+        })
 
 server.listen(8790, '127.0.0.1')

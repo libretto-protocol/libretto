@@ -6,10 +6,9 @@
  *   and version, an act takes one of its actions, a check says whether an act would be taken. Requests and answers are
  *   plain objects, so anything can carry them: a function call, a worker's messages, a process's input and output.
  *   It also says which scenes there are, by name and address. `libretto(scenes)` (libretto.ts) is the way in.
- * - `toHTTPEndpoints(protocol)` gives endpoints that the app's own server calls: who is asking, which routes are served
- *   and how a body is read stay the app's. An endpoint answers with the response as plain values, which the app
- *   writes, changing its status where it wants.
  * - `toMCPHandler(protocol, options)` answers the Model Context Protocol's messages, one at a time.
+ *
+ * The protocol over HTTP is `toHTTPHandler` (http-handler.ts), and as JSON messages `toMessageHandler` (messages.ts).
  *
  * Each door takes a protocol, wherever it was made, and so goes through the same checks. Nothing is remembered
  * between calls. A version is made from the tree's content, so an action on a version that is no longer the scene's
@@ -18,13 +17,11 @@
 import { Action, Named, Raw, State, actionAt, toJson, type Built, type BuiltGroup } from './build.ts';
 import { check } from './check.ts';
 import { fits } from './arguments.ts';
-import { problem, tagOf, versionOfTag } from './http.ts';
 import { mcp, type McpBinding, type McpOptions } from './mcp.ts';
-import { isObject } from './json.ts';
-import type { ActAnswer, ActRequest, CheckAnswer, CheckRequest, Issues, Json, JsonGroup, NotTaken, Path, ReadAnswer, ReadRequest } from './types.ts';
+import type { ActAnswer, ActRequest, CheckAnswer, CheckRequest, Issues, Json, JsonGroup, Path, ReadAnswer, ReadRequest } from './types.ts';
 import { versionOf } from './version.ts';
 import { contextFromDefaults, inputOf } from './defaults.ts';
-import { exampleOf, fitsSkeleton, shapeOfTree, skeletonOf, toOpenAPI, type SceneShape, type Skeleton } from './shape.ts';
+import { exampleOf, fitsSkeleton, shapeOfTree, skeletonOf, type SceneShape, type Skeleton } from './shape.ts';
 
 /**
  * What a handler gives: a tree as it is built (build.ts), with two short forms. A function is an action that takes no
@@ -213,8 +210,6 @@ async function build<Context>(scene: Scene<Context>, context: Context): Promise<
   return { tree, json, version: versionOf(json) };
 }
 
-const notTaken = (sentence: string, code: string): NotTaken => ({ taken: false, sentence, code });
-
 /** The protocol of scenes. An address that is no scene's is refused as `gone`. */
 export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol<Context> {
   const byAddress = new Map<string, Scene<Context>>();
@@ -269,139 +264,6 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
       return 'sentence' in judged ? { ok: false, ...judged } : { ok: true };
     },
   };
-}
-
-/** The request as an endpoint is given it: its body, unread for a `GET`, and its headers, each name in lower case. */
-export type EndpointRequest = {
-  readonly body?: string;
-  readonly headers?: { readonly [name: string]: string | readonly string[] | undefined };
-};
-
-export type EndpointResponse = [status: number, headers: { readonly [name: string]: string }, body: string];
-
-export type Endpoint<Context> = (context: Context, request?: EndpointRequest) => Promise<EndpointResponse>;
-
-const JSON_TYPE = 'application/json';
-
-const header = (request: EndpointRequest, name: string): string | undefined => {
-  const value = request.headers?.[name];
-  return Array.isArray(value) ? value.join(', ') : value as string | undefined;
-};
-
-/** A refusal as HTTP's problem document, its status from its code. */
-const refusal = (answer: JsonGroup): EndpointResponse => {
-  const { status, headers, body } = problem(answer);
-  return [status, headers, body];
-};
-
-export type HTTPEndpointsOptions = {
-  /**
-   * `true`: the scenes' OpenAPI document is served at `/.libretto/openapi.json`, made from their shapes, and Swagger UI
-   * for it at `/.libretto/api`. A scene with no shape is left out of it.
-   */
-  readonly swagger?: boolean;
-  /** The document's title and version. */
-  readonly info?: { readonly title?: string; readonly version?: string };
-  /**
-   * The Model Context Protocol over HTTP (its Streamable HTTP transport, answering with JSON) at `/.libretto/mcp`, as
-   * `toMCPHandler` with these options: a model's host reaches the app at that address, each message made with the
-   * context the request is given.
-   */
-  readonly mcp?: McpOptions<any>;
-};
-
-const OPENAPI = '/.libretto/openapi.json';
-const MCP = '/.libretto/mcp';
-const SWAGGER_PAGE = '/.libretto/api';
-const SWAGGER = 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14';
-
-/** Swagger UI, loaded from a CDN by this page alone: it reads the document and calls the endpoints it lists. */
-const swaggerPage = (): string => `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>API</title>
-<link rel="stylesheet" href="${SWAGGER}/swagger-ui.css">
-</head>
-<body style="margin: 0">
-<div id="swagger"></div>
-<script src="${SWAGGER}/swagger-ui-bundle.js"></script>
-<script>
-fetch('${OPENAPI}').then(response => response.json()).then(spec => {
-  spec.servers = [{ url: location.origin }];
-  SwaggerUIBundle({ spec, dom_id: '#swagger', tryItOutEnabled: true, displayRequestDuration: true, defaultModelsExpandDepth: 0 });
-});
-</script>
-</body>
-</html>
-`;
-
-/**
- * A protocol's endpoints over HTTP: `GET` reads a scene, `POST` takes one of its actions, or checks it where the header
- * `Libretto-Request: check` says so. Keyed by method and address, such as `GET /increment`.
- */
-export function toHTTPEndpoints<Context>(protocol: Protocol<Context>, options: HTTPEndpointsOptions = {}): { readonly [route: string]: Endpoint<Context> } {
-  const endpoints: { [route: string]: Endpoint<Context> } = {};
-
-  if (options.mcp !== undefined) {
-    const handler = toMCPHandler(protocol, options.mcp);
-    endpoints[`POST ${MCP}`] = async (context, request = {}) => {
-      let message: Json;
-      try {
-        message = JSON.parse(request.body ?? '') as Json;
-      } catch {
-        return [400, { 'content-type': JSON_TYPE }, JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'The body is not JSON.' } })];
-      }
-      const answer = await handler.handle(context, message);
-      // A notification, or an answer from the client, is taken and needs no answer.
-      return answer === undefined ? [202, {}, ''] : [200, { 'content-type': JSON_TYPE }, JSON.stringify(answer)];
-    };
-    // Nothing is sent to a client unasked, so there is no stream to open.
-    endpoints[`GET ${MCP}`] = async () => [405, { allow: 'POST' }, ''];
-  }
-
-  if (options.swagger === true) {
-    endpoints[`GET ${OPENAPI}`] = async () => [200, { 'content-type': JSON_TYPE }, JSON.stringify(toOpenAPI(await protocol.shape(), options.info), null, 2)];
-    endpoints[`GET ${SWAGGER_PAGE}`] = async () => [200, { 'content-type': 'text/html; charset=utf-8' }, swaggerPage()];
-  }
-
-  for (const { address } of protocol.scenes) {
-    endpoints[`GET ${address}`] = async context => {
-      const answer = await protocol.read(context, { address }) as ReadAnswer & JsonGroup;
-      if (typeof answer.version !== 'string') return refusal(answer);
-      return [200, { 'content-type': JSON_TYPE, etag: tagOf(answer.version), 'cache-control': 'private, no-cache' }, JSON.stringify(answer)];
-    };
-
-    endpoints[`POST ${address}`] = async (context, request = {}) => {
-      let body: unknown;
-      try {
-        body = request.body === undefined || request.body === '' ? {} : JSON.parse(request.body);
-      } catch {
-        return refusal(notTaken('The body is not JSON.', 'invalid'));
-      }
-      if (!isObject(body) || !Array.isArray(body.path) || body.path.length === 0 || !body.path.every(step => typeof step === 'string')) {
-        return refusal(notTaken('The body names the action as "path", a list of strings such as ["increment"], and gives its "input" where it takes arguments.', 'invalid'));
-      }
-      // `If-Match` names the version the client acted on, as an entity tag; `*` names none.
-      const matched = header(request, 'if-match')?.trim();
-      const at = matched === undefined || matched === '*' ? undefined : versionOfTag(matched) ?? matched;
-      // A check is a POST that says so, and does nothing.
-      if ((header(request, 'libretto-request') ?? '').trim().toLowerCase() === 'check') {
-        const checked = await protocol.check(context, { address, path: body.path as string[], ...(body.input === undefined ? {} : { input: body.input }) }) as CheckAnswer & JsonGroup;
-        return checked.ok === true ? [200, { 'content-type': JSON_TYPE }, JSON.stringify(checked)] : refusal(checked);
-      }
-      const answer = await protocol.act(context, {
-        address,
-        path: body.path as string[],
-        ...(body.input === undefined ? {} : { input: body.input }),
-        ...(at === undefined ? {} : { at }),
-      }) as ActAnswer & JsonGroup;
-      if (answer.taken !== true) return refusal(answer);
-      return [200, { 'content-type': JSON_TYPE, etag: tagOf(answer.version as string) }, JSON.stringify(answer)];
-    };
-  }
-  return endpoints;
 }
 
 /**

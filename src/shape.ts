@@ -231,39 +231,24 @@ const PROBLEM = {
 const problemOf = (description: string): JsonGroup => ({ description, content: { 'application/problem+json': { schema: PROBLEM } } });
 
 /**
- * The OpenAPI document of scenes' shapes (OpenAPI 3.1): for each scene with a shape, a `GET` that reads it and a
- * `POST` that takes one of its actions, or checks it. A scene with no shape is left out, and the document says so.
+ * The OpenAPI document of scenes' shapes (OpenAPI 3.1), as the HTTP handler serves them (http-handler.ts): for each
+ * scene with a shape, a `GET` at its address that reads it, and for each of its actions a `POST` at the action's own
+ * path under it, the body being the action's arguments, a row's `id` a parameter of the path. A scene with no shape is
+ * left out, and so is an action whose path lies under another scene's address; the document says which.
  */
 export function toOpenAPI(shapes: readonly SceneShape[], info: { readonly title?: string; readonly version?: string } = {}): JsonGroup {
-  const paths: { [address: string]: JsonGroup } = {};
-  const left = shapes.filter(each => each.tree === undefined);
+  const paths: { [path: string]: { [method: string]: JsonGroup } } = {};
+  const left: string[] = shapes.filter(each => each.tree === undefined).map(each => `${each.address} (${each.unknown})`);
+  const stepsOf = (address: string): string[] => address.split('/').slice(1).filter(step => step !== '');
+  const addresses = shapes.map(each => stepsOf(each.address));
+
   for (const shape of shapes) {
     if (shape.tree === undefined) continue;
-    const actions = Object.entries(shape.actions ?? {});
-    const bodies = actions.map(([key, action]) => ({
-      title: key,
-      ...(action.description === undefined ? {} : { description: action.description }),
-      type: 'object',
-      properties: {
-        path: {
-          type: 'array',
-          prefixItems: action.path.map(step => step === null ? { type: 'string', description: 'The row\'s id.' } : { const: step }),
-          items: false,
-        },
-        ...(action.input === undefined ? {} : { input: action.input }),
-      },
-      required: action.input !== undefined && Array.isArray(action.input.required) && action.input.required.length > 0 ? ['path', 'input'] : ['path'],
-    }));
-    const examples: { [key: string]: JsonGroup } = {};
-    for (const [key, action] of actions) {
-      examples[key] = {
-        summary: action.title ?? action.description ?? key,
-        value: { path: action.path.map(step => step ?? 'id'), ...(action.input === undefined ? {} : { input: plainExample(action.input) }) },
-      };
-    }
+    const own = stepsOf(shape.address);
     paths[shape.address] = {
+      ...paths[shape.address],
       get: {
-        operationId: `read-${shape.name}`,
+        operationId: shape.name,
         summary: `Reads ${shape.name}.`,
         responses: {
           200: {
@@ -272,15 +257,36 @@ export function toOpenAPI(shapes: readonly SceneShape[], info: { readonly title?
           },
         },
       },
-      ...(actions.length === 0 ? {} : {
+    };
+    for (const [key, action] of Object.entries(shape.actions ?? {})) {
+      let rows = 0;
+      const steps = action.path.map(step => step === null ? `{${++rows === 1 ? 'id' : `id${rows}`}}` : encodeURIComponent(step));
+      const full = [...own, ...steps];
+      // A deeper scene's address that the path lies under takes the request: this action cannot be reached so.
+      const under = addresses.find(other => other.length > own.length && other.every((step, index) => full[index] === step));
+      if (under !== undefined) {
+        left.push(`${key} of ${shape.address}, under /${under.join('/')}`);
+        continue;
+      }
+      const path = `/${full.join('/')}`;
+      const ids = steps.filter(step => step.startsWith('{')).map(step => step.slice(1, -1));
+      paths[path] = {
+        ...paths[path],
         post: {
-          operationId: `act-${shape.name}`,
-          summary: `Takes one of ${shape.name}'s actions, or checks it.`,
+          operationId: `${shape.name}.${key}`,
+          summary: action.title ?? key,
+          ...(action.description === undefined ? {} : { description: action.description }),
           parameters: [
+            ...ids.map(name => ({ name, in: 'path', required: true, description: 'The row\'s id.', schema: { type: 'string' } })),
             { name: 'If-Match', in: 'header', required: false, description: 'The version acted on: a scene that has changed since is refused.', schema: { type: 'string' } },
             { name: 'Libretto-Request', in: 'header', required: false, description: '`check` says whether the action would be taken, and does nothing.', schema: { type: 'string', enum: ['act', 'check'] } },
           ],
-          requestBody: { required: true, content: { 'application/json': { schema: { oneOf: bodies }, examples } } },
+          ...(action.input === undefined ? {} : {
+            requestBody: {
+              required: Array.isArray(action.input.required) && action.input.required.length > 0,
+              content: { 'application/json': { schema: action.input, example: plainExample(action.input) } },
+            },
+          }),
           responses: {
             200: {
               description: 'Taken, or for a check, it would be.',
@@ -292,15 +298,15 @@ export function toOpenAPI(shapes: readonly SceneShape[], info: { readonly title?
             422: problemOf('The arguments do not fit.'),
           },
         },
-      }),
-    };
+      };
+    }
   }
   return {
     openapi: '3.1.0',
     info: {
       title: info.title ?? 'Libretto app',
       version: info.version ?? '0',
-      ...(left.length === 0 ? {} : { description: `Left out, with no shape known ahead: ${left.map(each => `${each.address} (${each.unknown})`).join('; ')}.` }),
+      ...(left.length === 0 ? {} : { description: `Left out: ${left.join('; ')}.` }),
     },
     paths,
   };

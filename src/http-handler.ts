@@ -1,0 +1,178 @@
+/**
+ * The protocol over HTTP: a scene is a resource at its address, and each of its actions a resource of its own under it.
+ *
+ *     GET  /                           reads the scene at /
+ *     POST /increment   {"step": 2}    takes the action `increment` of the scene at /
+ *     GET  /orders/7                   reads the scene at /orders/7
+ *     POST /orders/7/items/b7/remove   takes `items.remove` in the row b7 of that scene
+ *
+ * An action's path follows its scene's address, a row's step being its `id`; the body is the action's arguments
+ * themselves, or nothing. The version acted on is `If-Match`, and `Libretto-Request: check` asks whether the action
+ * would be taken, doing nothing. Where a path could name an action of one scene and lie under another scene's address,
+ * the scene whose address is the longer wins.
+ *
+ * `toHTTPHandler(protocol)` is a function the app's own server calls with the context and the request; it answers the
+ * response as plain values, which the app writes, changing its status where it wants, or `undefined` for a path that is
+ * none of the app's, which the app answers itself.
+ */
+import { problem as problemOf, tagOf, versionOfTag } from './http.ts';
+import { isObject } from './json.ts';
+import type { McpOptions } from './mcp.ts';
+import { toOpenAPI } from './shape.ts';
+import { toMCPHandler, type Protocol } from './scenes.ts';
+import type { ActAnswer, CheckAnswer, Json, JsonGroup, ReadAnswer } from './types.ts';
+
+/** A request as the handler is given it. `path` may hold a query, which is not read. Header names are in lower case. */
+export type HTTPRequest = {
+  readonly method: string;
+  readonly path: string;
+  readonly body?: string;
+  readonly headers?: { readonly [name: string]: string | readonly string[] | undefined };
+};
+
+export type HTTPResponse = [status: number, headers: { readonly [name: string]: string }, body: string];
+
+/** The app over HTTP: the response to a request, or undefined where its path is none of the app's. */
+export type HTTPHandler<Context> = (context: Context, request: HTTPRequest) => Promise<HTTPResponse | undefined>;
+
+export type HTTPHandlerOptions = {
+  /**
+   * `true`: the scenes' OpenAPI document is served at `/.libretto/openapi.json`, made from their shapes, and Swagger UI
+   * for it at `/.libretto/api`. A scene with no shape is left out of it.
+   */
+  readonly swagger?: boolean;
+  /** The document's title and version. */
+  readonly info?: { readonly title?: string; readonly version?: string };
+  /**
+   * The Model Context Protocol over HTTP (its Streamable HTTP transport, answering with JSON) at `/.libretto/mcp`, as
+   * `toMCPHandler` with these options: a model's host reaches the app at that address, each message made with the
+   * context the request is given.
+   */
+  readonly mcp?: McpOptions<any>;
+};
+
+const JSON_TYPE = 'application/json';
+const OPENAPI = '/.libretto/openapi.json';
+const SWAGGER_PAGE = '/.libretto/api';
+const MCP = '/.libretto/mcp';
+const SWAGGER = 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14';
+
+/** Swagger UI, loaded from a CDN by this page alone: it reads the document and calls the routes it lists. */
+const swaggerPage = (): string => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API</title>
+<link rel="stylesheet" href="${SWAGGER}/swagger-ui.css">
+</head>
+<body style="margin: 0">
+<div id="swagger"></div>
+<script src="${SWAGGER}/swagger-ui-bundle.js"></script>
+<script>
+fetch('${OPENAPI}').then(response => response.json()).then(spec => {
+  spec.servers = [{ url: location.origin }];
+  SwaggerUIBundle({ spec, dom_id: '#swagger', tryItOutEnabled: true, displayRequestDuration: true, defaultModelsExpandDepth: 0 });
+});
+</script>
+</body>
+</html>
+`;
+
+const header = (request: HTTPRequest, name: string): string | undefined => {
+  const value = request.headers?.[name];
+  return Array.isArray(value) ? value.join(', ') : value as string | undefined;
+};
+
+/** A refusal as HTTP's problem document, its status from its code. */
+const refusal = (answer: JsonGroup): HTTPResponse => {
+  const { status, headers, body } = problemOf(answer);
+  return [status, headers, body];
+};
+
+/** An address's steps: `/` has none, `/orders/7` has `orders` and `7`. */
+const stepsOf = (address: string): string[] => address.split('/').slice(1).filter(step => step !== '');
+
+/** A path's steps, each decoded, or undefined where one cannot be. */
+const decoded = (path: string): string[] | undefined => {
+  try {
+    return stepsOf(path).map(decodeURIComponent);
+  } catch {
+    return undefined;
+  }
+};
+
+/** A protocol over HTTP, as a function the app's own server calls. */
+export function toHTTPHandler<Context>(protocol: Protocol<Context>, options: HTTPHandlerOptions = {}): HTTPHandler<Context> {
+  const mcp = options.mcp === undefined ? undefined : toMCPHandler(protocol, options.mcp);
+
+  /** The scene a path names, and the action's path after its address: the scene whose address is the longest. */
+  const sceneOf = (steps: readonly string[]): { address: string; rest: string[] } | undefined => {
+    let found: { address: string; rest: string[] } | undefined;
+    for (const { address } of protocol.scenes) {
+      const own = stepsOf(address);
+      if (own.length > steps.length || !own.every((step, index) => steps[index] === step)) continue;
+      if (found === undefined || own.length > stepsOf(found.address).length) found = { address, rest: steps.slice(own.length) };
+    }
+    return found;
+  };
+
+  return async (context, request) => {
+    const method = request.method.toUpperCase();
+    const path = request.path.split('?')[0] as string;
+
+    if (path === MCP && mcp !== undefined) {
+      // Nothing is sent to a client unasked, so there is no stream to open.
+      if (method !== 'POST') return [405, { allow: 'POST' }, ''];
+      let message: Json;
+      try {
+        message = JSON.parse(request.body ?? '') as Json;
+      } catch {
+        return [400, { 'content-type': JSON_TYPE }, JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'The body is not JSON.' } })];
+      }
+      const answer = await mcp.handle(context, message);
+      // A notification, or an answer from the client, is taken and needs no answer.
+      return answer === undefined ? [202, {}, ''] : [200, { 'content-type': JSON_TYPE }, JSON.stringify(answer)];
+    }
+    if (options.swagger === true && method === 'GET' && path === OPENAPI) {
+      return [200, { 'content-type': JSON_TYPE }, JSON.stringify(toOpenAPI(await protocol.shape(), options.info), null, 2)];
+    }
+    if (options.swagger === true && method === 'GET' && path === SWAGGER_PAGE) return [200, { 'content-type': 'text/html; charset=utf-8' }, swaggerPage()];
+
+    const steps = decoded(path);
+    if (steps === undefined) return undefined;
+    const found = sceneOf(steps);
+    if (found === undefined) return undefined;
+    const { address, rest } = found;
+
+    // The scene itself: read with a GET.
+    if (rest.length === 0) {
+      if (method !== 'GET') return [405, { allow: 'GET' }, ''];
+      const answer = await protocol.read(context, { address }) as ReadAnswer & JsonGroup;
+      if (typeof answer.version !== 'string') return refusal(answer);
+      return [200, { 'content-type': JSON_TYPE, etag: tagOf(answer.version), 'cache-control': 'private, no-cache' }, JSON.stringify(answer)];
+    }
+
+    // One of its actions: taken, or checked, with a POST. Anything else under a scene's address is not the app's: a
+    // server may serve its own files beside it.
+    if (method !== 'POST') return undefined;
+    let input: unknown;
+    try {
+      input = request.body === undefined || request.body.trim() === '' ? undefined : JSON.parse(request.body);
+    } catch {
+      return refusal({ taken: false, sentence: 'The body is not JSON.', code: 'invalid' });
+    }
+    if (input !== undefined && !isObject(input)) return refusal({ taken: false, sentence: 'The body is the action\'s arguments, a JSON object, or nothing.', code: 'invalid' });
+    const given = input === undefined ? {} : { input: input as JsonGroup };
+    if ((header(request, 'libretto-request') ?? '').trim().toLowerCase() === 'check') {
+      const checked = await protocol.check(context, { address, path: rest, ...given }) as CheckAnswer & JsonGroup;
+      return checked.ok === true ? [200, { 'content-type': JSON_TYPE }, JSON.stringify(checked)] : refusal(checked);
+    }
+    // `If-Match` names the version the client acted on, as an entity tag; `*` names none.
+    const matched = header(request, 'if-match')?.trim();
+    const at = matched === undefined || matched === '*' ? undefined : versionOfTag(matched) ?? matched;
+    const answer = await protocol.act(context, { address, path: rest, ...given, ...(at === undefined ? {} : { at }) }) as ActAnswer & JsonGroup;
+    if (answer.taken !== true) return refusal(answer);
+    return [200, { 'content-type': JSON_TYPE, etag: tagOf(answer.version as string) }, JSON.stringify(answer)];
+  };
+}

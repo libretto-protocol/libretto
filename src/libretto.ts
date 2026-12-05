@@ -4,7 +4,7 @@
  *
  *     const app = libretto(scenes)                 read, act and check
  *     app.toObjects()                              toObjects(app)
- *     app.toHTTPEndpoints({ swagger })             toHTTPEndpoints(app, options)
+ *     app.toHTTPHandler({ swagger })               toHTTPHandler(app, options)
  *     app.toMCPHandler({ name, version })          toMCPHandler(app, options)
  *     app.toMessageHandler()                       toMessageHandler(app)
  *
@@ -15,11 +15,12 @@
 import type { McpBinding, McpOptions } from './mcp.ts';
 import { toMessageHandler, type MessageHandler } from './messages.ts';
 import { toObjects, type Objects } from './objects.ts';
-import { protocolOf, toHTTPEndpoints, toMCPHandler, withTypes, type Endpoint, type HTTPEndpointsOptions, type Protocol, type Scene, type Types } from './scenes.ts';
+import { toHTTPHandler, type HTTPHandler, type HTTPHandlerOptions } from './http-handler.ts';
+import { protocolOf, toMCPHandler, withTypes, type Protocol, type Scene, type Types } from './scenes.ts';
 
 export interface Libretto<Context> extends Protocol<Context> {
   toObjects(): Objects<Context>;
-  toHTTPEndpoints(options?: HTTPEndpointsOptions): { readonly [route: string]: Endpoint<Context> };
+  toHTTPHandler(options?: HTTPHandlerOptions): HTTPHandler<Context>;
   toMCPHandler(options: McpOptions<Context>): McpBinding<Context>;
   toMessageHandler(): MessageHandler<Context>;
 }
@@ -38,7 +39,7 @@ export function libretto<Context>(scenes: readonly Scene<Context>[], options: Li
   return {
     ...protocol,
     toObjects: () => toObjects(protocol),
-    toHTTPEndpoints: options => toHTTPEndpoints(protocol, options),
+    toHTTPHandler: options => toHTTPHandler(protocol, options),
     toMCPHandler: options => toMCPHandler(protocol, options),
     toMessageHandler: () => toMessageHandler(protocol),
   };
