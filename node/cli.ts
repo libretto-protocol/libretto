@@ -9,7 +9,8 @@
  *     libretto preview mcp app.js                  libretto(scenes).toMCPServer(...), on this process's input and output
  *
  * Over HTTP and MCP every request is made with the context given by `--context`, as JSON; `{}` where it is not given.
- * A host with a `/` in it is a Unix domain socket's path, and the port is then not used.
+ * A host with a `/` in it is a Unix domain socket's path, and the port is then not used. Over HTTP, Swagger UI is at
+ * `/.libretto/api`.
  */
 import { start } from 'node:repl';
 import { resolve } from 'node:path';
@@ -91,7 +92,7 @@ else if (door === 'mcp') await app.toMCPServer({ name: 'libretto-preview', versi
 else if (door === 'http') {
   const context = contextOf(values.context);
   const socket = values.host.includes('/');
-  await app.toHTTPServer({ context: () => context, ...(socket ? { socket: values.host } : { host: values.host, port: Number(values.port) }) });
+  await app.toHTTPServer({ context: () => context, swagger: true, ...(socket ? { socket: values.host } : { host: values.host, port: Number(values.port) }) });
   const where = socket ? values.host : `http://${values.host}:${values.port}`;
-  process.stderr.write(`${app.scenes.map(each => each.address).join(', ')} on ${where}\n`);
+  process.stderr.write(`${app.scenes.map(each => each.address).join(', ')} on ${where}\nSwagger UI: ${where}/.libretto/api\n`);
 } else fail(`There is no door called ${door}: protocol, objects, http and mcp are.`);

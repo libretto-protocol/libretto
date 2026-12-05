@@ -9,12 +9,12 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { libretto as librettoOf, type Libretto as Base } from '../src/libretto.ts';
 import type { McpOptions } from '../src/mcp.ts';
-import { toHTTPEndpoints, toMCPHandler, type Protocol, type Scene } from '../src/scenes.ts';
+import { toHTTPEndpoints, toMCPHandler, type HTTPEndpointsOptions, type Protocol, type Scene } from '../src/scenes.ts';
 import { serveStdio, type StdioOptions } from './stdio.ts';
 
 export * from '../src/index.ts';
 
-export type HTTPServerOptions<Context> = {
+export type HTTPServerOptions<Context> = HTTPEndpointsOptions & {
   /** The context a request is made with: who is asking, from its headers, say. */
   readonly context: (request: IncomingMessage) => Context | Promise<Context>;
   /** Where it listens: a port, on `host`, which is `127.0.0.1` where it is not given; or a Unix domain socket's path. */
@@ -29,7 +29,7 @@ export type HTTPServerOptions<Context> = {
  */
 export function toHTTPServer<Context>(protocol: Protocol<Context>, options: HTTPServerOptions<Context>): Promise<Server> {
   if ((options.port === undefined) === (options.socket === undefined)) throw new Error('Give a port or a socket, and not both.');
-  const endpoints = toHTTPEndpoints(protocol);
+  const endpoints = toHTTPEndpoints(protocol, options);
   const server = createServer(async (req, res) => {
     const endpoint = endpoints[`${req.method} ${(req.url ?? '/').split('?')[0]}`];
     if (endpoint === undefined) return res.writeHead(404).end();

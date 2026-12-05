@@ -1,0 +1,298 @@
+/**
+ * A scene's shape, known ahead: the JSON Schema of its tree, and its actions, each by its path. It is found by running
+ * the scene's handler once on an example of its context, made from the context's JSON Schema, with one row in every
+ * list. So a scene has a shape when it says its context's schema, and when it keeps two rules:
+ *
+ * - a member is always the same kind: an action is always an action (off where it cannot be done), a group always a
+ *   group, a list always a list; `null` stands for anything that is not there now;
+ * - what a handler reads that changes from request to request comes in through its context.
+ *
+ * Every list of the example has two rows, so that what a handler works out from them is not one of their values.
+ *
+ * A value passed from the context as it is takes the schema the context gives it, its title and description too: each
+ * leaf of the example has a value of its own (a string such as "order.items[].name#3", a number no other leaf has), so
+ * a value in the tree that is one of them is known for which. Another value has its type from what it is, or the
+ * schema a `state(value, schema)` gives it.
+ *
+ * Every tree a scene builds is then held to its shape (`fitsSkeleton`): a member of another kind, or one missing, is
+ * the scene breaking the first rule, and is said as an error.
+ */
+import { Action, Named, Raw, State, type Built, type BuiltGroup } from './build.ts';
+import type { Json, JsonGroup } from './types.ts';
+
+/** An action as the shape knows it. `path` is its path, `null` where a row's `id` is. */
+export type ActionShape = {
+  readonly path: readonly (string | null)[];
+  readonly title?: string;
+  readonly description?: string;
+  readonly input?: JsonGroup;
+  readonly output?: JsonGroup | boolean;
+  readonly effect?: string;
+};
+
+/** A scene's shape: its tree's schema and its actions by key (`items[].remove`), or why it has none. */
+export type SceneShape = {
+  readonly name: string;
+  readonly address: string;
+  readonly tree?: JsonGroup;
+  readonly actions?: { readonly [key: string]: ActionShape };
+  readonly unknown?: string;
+};
+
+/** What each path of a tree is. A row's members are under `[]`: `items[].remove`. */
+export type Kind = 'value' | 'null' | 'group' | 'list' | 'action' | 'link' | 'part';
+export type Skeleton = ReadonlyMap<string, Kind>;
+
+type Traced = Map<string, JsonGroup | null>;
+const keyOf = (value: Json): string => `${typeof value}:${String(value)}`;
+
+/**
+ * An example of a schema, each leaf with a value of its own where it can be, which `traced` remembers with its schema.
+ * A value two leaves share is remembered for neither.
+ */
+export function exampleOf(schema: JsonGroup, traced: Traced = new Map(), path = ''): Json {
+  const remember = (value: Json): Json => {
+    const key = keyOf(value);
+    traced.set(key, traced.has(key) ? null : schema);
+    return value;
+  };
+  if (schema.$ref !== undefined) throw new Error(`The context's schema has a $ref at ${path || 'its top'}: give the schema whole.`);
+  if (schema.const !== undefined) return schema.const as Json;
+  if (Array.isArray(schema.enum) && schema.enum.length > 0) return remember(schema.enum[0] as Json);
+  const either = (schema.oneOf ?? schema.anyOf) as JsonGroup[] | undefined;
+  if (Array.isArray(either) && either.length > 0) return exampleOf(either[0] as JsonGroup, traced, path);
+  const types = Array.isArray(schema.type) ? schema.type as string[] : [schema.type as string | undefined];
+  const type = types.find(each => each !== 'null') ?? types[0];
+  if (type === 'object' || (type === undefined && schema.properties !== undefined)) {
+    const out: { [key: string]: Json } = {};
+    const properties = (schema.properties ?? {}) as { readonly [key: string]: JsonGroup };
+    for (const key of Object.keys(properties)) out[key] = exampleOf(properties[key] as JsonGroup, traced, path === '' ? key : `${path}.${key}`);
+    return out;
+  }
+  // Two rows, so that what is worked out from them, such as a sum, is not one of their own values.
+  if (type === 'array') return [0, 1].map(() => exampleOf((schema.items ?? {}) as JsonGroup, traced, `${path}[]`));
+  if (type === 'string') return remember(`${path === '' ? 'value' : path}#${traced.size}`);
+  if (type === 'integer') return remember(1000001 + traced.size);
+  if (type === 'number') return remember(1000001.5 + traced.size);
+  if (type === 'boolean') return false;
+  return null;
+}
+
+const inferred = (value: Json): JsonGroup =>
+  value === null ? { type: 'null' }
+  : typeof value === 'number' ? { type: Number.isInteger(value) ? 'integer' : 'number' }
+  : typeof value === 'boolean' ? { type: 'boolean' }
+  : typeof value === 'string' ? { type: 'string' }
+  : {};
+
+/** The schema of a value: the context's, where it came from there as it is, or its type. */
+const leaf = (value: Json, traced: Traced): JsonGroup => {
+  const from = value === null || typeof value === 'object' ? undefined : traced.get(keyOf(value));
+  return from ?? inferred(value);
+};
+
+/** A tree's shape: the schema of the tree as it is written, and its actions. */
+export function shapeOfTree(tree: BuiltGroup, traced: Traced): { tree: JsonGroup; actions: { [key: string]: ActionShape } } {
+  const actions: { [key: string]: ActionShape } = {};
+
+  const schemaOf = (node: Built | undefined, key: string, path: (string | null)[]): JsonGroup => {
+    if (node instanceof State) {
+      const value = node.value;
+      const base = value !== null && typeof value === 'object' ? schemaOf(value, key, path) : leaf(value, traced);
+      return { ...base, ...node.schema };
+    }
+    if (node instanceof Action) {
+      const shape: ActionShape = {
+        path,
+        ...(node.title === undefined ? {} : { title: node.title }),
+        ...(node.description === undefined ? {} : { description: node.description }),
+        ...(node.input === undefined ? {} : { input: node.input }),
+        ...(node.output === undefined ? {} : { output: node.output }),
+        ...(node.effect === undefined ? {} : { effect: node.effect }),
+      };
+      actions[key] = shape;
+      return {
+        type: 'object',
+        ...(node.description === undefined ? {} : { description: node.description }),
+        properties: {
+          $: { const: 'action' },
+          ...(node.title === undefined ? {} : { title: { const: node.title } }),
+          ...(node.description === undefined ? {} : { description: { const: node.description } }),
+          ...(node.input === undefined ? {} : { input: { type: 'object', description: 'The schema of its arguments.' } }),
+          ...(node.effect === undefined ? {} : { effect: { const: node.effect } }),
+          off: { type: 'string', description: 'Why it cannot be done now, where it cannot.' },
+        },
+        required: ['$'],
+      };
+    }
+    if (node instanceof Named) {
+      if (node.name === 'link') return { type: 'object', properties: { $: { const: 'link' }, to: { const: node.members.to as Json } }, required: ['$', 'to'] };
+      const members = schemaOf(node.members, key, path);
+      return { ...members, properties: { $: { const: node.name }, ...(members.properties as JsonGroup) }, required: ['$', ...(members.required as string[])] };
+    }
+    if (node instanceof Raw) return {};
+    if (Array.isArray(node)) return { type: 'array', items: node.length === 0 ? {} : schemaOf(node[0] as Built, `${key}[]`, [...path, null]) };
+    if (node !== null && typeof node === 'object') {
+      const properties: { [key: string]: JsonGroup } = {};
+      for (const name of Object.keys(node)) {
+        const member = (node as BuiltGroup)[name];
+        if (member !== undefined) properties[name] = schemaOf(member, key === '' ? name : `${key}.${name}`, [...path, name]);
+      }
+      return { type: 'object', properties, required: Object.keys(properties) };
+    }
+    return leaf(node as Json, traced);
+  };
+
+  return { tree: schemaOf(tree, '', []), actions };
+}
+
+/** What each path of a tree is, rows under `[]`. */
+export function skeletonOf(tree: BuiltGroup): Map<string, Kind> {
+  const found = new Map<string, Kind>();
+  const walk = (node: Built | undefined, key: string): void => {
+    if (node === undefined) return;
+    const kind: Kind = node === null ? 'null'
+      : node instanceof State ? (node.value === null ? 'null' : 'value')
+      : node instanceof Action ? 'action'
+      : node instanceof Named ? (node.name === 'link' ? 'link' : 'part')
+      : node instanceof Raw ? 'value'
+      : Array.isArray(node) ? 'list'
+      : typeof node === 'object' ? 'group'
+      : 'value';
+    if (key !== '') found.set(key, kind);
+    if (Array.isArray(node)) for (const item of node) walk(item as Built, `${key}[]`);
+    else if (node instanceof Named && node.name !== 'link') walk(node.members, key);
+    else if (kind === 'group') for (const name of Object.keys(node as BuiltGroup)) walk((node as BuiltGroup)[name], key === '' ? name : `${key}.${name}`);
+  };
+  walk(tree, '');
+  return found;
+}
+
+/**
+ * Whether a tree keeps the kinds of its shape: each member of the same kind as in the shape, or `null`; each member
+ * of the shape there, but in a row, which an empty list has none of, or under a member that is `null`.
+ */
+export function fitsSkeleton(tree: BuiltGroup, shape: Skeleton): string | undefined {
+  const built = skeletonOf(tree);
+  for (const [key, kind] of built) {
+    const expected = shape.get(key);
+    if (expected === undefined) return `${key} is not in the scene's shape.`;
+    if (kind !== expected && kind !== 'null' && expected !== 'null') return `${key} is ${article(kind)} here, and ${article(expected)} in the scene's shape: a member is always the same kind.`;
+  }
+  for (const key of shape.keys()) {
+    if (key.includes('[]') || built.has(key)) continue;
+    const steps = key.split('.');
+    const underNull = steps.some((_, index) => index > 0 && built.get(steps.slice(0, index).join('.')) === 'null');
+    if (!underNull) return `${key} is missing here, and in the scene's shape: a member is always there, null where it has nothing.`;
+  }
+  return undefined;
+}
+
+const article = (kind: Kind): string => kind === 'value' ? 'a value' : kind === 'null' ? 'null' : kind === 'action' ? 'an action' : `a ${kind}`;
+
+/** An example of an action's arguments, for a document: a plain value for each, not traced. */
+const plainExample = (schema: JsonGroup): Json => {
+  if (schema.default !== undefined) return schema.default as Json;
+  if (schema.const !== undefined) return schema.const as Json;
+  if (Array.isArray(schema.enum) && schema.enum.length > 0) return schema.enum[0] as Json;
+  const type = Array.isArray(schema.type) ? (schema.type as string[]).find(each => each !== 'null') : schema.type as string | undefined;
+  if (type === 'object' || schema.properties !== undefined) {
+    const out: { [key: string]: Json } = {};
+    const properties = (schema.properties ?? {}) as { readonly [key: string]: JsonGroup };
+    for (const key of Object.keys(properties)) out[key] = plainExample(properties[key] as JsonGroup);
+    return out;
+  }
+  if (type === 'array') return [];
+  if (type === 'string') return 'string';
+  if (type === 'integer' || type === 'number') return typeof schema.minimum === 'number' ? schema.minimum : 0;
+  if (type === 'boolean') return false;
+  return null;
+};
+
+const PROBLEM = {
+  type: 'object',
+  properties: {
+    sentence: { type: 'string' },
+    code: { type: 'string' },
+    status: { type: 'integer' },
+    issues: { type: 'object', additionalProperties: { type: 'string' } },
+  },
+  required: ['sentence'],
+};
+const problemOf = (description: string): JsonGroup => ({ description, content: { 'application/problem+json': { schema: PROBLEM } } });
+
+/**
+ * The OpenAPI document of scenes' shapes (OpenAPI 3.1): for each scene with a shape, a `GET` that reads it and a
+ * `POST` that takes one of its actions, or checks it. A scene with no shape is left out, and the document says so.
+ */
+export function toOpenAPI(shapes: readonly SceneShape[], info: { readonly title?: string; readonly version?: string } = {}): JsonGroup {
+  const paths: { [address: string]: JsonGroup } = {};
+  const left = shapes.filter(each => each.tree === undefined);
+  for (const shape of shapes) {
+    if (shape.tree === undefined) continue;
+    const actions = Object.entries(shape.actions ?? {});
+    const bodies = actions.map(([key, action]) => ({
+      title: key,
+      ...(action.description === undefined ? {} : { description: action.description }),
+      type: 'object',
+      properties: {
+        path: {
+          type: 'array',
+          prefixItems: action.path.map(step => step === null ? { type: 'string', description: 'The row\'s id.' } : { const: step }),
+          items: false,
+        },
+        ...(action.input === undefined ? {} : { input: action.input }),
+      },
+      required: action.input !== undefined && Array.isArray(action.input.required) && action.input.required.length > 0 ? ['path', 'input'] : ['path'],
+    }));
+    const examples: { [key: string]: JsonGroup } = {};
+    for (const [key, action] of actions) {
+      examples[key] = {
+        summary: action.title ?? action.description ?? key,
+        value: { path: action.path.map(step => step ?? 'id'), ...(action.input === undefined ? {} : { input: plainExample(action.input) }) },
+      };
+    }
+    paths[shape.address] = {
+      get: {
+        operationId: `read-${shape.name}`,
+        summary: `Reads ${shape.name}.`,
+        responses: {
+          200: {
+            description: 'The scene, and its version.',
+            content: { 'application/json': { schema: { type: 'object', properties: { version: { type: 'string' }, tree: shape.tree }, required: ['version', 'tree'] } } },
+          },
+        },
+      },
+      ...(actions.length === 0 ? {} : {
+        post: {
+          operationId: `act-${shape.name}`,
+          summary: `Takes one of ${shape.name}'s actions, or checks it.`,
+          parameters: [
+            { name: 'If-Match', in: 'header', required: false, description: 'The version acted on: a scene that has changed since is refused.', schema: { type: 'string' } },
+            { name: 'Libretto-Request', in: 'header', required: false, description: '`check` says whether the action would be taken, and does nothing.', schema: { type: 'string', enum: ['act', 'check'] } },
+          ],
+          requestBody: { required: true, content: { 'application/json': { schema: { oneOf: bodies }, examples } } },
+          responses: {
+            200: {
+              description: 'Taken, or for a check, it would be.',
+              content: { 'application/json': { schema: { type: 'object', properties: { taken: { type: 'boolean' }, ok: { type: 'boolean' }, version: { type: 'string' }, value: {} } } } },
+            },
+            404: problemOf('There is no such action now.'),
+            409: problemOf('The action is off now, and says why.'),
+            412: problemOf('The scene has changed since the version acted on.'),
+            422: problemOf('The arguments do not fit.'),
+          },
+        },
+      }),
+    };
+  }
+  return {
+    openapi: '3.1.0',
+    info: {
+      title: info.title ?? 'Libretto app',
+      version: info.version ?? '0',
+      ...(left.length === 0 ? {} : { description: `Left out, with no shape known ahead: ${left.map(each => `${each.address} (${each.unknown})`).join('; ')}.` }),
+    },
+    paths,
+  };
+}

@@ -23,6 +23,7 @@ import { mcp, type McpBinding, type McpOptions } from './mcp.ts';
 import { isObject } from './json.ts';
 import type { ActAnswer, ActRequest, CheckAnswer, CheckRequest, Issues, Json, JsonGroup, NotTaken, Path, ReadAnswer, ReadRequest } from './types.ts';
 import { versionOf } from './version.ts';
+import { exampleOf, fitsSkeleton, shapeOfTree, skeletonOf, toOpenAPI, type SceneShape, type Skeleton } from './shape.ts';
 
 /**
  * What a handler gives: a tree as it is built (build.ts), with two short forms. A function is an action that takes no
@@ -92,14 +93,51 @@ export interface Protocol<Context> {
   act(context: Context, request: ActRequest): Promise<ActAnswer>;
   check(context: Context, request: CheckRequest): Promise<CheckAnswer>;
   readonly scenes: readonly SceneOf[];
+  /** Each scene's shape, known ahead (shape.ts), or why it has none. */
+  shape(): Promise<readonly SceneShape[]>;
 }
 
-/** A scene's tree, built and written, with its version. */
-async function build<Context>(scene: Scene<Context>, context: Context): Promise<{ tree: BuiltGroup; json: JsonGroup; version: string }> {
-  const tree = long(await scene.handler(context), '') as BuiltGroup;
+/** A tree as written, which must be Libretto's. */
+function written(scene: Scene<any>, tree: BuiltGroup): JsonGroup {
   const json = toJson(tree) as JsonGroup;
   const problems = check(json);
   if (problems.length > 0) throw new Error(`The scene ${scene.name} built a tree that is not Libretto's: ${problems.join(' ')}`);
+  return json;
+}
+
+/** Each scene's shape, found once: by its handler run on an example of its context. */
+const shapes = new WeakMap<Scene<any>, Promise<{ shape: SceneShape; skeleton?: Skeleton }>>();
+
+function shapeOf<Context>(scene: Scene<Context>): Promise<{ shape: SceneShape; skeleton?: Skeleton }> {
+  let found = shapes.get(scene);
+  if (found === undefined) {
+    found = (async () => {
+      const { name, address } = scene;
+      if (scene.context === undefined) return { shape: { name, address, unknown: 'it says no schema of its context' } };
+      try {
+        const traced = new Map<string, JsonGroup | null>();
+        const example = exampleOf(scene.context, traced) as Context;
+        const tree = long(await scene.handler(example), '') as BuiltGroup;
+        written(scene, tree);
+        return { shape: { name, address, ...shapeOfTree(tree, traced) }, skeleton: skeletonOf(tree) };
+      } catch (error) {
+        return { shape: { name, address, unknown: `its handler failed on an example of its context: ${error instanceof Error ? error.message : String(error)}` } };
+      }
+    })();
+    shapes.set(scene, found);
+  }
+  return found;
+}
+
+/** A scene's tree, built and written, with its version. A scene with a shape is held to it. */
+async function build<Context>(scene: Scene<Context>, context: Context): Promise<{ tree: BuiltGroup; json: JsonGroup; version: string }> {
+  const tree = long(await scene.handler(context), '') as BuiltGroup;
+  const json = written(scene, tree);
+  if (scene.context !== undefined) {
+    const { skeleton } = await shapeOf(scene);
+    const problem = skeleton === undefined ? undefined : fitsSkeleton(tree, skeleton);
+    if (problem !== undefined) throw new Error(`The scene ${scene.name} built a tree that does not keep its shape: ${problem}`);
+  }
   return { tree, json, version: versionOf(json) };
 }
 
@@ -134,6 +172,8 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
 
   return {
     scenes: scenes.map(({ name, address }) => ({ name, address })),
+
+    shape: async () => Promise.all(scenes.map(async each => (await shapeOf(each)).shape)),
 
     async read(context, request) {
       const found = byAddress.get(request.address);
@@ -182,12 +222,53 @@ const refusal = (answer: JsonGroup): EndpointResponse => {
   return [status, headers, body];
 };
 
+export type HTTPEndpointsOptions = {
+  /**
+   * `true`: the scenes' OpenAPI document is served at `/.libretto/openapi.json`, made from their shapes, and Swagger UI
+   * for it at `/.libretto/api`. A scene with no shape is left out of it.
+   */
+  readonly swagger?: boolean;
+  /** The document's title and version. */
+  readonly info?: { readonly title?: string; readonly version?: string };
+};
+
+const OPENAPI = '/.libretto/openapi.json';
+const SWAGGER_PAGE = '/.libretto/api';
+const SWAGGER = 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14';
+
+/** Swagger UI, loaded from a CDN by this page alone: it reads the document and calls the endpoints it lists. */
+const swaggerPage = (): string => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API</title>
+<link rel="stylesheet" href="${SWAGGER}/swagger-ui.css">
+</head>
+<body style="margin: 0">
+<div id="swagger"></div>
+<script src="${SWAGGER}/swagger-ui-bundle.js"></script>
+<script>
+fetch('${OPENAPI}').then(response => response.json()).then(spec => {
+  spec.servers = [{ url: location.origin }];
+  SwaggerUIBundle({ spec, dom_id: '#swagger', tryItOutEnabled: true, displayRequestDuration: true, defaultModelsExpandDepth: 0 });
+});
+</script>
+</body>
+</html>
+`;
+
 /**
  * A protocol's endpoints over HTTP: `GET` reads a scene, `POST` takes one of its actions, or checks it where the header
  * `Libretto-Request: check` says so. Keyed by method and address, such as `GET /increment`.
  */
-export function toHTTPEndpoints<Context>(protocol: Protocol<Context>): { readonly [route: string]: Endpoint<Context> } {
+export function toHTTPEndpoints<Context>(protocol: Protocol<Context>, options: HTTPEndpointsOptions = {}): { readonly [route: string]: Endpoint<Context> } {
   const endpoints: { [route: string]: Endpoint<Context> } = {};
+
+  if (options.swagger === true) {
+    endpoints[`GET ${OPENAPI}`] = async () => [200, { 'content-type': JSON_TYPE }, JSON.stringify(toOpenAPI(await protocol.shape(), options.info), null, 2)];
+    endpoints[`GET ${SWAGGER_PAGE}`] = async () => [200, { 'content-type': 'text/html; charset=utf-8' }, swaggerPage()];
+  }
 
   for (const { address } of protocol.scenes) {
     endpoints[`GET ${address}`] = async context => {
