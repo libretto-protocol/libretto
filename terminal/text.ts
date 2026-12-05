@@ -205,7 +205,8 @@ export const terminalPresenter: TerminalPresenter = p => {
     });
     if (node.length === 0) out.push(`  ${p.style('dim', 'none')}`);
     if (offered.size > 0) {
-      out.push(`  ${p.style('dim', 'For any row, by its number or id:')}`);
+      // A space, not an empty line: it reads as blank, and the list stays one block for the session's changes.
+      out.push(' ', `  ${p.style('dim', 'For any row, by its number or id:')}`);
       for (const { action, typed, rows: having, off } of offered.values()) {
         const notes: string[] = [];
         if (having.length < node.length) notes.push(`only ${having.length === 1 ? 'row' : 'rows'} ${having.join(', ')}`);
