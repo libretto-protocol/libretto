@@ -2,6 +2,7 @@
   "name": "@viliai/libretto",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
   "repository": "github:viliai/libretto",
   "description": "The reference library of Libretto, version 0: a scene as one tree of state and actions.",
   "type": "module",

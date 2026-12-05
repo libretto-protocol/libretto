@@ -18,7 +18,7 @@ The design comes from Vili, a platform of apps, in whose engine it was worked ou
 - [bindings/webmcp.md](bindings/webmcp.md): how a page that shows a scene offers its actions as tools to an agent in the browser.
 - [bindings/mcp.md](bindings/mcp.md): how the requests travel over the Model Context Protocol, so that a model reads a scene and acts in it.
 
-The library is to be published as `@viliai/libretto` on npm, from [github.com/viliai/libretto](https://github.com/viliai/libretto). Not here yet: a licence, and the publishing itself.
+The library is to be published as `@viliai/libretto` on npm, from [github.com/viliai/libretto](https://github.com/viliai/libretto). It is licensed under the [Apache License 2.0](LICENSE), the specification as well as the code. Not here yet: the publishing itself.
 
 ## Every door, on one page
 

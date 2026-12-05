@@ -22,7 +22,7 @@ Each on 4 December 2026.
 10. **An action keeps its title** in the tree.
 11. **The draft's own choices are adopted wherever its writer was confident,** and only those its writer was torn on come back to the author.
 12. **The name is Libretto, published as `@viliai/libretto`** on npm, from `github.com/viliai/libretto` (decided 5 December 2026). The scope keeps it apart from an open-source toolkit for browser automation with AI agents that is also called Libretto. The media type's working name, `application/vnd.libretto+json`, is still to be settled before it is registered.
-13. **The licence is decided later,** before publishing. Until then the repository has none.
+13. **The licence is Apache-2.0** (decided 5 December 2026), for the library and the specification alike, in `LICENSE`. Its grant of patents is what a second implementer's lawyers ask about, and it gives no right to the names.
 14. **The repository names Vili** as where the design comes from.
 15. **A line says that a model said it** (spec 7.1): `ai`, in the talk for every app, so any face and any seat can tell.
 
@@ -161,7 +161,7 @@ Each is out of version 0 on purpose. What would settle it is said.
 
 ## 4. Waiting for the author
 
-The licence (decision 13) is to be chosen before anything is published.
+Nothing is waiting now.
 
 ## 5. Work to do
 
