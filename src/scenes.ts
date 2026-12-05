@@ -62,7 +62,7 @@ export type SceneOptions = {
   readonly inputs?: { readonly [key: string]: JsonGroup };
 };
 
-const NAME = /^[a-z0-9-]+(\/[a-z0-9-]+)*$/;
+const NAME = /^[A-Za-z0-9-]+(\/[A-Za-z0-9-]+)*$/;
 
 /** The name of the scene at the app's root. */
 const HOME = 'home';
@@ -78,7 +78,7 @@ export class Scene<Context = any> {
   readonly inputs: { readonly [key: string]: JsonGroup };
 
   constructor(name: string, handler: Handler<Context>, options: SceneOptions = {}) {
-    if (!NAME.test(name)) throw new Error(`A scene's name is words of a-z, 0-9 and "-", joined by "/": ${JSON.stringify(name)} is not.`);
+    if (!NAME.test(name)) throw new Error(`A scene's name is words of A-Z, a-z, 0-9 and "-", joined by "/": ${JSON.stringify(name)} is not.`);
     const address = options.address ?? (name === HOME ? '/' : `/${name}`);
     if (options.context !== undefined && (options.context === null || typeof options.context !== 'object' || Array.isArray(options.context))) throw new Error('A scene\'s context is a JSON Schema, an object.');
     this.name = name;

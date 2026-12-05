@@ -22,6 +22,7 @@
  * the input's arguments) takes the action at that path, `data-set` sets a field, and `data-to` opens a link. A
  * renderer that draws its own controls uses the same attributes.
  */
+import { at } from '../src/path.ts';
 import { apply } from '../src/apply.ts';
 import { get, isList, isObject, keysOf, kindOf, partName } from '../src/json.ts';
 import type { ActAnswer, Change, Json, JsonGroup, Path } from '../src/types.ts';
@@ -140,9 +141,10 @@ function argumentsOf(input: Json | undefined): Array<{ name: string; schema: Sch
 }
 
 /** An input for one argument, by its schema: a choice, a checkbox, a number or text. */
-function controlOf(name: string, schema: Schema, required: boolean, value?: Json): HTMLElement {
+function controlOf(name: string, schema: Schema, required: boolean, liveValue?: Json): HTMLElement {
   const type = schema.type;
-  const shown = value === undefined ? {} : { 'data-value': true };
+  const value = liveValue === undefined ? schema.default : liveValue;
+  const shown = liveValue === undefined ? {} : { 'data-value': true };
   if (isList(schema.enum)) {
     const select = h('select', { name, 'data-type': typeof schema.enum[0] === 'number' ? 'number' : 'string', required, ...shown });
     if (!required) select.append(h('option', { value: '' }, ''));
@@ -375,11 +377,15 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
   const take = async (path: Path, input?: JsonGroup, form?: HTMLFormElement): Promise<void> => {
     if (options.act === undefined) return;
     const key = pathText(path);
+    const isComposer = form !== undefined && path.at(-1) === 'say' && partName(at(tree, path.slice(0, -1)) ?? null) === 'talk';
     pending.add(key);
     redraw();
     try {
       const answer = await options.act(path, input) as ActAnswer & JsonGroup;
-      if (answer.taken === true) { refusals.delete(key); form?.reset(); } else refusals.set(key, answer);
+      if (answer.taken === true) {
+        refusals.delete(key);
+        if (isComposer) form.reset();
+      } else refusals.set(key, answer);
     } catch (error) {
       refusals.set(key, { sentence: error instanceof Error ? error.message : String(error) });
     } finally {

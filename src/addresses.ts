@@ -50,8 +50,8 @@ export const isTemplate = (address: string): boolean => words(address).some(step
 /** Normalize the schemas declared by a library scene, giving each placeholder its own schema. */
 export function schemasOf(address: string, given: ParamSchemas = {}): ParamSchemas {
   const route = routeOf(address);
-  if (words(address).some(step => !PARAM.test(step) && !/^[a-z0-9-]+$/.test(step))) {
-    throw new Error(`Invalid scene address ${JSON.stringify(address)}. Use lower-case words or whole segments like "{number}".`);
+  if (words(address).some(step => !PARAM.test(step) && !/^[A-Za-z0-9-]+$/.test(step))) {
+    throw new Error(`Invalid scene address ${JSON.stringify(address)}. Use letters, digits and hyphens, or whole segments like "{number}".`);
   }
   if (!isObject(given)) throw new Error('Scene address parameter schemas must be an object.');
   const names = paramNames(route);

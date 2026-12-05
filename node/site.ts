@@ -4,7 +4,8 @@
  */
 import { readFile } from 'node:fs/promises';
 import { stripTypeScriptTypes } from 'node:module';
-import { app as counter } from '../examples/counter/server.ts';
+import counterScenes from '../examples/counter/app.ts';
+import counterTypes from '../examples/counter/app.types.json' with { type: 'json' };
 import { app as order } from '../examples/shop/server.ts';
 import { http, libretto, messages, type HTTPHandler, type HTTPResponse, type Libretto } from './index.ts';
 import { httpServerOf } from './http-server.ts';
@@ -63,6 +64,7 @@ const site: HTTPHandler<Seat> = async (_seat, request) => {
   return undefined;
 };
 
+const counter = await libretto<Seat>(counterScenes, { types: counterTypes });
 const handlers = [await showcase('counter', counter), await showcase('order', order), site];
 httpServerOf(() => handlers, request => ({
   door: request.headers?.['showcase-door'] === 'presenter' ? 'Humans · Default presenter' : 'Messages',

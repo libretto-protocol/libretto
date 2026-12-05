@@ -11,7 +11,7 @@
     },
     "inputs": {}
   },
-  "increment": {
+  "counterOne": {
     "inputs": {
       "increment": {
         "type": "object",
@@ -24,18 +24,16 @@
       }
     }
   },
-  "decrement": {
+  "counterTwo": {
     "inputs": {
       "decrement": {
         "type": "object",
         "properties": {
           "step": {
-            "type": "number"
+            "type": "number",
+            "default": 1
           }
-        },
-        "required": [
-          "step"
-        ]
+        }
       }
     }
   }
