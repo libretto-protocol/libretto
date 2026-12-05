@@ -2,8 +2,9 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "lib": ["ES2022", "ESNext.Array"],
-    "types": ["node"]
+    "types": ["node"],
+    "resolveJsonModule": true
   },
   "exclude": [],
-  "include": [".", "../examples/**/http.ts", "../examples/**/stdio.ts", "../examples/**/server.ts", "../examples/counter/app.ts"]
+  "include": [".", "../examples/**/http.ts", "../examples/**/stdio.ts", "../examples/**/server.ts", "../examples/counter/app.ts", "../examples/counter/standalone.ts"]
 }

@@ -50,7 +50,7 @@ export type SceneOptions = {
   readonly context?: JsonGroup;
   /**
    * The input schemas of actions written as functions that take arguments, by key (`increment`, `items[].rename`): such
-   * a function is then the action with that input. The generator (node/types.ts) finds them in the app's code.
+   * a function is then the action with that input. The generator (node/generator.ts) finds them in the app's code.
    */
   readonly inputs?: { readonly [key: string]: JsonGroup };
 };
@@ -122,6 +122,21 @@ function long(node: Node | undefined, key: string, inputs: Inputs): Built | unde
   const group: { [key: string]: Built | undefined } = {};
   for (const name of Object.keys(node)) group[name] = long((node as Tree)[name], key === '' ? name : `${key}.${name}`, inputs);
   return group;
+}
+
+/** What an app's code says of a scene's types (node/generator.ts): its context's schema and its actions' inputs. */
+export type SceneTypes = { readonly context?: JsonGroup; readonly inputs?: { readonly [key: string]: JsonGroup } };
+/** The types of an app's scenes, by scene name. */
+export type Types = { readonly [name: string]: SceneTypes };
+
+/** Scenes with the types their code says. A scene's own schemas win over these. */
+export function withTypes<Context>(scenes: readonly Scene<Context>[], types: Types): Scene<Context>[] {
+  return scenes.map(each => {
+    const found = types[each.name];
+    if (found === undefined) return each;
+    const context = each.context ?? found.context;
+    return new Scene(each.name, each.handler, { address: each.address, ...(context === undefined ? {} : { context }), inputs: { ...found.inputs, ...each.inputs } });
+  });
 }
 
 /** A scene as a protocol knows it: its name and its address. */

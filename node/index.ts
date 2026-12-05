@@ -7,7 +7,7 @@
  *     await app.toMCPServer({ name, version, context })   toMCPServer(app, options)
  */
 import { createServer, type IncomingMessage, type Server } from 'node:http';
-import { libretto as librettoOf, type Libretto as Base } from '../src/libretto.ts';
+import { libretto as librettoOf, type Libretto as Base, type LibrettoOptions } from '../src/libretto.ts';
 import type { McpOptions } from '../src/mcp.ts';
 import { toHTTPEndpoints, toMCPHandler, type HTTPEndpointsOptions, type Protocol, type Scene } from '../src/scenes.ts';
 import { serveStdio, type StdioOptions } from './stdio.ts';
@@ -69,8 +69,8 @@ export interface Libretto<Context> extends Base<Context> {
 }
 
 /** An app's protocol, from its scenes, with its doors as methods, those that open a server too. */
-export function libretto<Context>(scenes: readonly Scene<Context>[]): Libretto<Context> {
-  const app = librettoOf(scenes);
+export function libretto<Context>(scenes: readonly Scene<Context>[], options: LibrettoOptions = {}): Libretto<Context> {
+  const app = librettoOf(scenes, options);
   return {
     ...app,
     toHTTPServer: options => toHTTPServer(app, options),

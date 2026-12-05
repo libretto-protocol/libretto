@@ -11,12 +11,13 @@
  * its schema says the default, and it is not required.
  */
 import ts from 'typescript-6';
+import type { SceneTypes, Types } from '../src/scenes.ts';
 import type { Json, JsonGroup } from '../src/types.ts';
 
-export type SceneTypes = { readonly context?: JsonGroup; readonly inputs: { readonly [key: string]: JsonGroup } };
+export type { SceneTypes, Types };
 
 /** The types of the scenes in `file` and the app's files it imports, by scene name. */
-export function typesOf(file: string): { readonly [name: string]: SceneTypes } {
+export function typesOf(file: string): Types {
   const program = ts.createProgram([file], {
     allowJs: true,
     noEmit: true,

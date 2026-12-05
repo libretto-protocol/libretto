@@ -43,7 +43,8 @@
     "./web/present": "./web/present.ts",
     "./web/terminal": "./web/terminal.ts",
     "./types": "./src/types.ts",
-    "./conformance": "./src/conformance.ts"
+    "./conformance": "./src/conformance.ts",
+    "./generator": "./node/generator.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p test/tsconfig.json && tsc -p node/tsconfig.json && tsc -p web/tsconfig.json",

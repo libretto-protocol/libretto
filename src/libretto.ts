@@ -7,11 +7,13 @@
  *     app.toHTTPEndpoints({ swagger })             toHTTPEndpoints(app, options)
  *     app.toMCPHandler({ name, version })          toMCPHandler(app, options)
  *
+ * `libretto(scenes, { types })` gives the scenes the types their code says (`libretto types`).
+ *
  * Under Node, `libretto` also has the doors that open a server (node/index.ts).
  */
 import type { McpBinding, McpOptions } from './mcp.ts';
 import { toObjects, type Objects } from './objects.ts';
-import { protocolOf, toHTTPEndpoints, toMCPHandler, type Endpoint, type HTTPEndpointsOptions, type Protocol, type Scene } from './scenes.ts';
+import { protocolOf, toHTTPEndpoints, toMCPHandler, withTypes, type Endpoint, type HTTPEndpointsOptions, type Protocol, type Scene, type Types } from './scenes.ts';
 
 export interface Libretto<Context> extends Protocol<Context> {
   toObjects(): Objects<Context>;
@@ -19,9 +21,17 @@ export interface Libretto<Context> extends Protocol<Context> {
   toMCPHandler(options: McpOptions<Context>): McpBinding<Context>;
 }
 
+export type LibrettoOptions = {
+  /**
+   * What the app's code says of its scenes' types, as `libretto types` writes it, or `typesOf` reads it (node/generator.ts):
+   * each scene's context and its actions' inputs. A scene's own schemas win.
+   */
+  readonly types?: Types;
+};
+
 /** An app's protocol, from its scenes, with its doors as methods. */
-export function libretto<Context>(scenes: readonly Scene<Context>[]): Libretto<Context> {
-  const protocol = protocolOf(scenes);
+export function libretto<Context>(scenes: readonly Scene<Context>[], options: LibrettoOptions = {}): Libretto<Context> {
+  const protocol = protocolOf(options.types === undefined ? scenes : withTypes(scenes, options.types));
   return {
     ...protocol,
     toObjects: () => toObjects(protocol),

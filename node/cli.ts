@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 /**
  * The `libretto` command. `libretto preview <door> <app>` opens an app for a developer: an app is a module whose
- * default export is its list of scenes. The preview reads the types the app's code gives (types.ts), TypeScript's or
+ * default export is its list of scenes. The preview reads the types the app's code gives (generator.ts), TypeScript's or
  * those of its defaults, for the scenes' contexts and their actions' inputs.
+ *
+ * `libretto types <app> --out <file>` writes those types as JSON, for an app's own server to give `libretto(scenes,
+ * { types })`; `--check` fails where the file is no longer what the code says.
  *
  *     libretto preview protocol app.js             a shell where `app` is libretto(scenes)
  *     libretto preview objects app.js              a shell where `app` is libretto(scenes).toObjects()
@@ -15,13 +18,15 @@
  */
 import { start } from 'node:repl';
 import { resolve } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { Scene } from '../src/scenes.ts';
 import { libretto } from './index.ts';
-import { typesOf } from './types.ts';
+import { typesOf } from './generator.ts';
 
 const USAGE = `Usage:
+  libretto types <app> [--out <file>] [--check]
   libretto preview protocol <app>
   libretto preview objects <app>
   libretto preview http <app> [--host 127.0.0.1] [--port 8790] [--context '{}']
@@ -39,10 +44,37 @@ const { positionals, values } = parseArgs({
     host: { type: 'string', default: '127.0.0.1' },
     port: { type: 'string', default: '8790' },
     context: { type: 'string', default: '{}' },
+    out: { type: 'string' },
+    check: { type: 'boolean', default: false },
   },
 });
 
-const [command, door, path] = positionals;
+const [command] = positionals;
+
+// `libretto types <app>`: what the app's code says of its scenes' types, as JSON, for `libretto(scenes, { types })`.
+// With `--check`, nothing is written: it fails where the file is not what the code says now.
+if (command === 'types') {
+  const app = positionals[1];
+  if (app === undefined) fail('Say which app.');
+  const text = `${JSON.stringify(typesOf(resolve(app as string)), null, 2)}\n`;
+  if (values.check) {
+    if (values.out === undefined) fail('--check compares with a file: give it with --out.');
+    let was: string | undefined;
+    try {
+      was = readFileSync(values.out as string, 'utf8');
+    } catch {
+      was = undefined;
+    }
+    if (was !== text) {
+      process.stderr.write(`${values.out} is not what ${app}'s code says now: run libretto types ${app} --out ${values.out}\n`);
+      process.exit(1);
+    }
+  } else if (values.out !== undefined) writeFileSync(values.out, text);
+  else process.stdout.write(text);
+  process.exit(0);
+}
+
+const [, door, path] = positionals;
 if (command !== 'preview' || door === undefined || path === undefined) fail('Say what to preview, and the app.');
 
 const module = await import(pathToFileURL(resolve(path as string)).href) as { readonly default?: unknown };
@@ -50,14 +82,8 @@ const scenes = module.default;
 if (!Array.isArray(scenes) || scenes.length === 0 || !scenes.every(each => each instanceof Scene)) {
   fail(`${path} has no list of scenes as its default export, such as \`export default [homeScene]\`.`);
 }
-// What the code says of its types (types.ts): a scene's own schemas win over the generator's.
-const types = typesOf(resolve(path as string));
-const app = libretto((scenes as Scene[]).map(each => {
-  const found = types[each.name];
-  if (found === undefined) return each;
-  const context = each.context ?? found.context;
-  return new Scene(each.name, each.handler, { address: each.address, ...(context === undefined ? {} : { context }), inputs: { ...found.inputs, ...each.inputs } });
-}));
+// What the code says of its types (generator.ts): a scene's own schemas win over the generator's.
+const app = libretto(scenes as Scene[], { types: typesOf(resolve(path as string)) });
 
 /** The context every request is made with, from `--context`. */
 function contextOf(given: string): unknown {
