@@ -44,6 +44,11 @@ export type HTTPHandler<Context> = ((context: Context, request: HTTPRequest) => 
   readonly swagger?: string;
   readonly openapi?: string;
   readonly mcp?: string;
+  /**
+   * The app's OpenAPI document, each path under the handler's base: its paths are ready to stand beside a server's own
+   * in that server's document.
+   */
+  document(): Promise<JsonGroup>;
 };
 
 export type HTTPHandlerOptions = {
@@ -74,8 +79,12 @@ const SWAGGER_PAGE = '/.libretto/api';
 const MCP = '/.libretto/mcp';
 const SWAGGER = 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14';
 
-/** Swagger UI, loaded from a CDN by this page alone: it reads the document and calls the routes it lists. */
-const swaggerPage = (base: string): string => `<!doctype html>
+/**
+ * Swagger UI for an OpenAPI document, as a page: loaded from a CDN by this page alone, it reads the document at
+ * `document` and calls the paths it lists, on this page's own server, under `base` where the document's paths do not
+ * hold it. A server that serves its own document gives this page beside it.
+ */
+export const swaggerUI = (document: string, base = ''): string => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -87,8 +96,8 @@ const swaggerPage = (base: string): string => `<!doctype html>
 <div id="swagger"></div>
 <script src="${SWAGGER}/swagger-ui-bundle.js"></script>
 <script>
-fetch('${base}${OPENAPI}').then(response => response.json()).then(spec => {
-  spec.servers = [{ url: location.origin + '${base}' }];
+fetch(${JSON.stringify(document)}).then(response => response.json()).then(spec => {
+  spec.servers = [{ url: location.origin + ${JSON.stringify(base)} }];
   SwaggerUIBundle({ spec, dom_id: '#swagger', tryItOutEnabled: true, displayRequestDuration: true, defaultModelsExpandDepth: 0 });
 });
 </script>
@@ -180,7 +189,7 @@ export function toHTTPHandler<Context>(protocol: Protocol<Context>, options: HTT
       const document = toOpenAPI(await protocol.shape(), options.info);
       return [200, { 'content-type': JSON_TYPE }, JSON.stringify(base === '' ? document : { ...document, servers: [{ url: base }] }, null, 2)];
     }
-    if (options.swagger === true && method === 'GET' && path === SWAGGER_PAGE) return [200, { 'content-type': 'text/html; charset=utf-8' }, swaggerPage(base)];
+    if (options.swagger === true && method === 'GET' && path === SWAGGER_PAGE) return [200, { 'content-type': 'text/html; charset=utf-8' }, swaggerUI(`${base}${OPENAPI}`, base)];
 
     const steps = decoded(path);
     if (steps === undefined) return undefined;
@@ -219,6 +228,7 @@ export function toHTTPHandler<Context>(protocol: Protocol<Context>, options: HTT
     return [200, { 'content-type': JSON_TYPE, etag: tagOf(answer.version as string) }, json(answer)];
   };
   return Object.assign(handle, {
+    document: async () => toOpenAPI(await protocol.shape(), { ...options.info, ...(base === '' ? {} : { base }) }),
     ...(options.swagger === true ? { swagger: `${base}${SWAGGER_PAGE}`, openapi: `${base}${OPENAPI}` } : {}),
     ...(mcp === undefined ? {} : { mcp: `${base}${MCP}` }),
   });
