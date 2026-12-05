@@ -11,7 +11,7 @@ that is done leaves it; the history says when.
 
 ## Waiting
 
-- **Live updates in browsers:** a server can send nothing unasked over HTTP's `POST`, so a browser's objects follow
+- **Live updates in browsers** (Vili needs none: its pages, agents and guests have their own channels, and its held reads wait inside a plain request): a server can send nothing unasked over HTTP's `POST`, so a browser's objects follow
   only what they do themselves, and `changed()`. A WebSocket (Node has the client built in, not the server: a library
   such as `ws`, or framing by hand) or an event stream beside `POST` would carry a watch's notices.
 - **`useScene` for React,** rebuilt on the new client. Prior art: `git show fec378e:examples/react/src/libretto.ts`.

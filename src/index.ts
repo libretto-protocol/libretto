@@ -1,8 +1,8 @@
 /**
  * Libretto's reference library, version 0: the way in (`libretto`), the scenes and the builders of their trees, and
  * the bindings and transports that carry an app (bindings.ts).
- * The format's own tools are entries of their own (see `exports` in package.json): `apply`, `json`, `path`, `check`,
- * `arguments` and `version`.
+ * The format's own tools are entries of their own (see `exports` in package.json): `apply`, `difference`, `json`,
+ * `path`, `check`, `view`, `arguments` and `version`.
  */
 export type * from './types.ts';
 export { Action, Named, Raw, State, action, card, field, fromJson, image, link, part, raw, state, talk, toJson, write, type ActionFields, type LinkFields, type Built, type BuiltGroup, type BuiltObject } from './build.ts';

@@ -15,10 +15,12 @@
       "default": "./src/index.ts"
     },
     "./apply": "./src/apply.ts",
+    "./difference": "./src/difference.ts",
     "./json": "./src/json.ts",
     "./build": "./src/build.ts",
     "./path": "./src/path.ts",
     "./check": "./src/check.ts",
+    "./view": "./src/view.ts",
     "./arguments": "./src/arguments.ts",
     "./version": "./src/version.ts",
     "./types": "./src/types.ts",
