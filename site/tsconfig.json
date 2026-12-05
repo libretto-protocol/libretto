@@ -5,5 +5,5 @@
     "types": []
   },
   "exclude": [],
-  "include": [".", "../examples/**/presenters.ts", "../site"]
+  "include": ["."]
 }

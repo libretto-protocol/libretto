@@ -94,17 +94,3 @@ export type ActAnswer = Taken | NotTaken;
 export type CheckAnswer =
   | { readonly ok: true; readonly input?: JsonGroup }
   | { readonly ok: false; readonly sentence: string; readonly code?: string; readonly issues?: Issues; readonly input?: JsonGroup };
-
-/** A server (spec 6): three functions, each called as one seat. */
-export interface Server<Seat> {
-  read(seat: Seat, request: ReadRequest): Promise<ReadAnswer>;
-  act(seat: Seat, request: ActRequest): Promise<ActAnswer>;
-  check(seat: Seat, request: CheckRequest): Promise<CheckAnswer>;
-}
-
-/** The same three functions with the seat already said: what a reader asks, and what a binding carries. */
-export interface Seated {
-  read(request: ReadRequest): Promise<ReadAnswer>;
-  act(request: ActRequest): Promise<ActAnswer>;
-  check(request: CheckRequest): Promise<CheckAnswer>;
-}

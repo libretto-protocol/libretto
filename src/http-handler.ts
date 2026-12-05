@@ -18,7 +18,6 @@
  * response as plain values, which the app writes, changing its status where it wants, or `undefined` for a path that is
  * none of the app's, which the app answers itself.
  */
-import { problem as problemOf, tagOf, versionOfTag } from './http.ts';
 import { isObject } from './json.ts';
 import type { McpOptions } from './mcp.ts';
 import { toOpenAPI } from './shape.ts';
@@ -110,11 +109,30 @@ const header = (request: HTTPRequest, name: string): string | undefined => {
   return Array.isArray(value) ? value.join(', ') : value as string | undefined;
 };
 
-/** A refusal as HTTP's problem document, its status from its code. */
+/** The status of a refusal, by its code. */
+const STATUS: { readonly [code: string]: number } = { off: 409, invalid: 422, gone: 404, stale: 412, forbidden: 403 };
+
+/** A refusal as HTTP's problem document, its status from its code: the protocol's answer, with the document's own members beside it. */
 const refusal = (answer: JsonGroup): HTTPResponse => {
-  const { status, headers, body } = problemOf(answer);
-  return [status, headers, body];
+  const status = typeof answer.code === 'string' ? STATUS[answer.code] ?? 422 : 422;
+  return [status, { 'content-type': 'application/problem+json' }, JSON.stringify({ ...answer, status, detail: answer.sentence as Json })];
 };
+
+/** A version as an entity tag. */
+const tagOf = (version: string): string => JSON.stringify(version);
+
+/** An entity tag back as a version. A weak tag is read as a strong one. */
+function versionOfTag(tag: string | undefined): string | undefined {
+  if (tag === undefined) return undefined;
+  const bare = tag.trim().replace(/^W\//, '');
+  if (bare.length < 2 || bare[0] !== '"' || bare[bare.length - 1] !== '"') return undefined;
+  try {
+    const read = JSON.parse(bare) as unknown;
+    return typeof read === 'string' && read !== '' ? read : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** A tree with each link's `to` as the path that reaches it. */
 function linked(node: Json, at: (address: string) => string): Json {

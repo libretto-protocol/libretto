@@ -8,10 +8,8 @@
  *
  * Nothing but the protocol's messages is written to the output. What a person should read goes to the error stream.
  */
-import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import type { Peer } from '../src/mcp.ts';
-import type { Wire } from '../src/mcp-reader.ts';
 import type { Json, JsonGroup } from '../src/types.ts';
 
 export type StdioOptions = {
@@ -106,50 +104,4 @@ export function serveStdio(handle: (message: Json, peer: Peer) => Promise<Json |
       void Promise.allSettled([...pending]).then(() => resolve());
     });
   });
-}
-
-/** A server started as a program: a wire to it, a way to end it, and a promise of its end. */
-export type Program = Wire & { readonly close: () => void; readonly exited: Promise<number | null> };
-
-/**
- * Starts a server as a program and speaks to it over its input and output, one message a line: the client's side of
- * what `serveStdio` serves. `command` is run by the shell, so it is given as a person types it, with its arguments.
- * What the program writes to its error stream is for a person: it goes to this process's error stream, or to
- * `errors` where that is given.
- */
-export function startProgram(command: string, options: { readonly errors?: (text: string) => void } = {}): Program {
-  const child = spawn(command, { shell: true, stdio: ['pipe', 'pipe', options.errors === undefined ? 'inherit' : 'pipe'] });
-  let take: ((message: JsonGroup) => void) | undefined;
-  let closed: (() => void) | undefined;
-  let ended = false;
-  const end = (): void => {
-    if (ended) return;
-    ended = true;
-    closed?.();
-  };
-  createInterface({ input: child.stdout as NodeJS.ReadableStream, crlfDelay: Infinity }).on('line', line => {
-    if (line.trim() === '') return;
-    let message: unknown;
-    try {
-      message = JSON.parse(line);
-    } catch {
-      return; // A line that is no message is not the protocol's, and is passed over.
-    }
-    if (message !== null && typeof message === 'object' && !Array.isArray(message)) take?.(message as JsonGroup);
-  });
-  if (options.errors !== undefined && child.stderr !== null) {
-    const { errors } = options;
-    createInterface({ input: child.stderr, crlfDelay: Infinity }).on('line', line => errors(line));
-  }
-  const exited = new Promise<number | null>(resolve => {
-    child.on('error', () => { end(); resolve(null); });
-    child.on('exit', code => { end(); resolve(code); });
-  });
-  child.stdin?.on('error', () => { /* the program went: its exit says so */ });
-  return {
-    send: message => { if (!ended) child.stdin?.write(`${JSON.stringify(message)}\n`); },
-    listen: (taker, whenClosed) => { take = taker; closed = whenClosed; if (ended) whenClosed?.(); },
-    close: () => { child.kill(); },
-    exited,
-  };
 }

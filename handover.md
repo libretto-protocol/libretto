@@ -10,13 +10,13 @@
 
 **The next work is agreed: five steps, in this order** (section 4 has the detail):
 
-1. Free the names: take the old layer out of the public API.
+1. Free the names: take the old layer out of the public API. **Done:** the old layer and its users are deleted (see section 2).
 2. The server side of the new API: `serve(binding, transport)` and `handler(binding, http?)`, with the bindings `resources`, `messages`, `mcp` and the transports `stdio`, `http`; `libretto(scenes)` becomes async, with `close()`.
 3. Watching (live updates) in the protocol, `app.changed()`, and objects with `open(address)`, `$version`, `$subscribe`, and shared scenes.
 4. The client: `libretto(messages(), stdio([...]))` and `libretto(messages(), http(url))`, browser-safe for HTTP, with live objects over stdio; an SSH example.
 5. Later: a WebSocket or an event stream for live updates in browsers, `useScene` for React rebuilt, part reads.
 
-Start with step 1. Show it and wait.
+Step 1 is done. Start with step 2. Show it and wait.
 
 **Tests wait entirely.** Do nothing about tests: do not write, update, run or delete any, until the author says so. They will be designed at the very end. Remind the author of this in each reply ("Still waiting for your word: the tests."). The author's global instructions also require a twelve-point case before any test is committed.
 
@@ -32,7 +32,9 @@ Start with step 1. Show it and wait.
 
 **Backward compatibility is not a concern.** The author said so: no care for Vili or old names; make it as clean as it can be. Vili (which reads `main` from the other folder) will be moved over later; do not message its session.
 
-`pnpm typecheck` runs four projects. `tsconfig.json`, `node/tsconfig.json` and `web/tsconfig.json` pass. `test/tsconfig.json` fails (the tests still use the old order of `action`'s arguments and the old API); step 1 will make it fail in more places. That is expected; do not fix it.
+`pnpm typecheck` runs four projects. `tsconfig.json`, `node/tsconfig.json` and `site/tsconfig.json` pass. `test/tsconfig.json` fails (the tests still use the old API, and many import modules step 1 deleted). That is expected; do not fix it.
+
+**Step 1 deleted, at the author's word,** the old layer and everything built on it: `src/` `server`, `reader`, `http` (its three helpers moved into `http-handler.ts`), `mcp-reader`, `plain`, `map`, `tools`, `session`, `text`, `terminal`, `conformance`, `view`, `difference`; `node/` `http`, `terminal`, `face-app`, `app-host`, and `startProgram` from `stdio.ts`; all of `web/` (the face); `examples/shop`, `examples/todo`, `examples/react` (prior art for `useScene`: `git show fec378e:examples/react/src/libretto.ts`); the site's showcase and API pages. `src/mcp.ts` lost its `map` and `face` options. The main entry exports the new API, the builders and the format's types; `apply`, `json`, `path`, `check`, `arguments` and `version` are subpaths only. The README, `bindings/*.md`, `open-questions.md`, the spec and the site's prose still describe the old layer: section 6.
 
 ## 3. What is built (the API as it is now)
 
@@ -214,4 +216,4 @@ await app.close()
 - **The generator on TypeScript 7's own API,** once one exists.
 - **Choosing HTTP methods per action** (`DELETE` for `effect: 'destroy'`), which only the app could make REST.
 - **The client side's presenter and page:** the web face and terminal presenter still read over the old binding. The fourth handover's question about a server's `page` option comes back here.
-- **Rebuilding the shop** from the counter; updating the site, the README and the spec for everything above.
+- **Rebuilding the shop** from the counter; updating the site, the README, the bindings and the spec for everything above (they still name the deleted layer, and link the deleted showcase).

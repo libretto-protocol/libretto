@@ -14,9 +14,8 @@
  */
 import { MARK, memberOf } from './apply.ts';
 import { actionAt, at } from './path.ts';
-import { fillTemplate, stepsOfKey, type AppMap, type MappedAction } from './map.ts';
-import { mark, nameOf } from './tools.ts';
-import type { ActAnswer, CheckAnswer, Json, JsonGroup, Path, ReadAnswer, Server } from './types.ts';
+import type { Protocol } from './scenes.ts';
+import type { ActAnswer, CheckAnswer, Json, JsonGroup, Path, ReadAnswer } from './types.ts';
 
 export type McpOptions<Seat = unknown> = {
   /** The server's name and version, as that protocol's `serverInfo` says them. */
@@ -37,27 +36,12 @@ export type McpOptions<Seat = unknown> = {
   /** `true`: the app reaches outside itself, which the tools' hints then say. */
   readonly openWorld?: boolean;
   /**
-   * The app's map (map.ts). With it, every action of every scene is also a tool of its own, its scene's template's
-   * values and its rows' `id`s among its arguments (bindings/mcp.md section 6). The list is the same for every caller.
-   */
-  readonly map?: AppMap;
-  /**
    * The seat a call is made as where the client can ask the person something (section 7a): the seat given to
    * `handle`, with `ask` added in the app's own way. It is not called where the client cannot be asked, so a seat
    * that was not given `ask` is how the app learns that it cannot ask.
    */
   readonly asking?: (seat: Seat, ask: Ask) => Seat;
-  /**
-   * The face as a page a host draws in the conversation (bindings/mcp.md section 7c): one self-contained HTML document,
-   * as `faceApp` of `@viliai/libretto/face-app` builds it. With it, the tool `show` draws a scene for the person, who
-   * reads it and uses its actions there, through the same tools the model uses.
-   */
-  readonly face?: string;
 };
-
-/** Where the face is, as a page a host draws in the conversation, and its media type (MCP Apps, 2026-01-26). */
-export const FACE_URI = 'ui://libretto/face';
-export const FACE_TYPE = 'text/html;profile=mcp-app';
 
 /** A question for the person, asked while a call runs: a form, as the protocol's elicitation has one. */
 export type Question = {
@@ -110,8 +94,6 @@ export type McpTool = {
   readonly description: string;
   readonly inputSchema: JsonGroup;
   readonly annotations: JsonGroup;
-  /** What a host reads beside the tool: the page it draws for a call, for `show`. */
-  readonly _meta?: JsonGroup;
 };
 
 /** What a tool answers: the request's answer as a value and as the same JSON in text, and whether it is a refusal. */
@@ -148,7 +130,7 @@ const PATH = { type: 'array', items: { type: 'string' }, description: 'The actio
 const INPUT = { type: 'object', description: 'The action\'s arguments, as its "input" schema in the tree describes them. Leave it out for an action with no "input".' };
 
 /** The binding for a server. */
-export function mcp<Seat>(server: Server<Seat>, options: McpOptions<Seat>): McpBinding<Seat> {
+export function mcp<Seat>(server: Pick<Protocol<Seat>, 'read' | 'act' | 'check'>, options: McpOptions<Seat>): McpBinding<Seat> {
   const first = options.first ?? '/';
   const longest = options.longest ?? 20;
   const lastOf = options.last ?? 30;
@@ -220,17 +202,6 @@ export function mcp<Seat>(server: Server<Seat>, options: McpOptions<Seat>): McpB
       annotations: { readOnlyHint: true, openWorldHint: open },
     },
   ];
-  if (options.face !== undefined) {
-    tools.push({
-      name: 'show',
-      title: 'Show a scene to the person',
-      description: 'Shows the scene at an address to the person, drawn in the conversation, where they can read it and use its actions themselves. Use it where the person would rather see the scene than be told of it, or should do something there themselves. It answers what "read" answers, so you see what they see.',
-      inputSchema: { type: 'object', properties: { address: ADDRESS }, required: ['address'] },
-      annotations: { readOnlyHint: true, openWorldHint: open },
-      _meta: { ui: { resourceUri: FACE_URI } },
-    });
-  }
-
   const result = (answer: Json, refused: boolean): McpResult => ({
     content: [{ type: 'text', text: JSON.stringify(answer) }],
     structuredContent: answer,
@@ -331,67 +302,9 @@ export function mcp<Seat>(server: Server<Seat>, options: McpOptions<Seat>): McpB
     return result(answer, answer.ok !== true);
   };
 
-  // A tool for each action of the map: its name from the template's words and the action's keys, and its arguments the
-  // template's values, the rows' ids, and the action's own.
-  const mapped = new Map<string, { readonly template: string; readonly key: string; readonly params: readonly string[]; readonly rows: readonly string[]; readonly own: readonly string[]; readonly action: MappedAction }>();
-  for (const [template, scene] of Object.entries(options.map?.scenes ?? {})) {
-    for (const [key, action] of Object.entries(scene.actions ?? {})) {
-      const words = [...template.split('/').filter(part => part !== '' && !/^\{\w+\}$/.test(part)), ...stepsOfKey(key).filter((step): step is string => step !== null)];
-      let name = nameOf(words, { longest: 40, dot: false });
-      if (mapped.has(name) || ['read', 'act', 'destroy', 'check', 'show'].indexOf(name) >= 0) name = `${name.slice(0, 33)}_${mark(`${template}\u0000${key}`)}`;
-      const own = isObject(action.input) && isObject(action.input.properties) ? Object.keys(action.input.properties) : [];
-      const taken = new Set(own);
-      const free = (wanted: string): string => { let given = wanted; while (taken.has(given)) given = `_${given}`; taken.add(given); return given; };
-      const params = (template.match(/\{(\w+)\}/g) ?? []).map(part => free(part.slice(1, -1)));
-      const rows = stepsOfKey(key).filter(step => step === null).map((_step, index) => free(index === 0 ? '_id' : `_id${index + 1}`));
-      mapped.set(name, { template, key, params, rows, own, action });
-      const sceneParams = (template.match(/\{(\w+)\}/g) ?? []).map(part => part.slice(1, -1));
-      const properties: { [name: string]: Json } = {};
-      params.forEach((param, index) => { properties[param] = { ...(scene.params?.[sceneParams[index] as string] ?? { type: 'string' }), description: `The ${sceneParams[index] as string} in the scene's address, ${template}.` }; });
-      rows.forEach(row => { properties[row] = { type: 'string', description: 'The id of a row.' }; });
-      const ownSchema = isObject(action.input) ? action.input : {};
-      const ownRequired = Array.isArray(ownSchema.required) ? ownSchema.required as Json[] : [];
-      tools.push({
-        name,
-        title: action.title ?? `${key} on ${template}`,
-        description: `${action.description ?? `The action ${key} of the scene at ${template}.`}${action.effect === 'destroy' ? ' It cannot be undone.' : ''} The answer says whether it was taken; read the scene to see what it caused.`,
-        inputSchema: { ...ownSchema, type: 'object', properties: { ...properties, ...(isObject(ownSchema.properties) ? ownSchema.properties : {}) }, required: [...params, ...rows, ...ownRequired] },
-        annotations: action.effect === 'read' ? { readOnlyHint: true, openWorldHint: open } : { readOnlyHint: false, destructiveHint: action.effect === 'destroy', openWorldHint: open },
-      });
-    }
-  }
-
-  /** A call of a tool made from the map, as an act at its scene. */
-  const callMapped = async (seat: Seat, tool: typeof mapped extends Map<string, infer T> ? T : never, given: JsonGroup): Promise<McpResult> => {
-    const values: { [name: string]: string } = {};
-    const sceneParams = (tool.template.match(/\{(\w+)\}/g) ?? []).map(part => part.slice(1, -1));
-    for (let index = 0; index < tool.params.length; index++) {
-      const value = given[tool.params[index] as string];
-      if (typeof value !== 'string' && typeof value !== 'number') return refuse({ taken: false, ...refusalOf(`Give "${tool.params[index] as string}": the ${sceneParams[index] as string} of the scene's address, ${tool.template}.`, 'invalid') });
-      values[sceneParams[index] as string] = String(value);
-    }
-    const ids: string[] = [];
-    for (const row of tool.rows) {
-      const id = given[row];
-      if (typeof id !== 'string' || id === '') return refuse({ taken: false, ...refusalOf(`Give "${row}": the id of the row.`, 'invalid') });
-      ids.push(id);
-    }
-    let row = 0;
-    const path = stepsOfKey(tool.key).map(step => step === null ? ids[row++] as string : step);
-    const input: { [name: string]: Json } = {};
-    for (const name of Object.keys(given)) if (tool.params.indexOf(name) < 0 && tool.rows.indexOf(name) < 0) input[name] = given[name] as Json;
-    const answer = await server.act(seat, { address: fillTemplate(tool.template, values), path, input }) as ActAnswer & JsonGroup;
-    return result(answer, answer.taken !== true);
-  };
-
   const call = async (seat: Seat, name: string, given: unknown): Promise<McpResult | undefined> => {
-    const fromMap = mapped.get(name);
-    if (fromMap !== undefined) return callMapped(seat, fromMap, isObject(given) ? given : {});
-    const showing = name === 'show' && options.face !== undefined;
-    if (name !== 'read' && name !== 'act' && name !== 'destroy' && name !== 'check' && !showing) return undefined;
+    if (name !== 'read' && name !== 'act' && name !== 'destroy' && name !== 'check') return undefined;
     const args = given === undefined || given === null ? {} : given;
-    // The face that the host draws reads the scene itself; what `show` answers is the model's, the same as a read's.
-    if (showing) return isObject(args) && typeof args.address === 'string' && args.address[0] === '/' ? read(seat, { address: args.address }) : refuse(refusalOf('Give "address": the address of a scene, a string that starts with "/".', 'invalid'));
     const problem = isObject(args) ? misfit(name, args) : 'The arguments are an object.';
     if (problem !== undefined) {
       const refusal = refusalOf(problem, 'invalid');
@@ -413,8 +326,8 @@ type Handling<Seat> = {
   readonly peer: Peer | undefined;
 };
 
-/** What the server says it offers: tools, and the face as a resource where it has one. */
-const capabilitiesOf = <Seat>(handling: Handling<Seat>): JsonGroup => handling.options.face === undefined ? { tools: {} } : { tools: {}, resources: {} };
+/** What the server says it offers: tools. */
+const capabilitiesOf = (): JsonGroup => ({ tools: {} });
 
 /** Whether capabilities say the client takes a form to show the person (an empty `elicitation` is a form). */
 const asksForms = (capabilities: Json | undefined): boolean => {
@@ -476,21 +389,15 @@ async function handleMessage<Seat>(seat: Seat, message: Json, handling: Handling
       const wanted = params.protocolVersion;
       const legacy = REVISIONS.filter(revision => STATELESS.indexOf(revision) < 0);
       const revision = typeof wanted === 'string' && legacy.indexOf(wanted) >= 0 ? wanted : legacy[0] as string;
-      return done({ protocolVersion: revision, capabilities: capabilitiesOf(handling), serverInfo: info, instructions: handling.instructions });
+      return done({ protocolVersion: revision, capabilities: capabilitiesOf(), serverInfo: info, instructions: handling.instructions });
     }
     case 'ping':
       return done({});
     case 'server/discover':
       if (!modern) return fail(-32602, `Invalid params: a request says its revision in _meta, under ${JSON.stringify(VERSION)}.`);
-      return done({ supportedVersions: [...REVISIONS], capabilities: capabilitiesOf(handling), instructions: handling.instructions, ttlMs: KEPT, cacheScope: 'public' });
+      return done({ supportedVersions: [...REVISIONS], capabilities: capabilitiesOf(), instructions: handling.instructions, ttlMs: KEPT, cacheScope: 'public' });
     case 'tools/list':
       return done({ tools: handling.tools as unknown as Json, ...(modern ? { ttlMs: KEPT, cacheScope: 'public' } : {}) });
-    case 'resources/list':
-      return done({ resources: handling.options.face === undefined ? [] : [{ uri: FACE_URI, name: 'face', title: 'The scene, drawn', description: 'The page that draws a scene for the person, where they use its actions themselves.', mimeType: FACE_TYPE }], ...(modern ? { ttlMs: KEPT, cacheScope: 'public' } : {}) });
-    case 'resources/read': {
-      if (params.uri !== FACE_URI || handling.options.face === undefined) return fail(-32002, `Resource not found: ${typeof params.uri === 'string' ? params.uri : JSON.stringify(params.uri)}`);
-      return done({ contents: [{ uri: FACE_URI, mimeType: FACE_TYPE, text: handling.options.face, _meta: { ui: { prefersBorder: true } } }] });
-    }
     case 'tools/call': {
       if (typeof params.name !== 'string') return fail(-32602, 'Invalid params for tools/call: \'name\' must be a string');
       if (params.arguments !== undefined && !isObject(params.arguments)) return fail(-32602, 'Invalid params for tools/call: \'arguments\' must be an object');
