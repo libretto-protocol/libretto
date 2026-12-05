@@ -11,12 +11,12 @@
 **The next work is agreed: five steps, in this order** (section 4 has the detail):
 
 1. Free the names: take the old layer out of the public API. **Done:** the old layer and its users are deleted (see section 2).
-2. The server side of the new API: `serve(binding, transport)` and `handler(binding, http?)`, with the bindings `resources`, `messages`, `mcp` and the transports `stdio`, `http`; `libretto(scenes)` becomes async, with `close()`.
+2. The server side of the new API: `serve(binding, transport)` and `handler(binding, http?)`, with the bindings `resources`, `messages`, `mcp` and the transports `stdio`, `http`; `libretto(scenes)` becomes async, with `close()`. **Done** (section 3).
 3. Watching (live updates) in the protocol, `app.changed()`, and objects with `open(address)`, `$version`, `$subscribe`, and shared scenes.
 4. The client: `libretto(messages(), stdio([...]))` and `libretto(messages(), http(url))`, browser-safe for HTTP, with live objects over stdio; an SSH example.
 5. Later: a WebSocket or an event stream for live updates in browsers, `useScene` for React rebuilt, part reads.
 
-Step 1 is done. Start with step 2. Show it and wait.
+Steps 1 and 2 are done. Start with step 3. Show it and wait.
 
 **Tests wait entirely.** Do nothing about tests: do not write, update, run or delete any, until the author says so. They will be designed at the very end. Remind the author of this in each reply ("Still waiting for your word: the tests."). The author's global instructions also require a twelve-point case before any test is committed.
 
@@ -38,23 +38,28 @@ Step 1 is done. Start with step 2. Show it and wait.
 
 ## 3. What is built (the API as it is now)
 
-The way in, `src/libretto.ts` (and `node/index.ts` under Node, which `@viliai/libretto` resolves to there):
+The way in, `src/libretto.ts`, with `serve` in `node/index.ts` (which `@viliai/libretto` resolves to under Node); the bindings and `http` in `src/bindings.ts`:
 
 ```js
-import {libretto, scene, action, link, state} from '@viliai/libretto'
+import {libretto, resources, messages, mcp, http, stdio} from '@viliai/libretto'
 import scenes from './app.js'            // an app module's default export is its list of scenes
 
-const app = libretto(scenes, {types})    // the protocol: read, act, check, scenes, shape()
-app.toObjects()                          // objects, with $protocol
-app.toHTTPHandler({base, swagger, mcp})  // (context, {method, path, body, headers}) → [status, headers, body] | undefined
-app.toMCPHandler({name, version})
-app.toMessageHandler()
-await app.toHTTPServer({context: req => …, port, base, swagger})   // Node; resolves {server, url, swagger?, mcp?}
-await app.toMCPServer({name, version, context})                     // Node, stdio
-await app.toMessageServer({context})                                // Node, stdio
+const app = await libretto(scenes, {types})   // the protocol: read, act, check, scenes, shape()
+app.toObjects()
+app.handler(resources({swagger}), http({path}))     // (context, request) → [status, headers, body] | undefined
+app.handler(mcp({name, version, origins}), http({path}))
+app.handler(messages())                              // (context, message, peer?) → answer | undefined
+await app.serve(messages() | mcp(…), stdio({context}))          // Node; {close(), closed}
+await app.serve(any binding, http({port | socket, host, path, context: request => …}))   // {url, swagger?, close(), closed}
+await app.close()                                    // closes what it serves
 ```
 
-Each method is a plain function underneath that takes any protocol (`toObjects(protocol)` and so on). Step 2 replaces these methods.
+- **Types:** `http({path})` is a mount (for `handler`); with `port` or `socket` it is a listener and needs `context`. `serve(resources(), stdio(…))` and a listener without a context are type errors. An app's `Context` is `any` (scenes are not generic), so a wrong context's type is not caught.
+- **MCP over HTTP:** POST only (405), a notification 202, a body that is not JSON 400, and a request with an `Origin` header not in `mcp({origins})` 403. `origins` is an MCP option, not a transport's.
+- **Mounting two bindings under one server:** ask the MCP handler first where its path lies under the scenes' (as the preview does): `resources` takes a `POST` under a scene's address as an action.
+- **Gone from the public API:** `toHTTPHandler`, `toMCPHandler`, `toMessageHandler` and the `to…Server` methods; the internals are `resourcesHandler` (`src/resources.ts`, formerly `http-handler.ts`), `messagesHandler`, `mcpBinding`.
+- **The preview** combines handlers under its own server and swaps them on reload; over stdio it keeps `serveStdio` with a forwarding handler.
+- **The counter:** `mcp.js` is new (MCP over stdio as Ada).
 
 **Scenes** (`src/scenes.ts`):
 - `scene(name, handler, {address, context, inputs})`. Not generic on purpose: a generic call made two scenes that link to each other need a type annotation in TypeScript.
@@ -87,27 +92,25 @@ Each method is a plain function underneath that takes any protocol (`toObjects(p
 - **`typesOf(file)`** returns them; `libretto types app.ts --out app.types.json [--check]` writes or checks the file; `libretto(scenes, {types})` applies them.
 - **The preview** runs it itself.
 
-**The HTTP binding** (`src/http-handler.ts`, `toHTTPHandler`):
+**The HTTP binding** (`src/resources.ts`, `resources()`):
 - **Routes:** `GET /address` reads a scene. `POST /address/action/path` takes an action; the body is its input, or nothing. A row's step is its `id`.
 - **Headers:** `If-Match` carries the version acted on; `Libretto-Request: check` asks instead of acting.
 - **Precedence:** the deeper scene's address wins over an action's path.
 - **Outside the app:** answers `undefined` for paths that are not the app's, and for anything but `POST` below a scene.
-- **`base`** mounts it under a path. Links and `moved` are written with the base.
-- **`swagger: true`** serves `/.libretto/openapi.json` and Swagger UI at `/.libretto/api`.
-- **What it reports:** `handle.swagger`, `handle.openapi` and `handle.mcp` give the paths it serves; `handle.document()` gives the OpenAPI document with the base in every path, so a server can merge it into its own.
+- **The transport's `path`** mounts it. Links and `moved` are written with it.
+- **`swagger: true`** serves `/.libretto/openapi.json` and Swagger UI at `/.libretto/api`; the handler's `swagger`, `openapi` and `document()` say where and what.
 - **`swaggerUI(documentPath)`** is a page for any document.
-- **The `mcp` option** (MCP at `/.libretto/mcp`) is a mistake: it mixes a second binding into this one. Step 2 removes it.
 
 **The rest:**
 - **Messages** (`src/messages.ts`): `{id?, read|act|check|scenes|shape: {...}}` → the protocol's answer with the `id`.
-- **MCP** (`toMCPHandler`): four tools on the old `src/mcp.ts`.
+- **MCP** (`src/mcp.ts`, `mcpBinding`): four tools; its read tool still describes `since`, `wait`, `part` and `last`, which the new protocol does not honour.
 - **Objects** (`src/objects.ts`): `toObjects(protocol)` gives a function per scene name, and `$protocol`. An open scene holds values, actions and links as functions, `action.check(input)`, and `$refresh()`. After each of its own actions it reads itself again and updates in place, rows matched by `id`. Its actions carry no `at`, so they are never stale.
 
 **The command** (`node/cli.ts`, `libretto` in `package.json`'s `bin`):
 - **`libretto preview <door> <app>`**, the doors `protocol`, `objects`, `messages`, `http`, `mcp`, `all`.
 - **What `all` opens:** HTTP, Swagger UI and MCP at `/.libretto/mcp` on one port, then the objects shell, all on the same app in one process.
 - **Watching by default:** a resolve hook reimports the app's own files on change; `--no-watch` turns it off.
-- **Its options:** `--port`, `--host` (a path is a Unix socket), `--base`, `--context '{json}'`.
+- **Its options:** `--port`, `--host` (a path is a Unix socket), `--base` (MCP then under it too), `--context '{json}'`.
 - **The shells** complete with Tab, without `Object.prototype`'s names, and after `await`.
 
 **The counter** (`examples/counter/`):

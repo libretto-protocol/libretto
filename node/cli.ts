@@ -4,37 +4,36 @@
  * default export is its list of scenes. The preview reads the types the app's code gives (generator.ts), TypeScript's or
  * those of its defaults, for the scenes' contexts and their actions' inputs.
  *
- *     libretto preview protocol app.ts     a shell where `app` is libretto(scenes)
- *     libretto preview objects app.ts      a shell where `app` is libretto(scenes).toObjects()
+ *     libretto preview protocol app.ts     a shell where `app` is await libretto(scenes)
+ *     libretto preview objects app.ts      a shell where `app` is (await libretto(scenes)).toObjects()
  *     libretto preview http app.ts         an HTTP server: the scenes, Swagger UI, and MCP at /.libretto/mcp
  *     libretto preview messages app.ts     the protocol as JSON messages, one to a line, on input and output
  *     libretto preview mcp app.ts          the Model Context Protocol on this process's input and output
  *     libretto preview all app.ts          the HTTP server, and the objects shell, in one process
  *
- * Every door of one preview reaches the same app, in the same process: what the shell does, HTTP and MCP see. The
+ * A door is a binding and a transport together. Every door of one preview reaches the same app, in the same process: what the shell does, HTTP and MCP see. The
  * preview watches the app's files and loads the app again when one changes, its state starting again; `--no-watch`
  * keeps the app as it was first loaded.
  *
  * Over HTTP and MCP every request is made with the context given by `--context`, as JSON; `{}` where it is not given.
  * A host with a `/` in it is a Unix domain socket's path, and the port is then not used. `--base /path` mounts the app
- * under that path.
+ * under that path; MCP is then under it too, at `/.libretto/mcp`.
  *
  * `libretto types <app> --out <file>` writes the types as JSON, for an app's own server to give `libretto(scenes,
  * { types })`; `--check` fails where the file is no longer what the code says.
  */
 import { readFileSync, watch, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage } from 'node:http';
 import { registerHooks } from 'node:module';
 import { basename, dirname, relative, resolve, sep } from 'node:path';
 import { start, type REPLServer } from 'node:repl';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { Scene, toMCPHandler } from '../src/scenes.ts';
-import { toHTTPHandler } from '../src/http-handler.ts';
-import { libretto, type Libretto } from './index.ts';
+import { Scene } from '../src/scenes.ts';
+import { unreadableOf } from '../src/bindings.ts';
+import { http as httpAt, libretto, mcp, messages, resources, type Libretto } from './index.ts';
 import { typesOf } from './generator.ts';
 import { serveStdio } from './stdio.ts';
-import { toMessageHandler } from '../src/messages.ts';
 
 const USAGE = `Usage:
   libretto preview <door> <app> [--no-watch]
@@ -99,7 +98,7 @@ const folder = dirname(entry);
 // new; the library and what is under node_modules are not, so a scene is still the library's own `Scene`.
 let generation = 0;
 const loaded = new Set<string>();
-const library = ['src', 'node', 'web'].map(each => fileURLToPath(new URL(`../${each}/`, import.meta.url)));
+const library = ['src', 'node'].map(each => fileURLToPath(new URL(`../${each}/`, import.meta.url)));
 const own = (file: string): boolean =>
   file.startsWith(folder + sep) && !file.includes(`${sep}node_modules${sep}`) && !library.some(each => file.startsWith(each));
 registerHooks({
@@ -124,7 +123,7 @@ async function load(): Promise<Libretto<unknown>> {
   if (!Array.isArray(scenes) || scenes.length === 0 || !scenes.every(each => each instanceof Scene)) {
     throw new Error(`${path} has no list of scenes as its default export, such as \`export default [homeScene]\`.`);
   }
-  return libretto(scenes as Scene[], { types: typesOf(entry) });
+  return await libretto(scenes as Scene[], { types: typesOf(entry) });
 }
 
 let app: Libretto<unknown> = await load().catch(error => fail(error instanceof Error ? error.message : String(error)));
@@ -156,7 +155,9 @@ if (values.watch) {
       changed.clear();
       generation++;
       try {
+        const was = app;
         app = await load();
+        await was.close();
         for (const swap of swaps) swap();
         say(`${files} changed: the app is loaded again, its state started again. A scene opened before is the old one: open it again.`);
       } catch (error) {
@@ -175,17 +176,25 @@ function contextOf(given: string): unknown {
   }
 }
 
-const MCP = { name: basename(folder) === '' ? 'libretto' : basename(folder), version: '0' };
+const MCP = mcp({ name: basename(folder) === '' ? 'libretto' : basename(folder), version: '0' });
 
-/** The HTTP server: the scenes, Swagger UI and MCP, over the app as it is now. */
+/**
+ * The HTTP server: the scenes, Swagger UI and MCP, over the app as it is now. Its handlers are made again when the app
+ * is, under the same server. MCP is asked first: its path lies under the scene at `/`, as an action's would.
+ */
 async function http(): Promise<void> {
   const context = contextOf(values.context);
-  const handlerOf = () => toHTTPHandler(app, { swagger: true, mcp: MCP, ...(values.base === '' ? {} : { base: values.base }) });
-  let handle = handlerOf();
-  swaps.push(() => { handle = handlerOf(); });
-  const server = createServer(async (req, res) => {
+  const handlersOf = () => [
+    app.handler(MCP, httpAt({ path: `${values.base}/.libretto/mcp` })),
+    app.handler(resources({ swagger: true }), httpAt({ path: values.base })),
+  ];
+  let handlers = handlersOf();
+  swaps.push(() => { handlers = handlersOf(); });
+  const server = createServer(async (req: IncomingMessage, res) => {
     const body = (await Array.fromAsync(req.setEncoding('utf8'))).join('');
-    const answer = await handle(context, { method: req.method ?? 'GET', path: req.url ?? '/', body, headers: req.headers });
+    const request = { method: req.method ?? 'GET', path: req.url ?? '/', body, headers: req.headers };
+    let answer;
+    for (const handle of handlers) if ((answer = await handle(context, request)) !== undefined) break;
     if (answer === undefined) return res.writeHead(404).end();
     const [status, headers, said] = answer;
     res.writeHead(status, headers).end(said);
@@ -203,7 +212,7 @@ async function http(): Promise<void> {
     `HTTP: ${where}`,
     `Swagger UI: ${base}/.libretto/api`,
     `MCP: ${base}/.libretto/mcp`,
-    ...(socket ? [] : [`  claude mcp add --transport http ${MCP.name} ${base}/.libretto/mcp`]),
+    ...(socket ? [] : [`  claude mcp add --transport http ${MCP.options.name} ${base}/.libretto/mcp`]),
     values.watch ? `Watching ${relative(process.cwd(), folder) || '.'} for changes.` : 'Not watching for changes.',
     '',
   ].join('\n'));
@@ -243,18 +252,13 @@ if (door === 'protocol' || door === 'objects') {
 else if (door === 'all') {
   await http();
   shell('objects', () => app.toObjects());
-} else if (door === 'messages') {
-  // Over input and output, only the answers are written to the output.
-  const context = contextOf(values.context);
-  let handler = toMessageHandler(app);
-  swaps.push(() => { handler = toMessageHandler(app); });
-  await serveStdio(message => handler.handle(context, message), { unreadable: () => ({ error: 'A message is one line of JSON.' }) });
-  process.exit(0);
 } else {
-  // Over input and output, only the protocol's messages are written to the output.
+  // Over input and output, only the binding's messages are written to the output. The handler is made again when the
+  // app is, under the same input and output.
   const context = contextOf(values.context);
-  let handler = toMCPHandler(app, MCP);
-  swaps.push(() => { handler = toMCPHandler(app, MCP); });
-  await serveStdio((message, peer) => handler.handle(context, message, peer));
+  const binding = door === 'messages' ? messages() : MCP;
+  let handle = app.handler(binding);
+  swaps.push(() => { handle = app.handler(binding); });
+  await serveStdio((message, peer) => handle(context, message, peer), { unreadable: unreadableOf(binding) }).closed;
   process.exit(0);
 }

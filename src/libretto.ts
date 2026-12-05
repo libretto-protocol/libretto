@@ -1,28 +1,35 @@
 /**
- * The way in: `libretto(scenes)` is an app's protocol (scenes.ts), with a method for each door that needs no
- * transport. Each method calls the door's own function, which takes any protocol, wherever it was made:
+ * The way in: `await libretto(scenes)` connects to an app, here a local one made of its scenes. It is the app's
+ * protocol (scenes.ts), with:
  *
- *     const app = libretto(scenes)                 read, act and check
- *     app.toObjects()                              toObjects(app)
- *     app.toHTTPHandler({ swagger })               toHTTPHandler(app, options)
- *     app.toMCPHandler({ name, version })          toMCPHandler(app, options)
- *     app.toMessageHandler()                       toMessageHandler(app)
+ *     app.toObjects()                              the protocol as objects, a program's own view of it
+ *     app.handler(resources(), http({ path }))     a binding as a function a server of one's own calls
+ *     app.handler(mcp({ name, version }), http({ path }))
+ *     app.handler(messages())                      (context, message) → answer
+ *     await app.close()
  *
  * `libretto(scenes, { types })` gives the scenes the types their code says (`libretto types`).
  *
- * Under Node, `libretto` also has the doors that open a server (node/index.ts).
+ * Under Node, the app also has `serve`, which listens on a transport of its own (node/index.ts).
  */
-import type { McpBinding, McpOptions } from './mcp.ts';
-import { toMessageHandler, type MessageHandler } from './messages.ts';
+import { httpHandlerOf, messageHandlerOf, type HTTPMount, type MessageBinding, type Resources } from './bindings.ts';
+import type { MessageHandler } from './messages.ts';
 import { toObjects, type Objects } from './objects.ts';
-import { toHTTPHandler, type HTTPHandler, type HTTPHandlerOptions } from './http-handler.ts';
-import { protocolOf, toMCPHandler, withTypes, type Protocol, type Scene, type Types } from './scenes.ts';
+import type { HTTPHandler, ResourcesHandler } from './resources.ts';
+import { protocolOf, withTypes, type Protocol, type Scene, type Types } from './scenes.ts';
 
 export interface Libretto<Context> extends Protocol<Context> {
+  /** The protocol as objects: a function for each scene, by its name. */
   toObjects(): Objects<Context>;
-  toHTTPHandler(options?: HTTPHandlerOptions): HTTPHandler<Context>;
-  toMCPHandler(options: McpOptions<Context>): McpBinding<Context>;
-  toMessageHandler(): MessageHandler<Context>;
+  /**
+   * A binding as a function a server calls, with the context and what the transport carries. Over `http` it answers a
+   * request, or `undefined` for a path that is not the binding's; a message binding alone answers a message.
+   */
+  handler(binding: Resources, http?: HTTPMount): ResourcesHandler<Context>;
+  handler(binding: MessageBinding<Context>, http: HTTPMount): HTTPHandler<Context>;
+  handler(binding: MessageBinding<Context>): MessageHandler<Context>;
+  /** Ends what the app holds open. */
+  close(): Promise<void>;
 }
 
 export type LibrettoOptions = {
@@ -33,14 +40,25 @@ export type LibrettoOptions = {
   readonly types?: Types;
 };
 
-/** An app's protocol, from its scenes, with its doors as methods. */
-export function libretto<Context>(scenes: readonly Scene<Context>[], options: LibrettoOptions = {}): Libretto<Context> {
-  const protocol = protocolOf(options.types === undefined ? scenes : withTypes(scenes, options.types));
+/** An app on a protocol: the protocol's own members, and those that need no transport. */
+export function appOf<Context>(protocol: Protocol<Context>): Libretto<Context> {
+  function handler(binding: Resources | MessageBinding<Context>, http?: HTTPMount): unknown {
+    if (http !== undefined || binding.binding === 'resources') return httpHandlerOf(protocol, binding, http?.path ?? '');
+    return messageHandlerOf(protocol, binding);
+  }
   return {
-    ...protocol,
+    read: protocol.read,
+    act: protocol.act,
+    check: protocol.check,
+    scenes: protocol.scenes,
+    shape: protocol.shape,
     toObjects: () => toObjects(protocol),
-    toHTTPHandler: options => toHTTPHandler(protocol, options),
-    toMCPHandler: options => toMCPHandler(protocol, options),
-    toMessageHandler: () => toMessageHandler(protocol),
+    handler: handler as Libretto<Context>['handler'],
+    close: async () => {},
   };
+}
+
+/** An app, from its scenes. */
+export async function libretto<Context>(scenes: readonly Scene<Context>[], options: LibrettoOptions = {}): Promise<Libretto<Context>> {
+  return appOf(protocolOf(options.types === undefined ? scenes : withTypes(scenes, options.types)));
 }

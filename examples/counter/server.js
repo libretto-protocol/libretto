@@ -1,14 +1,23 @@
 // A server that has endpoints of its own, with the counter's scenes added
 // beside them under /libretto, and in its own OpenAPI document and Swagger UI,
-// on http://127.0.0.1:8790, or the port PORT says. The server, who is asking
-// and everything outside /libretto are its own.
+// and the counter for a model's host at /mcp, on http://127.0.0.1:8790, or the
+// port PORT says. The server, who is asking and everything else are its own.
 import {createServer} from 'node:http'
-import {libretto, swaggerUI} from '@viliai/libretto'
+import {http, libretto, mcp, resources, swaggerUI} from '@viliai/libretto'
 import scenes from './app.js'
 
 const
-    app = libretto(scenes),
-    handle = app.toHTTPHandler({swagger: true, base: '/libretto'}),
+    app = await libretto(scenes),
+
+    handle = app.handler(
+        resources({swagger: true}),
+        http({path: '/libretto'}),
+    ),
+
+    model = app.handler(
+        mcp({name: 'counter', version: '1'}),
+        http({path: '/mcp'}),
+    ),
 
     // The server's own OpenAPI document, the counter's paths put beside its
     // own, each under the handler's base.
@@ -52,13 +61,18 @@ const
                 return res.writeHead(401, headers).end(said)
             }
 
-            // Libretto answers what is under /libretto, and nothing else.
-            const answer = await handle(context, {
-                method: req.method,
-                path: req.url,
-                body,
-                headers: req.headers,
-            })
+            // Libretto answers what is under /libretto and at /mcp, and
+            // nothing else.
+            const
+                request = {
+                    method: req.method,
+                    path: req.url,
+                    body,
+                    headers: req.headers,
+                },
+                answer =
+                    await handle(context, request)
+                    ?? await model(context, request)
 
             if (!answer)
                 return res.writeHead(404).end()
@@ -74,6 +88,7 @@ server.listen(port, '127.0.0.1', () => {
     console.log('The server is on ' + at + ', the counter under /libretto')
     console.log('Its OpenAPI document is on ' + at + '/openapi.json')
     console.log('Swagger UI for all of it is on ' + at + '/docs')
+    console.log('A model\'s host reaches it on ' + at + '/mcp')
     if (handle.swagger)
         console.log('Swagger UI for the counter alone is on '
             + at + handle.swagger)

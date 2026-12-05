@@ -36,6 +36,12 @@ export type McpOptions<Seat = unknown> = {
   /** `true`: the app reaches outside itself, which the tools' hints then say. */
   readonly openWorld?: boolean;
   /**
+   * Over HTTP, the origins of the pages that may reach the server through a person's browser, such as
+   * `https://app.example`. A request that says any other origin is refused, by MCP's rule against DNS rebinding; one
+   * that says none, as a model's host sends it, is taken. None where it is not given.
+   */
+  readonly origins?: readonly string[];
+  /**
    * The seat a call is made as where the client can ask the person something (section 7a): the seat given to
    * `handle`, with `ask` added in the app's own way. It is not called where the client cannot be asked, so a seat
    * that was not given `ask` is how the app learns that it cannot ask.
@@ -129,8 +135,8 @@ const ADDRESS = { type: 'string', description: 'The address of the scene, such a
 const PATH = { type: 'array', items: { type: 'string' }, description: 'The action\'s name: the keys on the way down to it in the tree, a row named by its "id". For example ["items", "b7", "remove"].' };
 const INPUT = { type: 'object', description: 'The action\'s arguments, as its "input" schema in the tree describes them. Leave it out for an action with no "input".' };
 
-/** The binding for a server. */
-export function mcp<Seat>(server: Pick<Protocol<Seat>, 'read' | 'act' | 'check'>, options: McpOptions<Seat>): McpBinding<Seat> {
+/** The binding for a protocol. */
+export function mcpBinding<Seat>(server: Pick<Protocol<Seat>, 'read' | 'act' | 'check'>, options: McpOptions<Seat>): McpBinding<Seat> {
   const first = options.first ?? '/';
   const longest = options.longest ?? 20;
   const lastOf = options.last ?? 30;

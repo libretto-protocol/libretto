@@ -1,23 +1,21 @@
 /**
- * Scenes, their protocol, and the doors that need no transport. A scene is a name and a handler: what the scene holds
+ * Scenes and their protocol. A scene is a name and a handler: what the scene holds
  * now, for a context the app makes (who is asking, say); and, where it says so, its address and the context's schema.
  *
  * - `protocolOf(scenes)` answers the protocol's requests (spec section 6) as plain calls: a read gives a scene's tree
  *   and version, an act takes one of its actions, a check says whether an act would be taken. Requests and answers are
  *   plain objects, so anything can carry them: a function call, a worker's messages, a process's input and output.
  *   It also says which scenes there are, by name and address. `libretto(scenes)` (libretto.ts) is the way in.
- * - `toMCPHandler(protocol, options)` answers the Model Context Protocol's messages, one at a time.
  *
- * The protocol over HTTP is `toHTTPHandler` (http-handler.ts), and as JSON messages `toMessageHandler` (messages.ts).
+ * The bindings (bindings.ts) carry it as HTTP's resources, as JSON messages, and as the Model Context Protocol.
  *
- * Each door takes a protocol, wherever it was made, and so goes through the same checks. Nothing is remembered
+ * Each binding takes a protocol, wherever it was made, and so goes through the same checks. Nothing is remembered
  * between calls. A version is made from the tree's content, so an action on a version that is no longer the scene's
  * is still refused; a read is answered whole, and at once.
  */
 import { Action, Named, Raw, State, actionAt, toJson, type Built, type BuiltGroup } from './build.ts';
 import { check } from './check.ts';
 import { fits } from './arguments.ts';
-import { mcp, type McpBinding, type McpOptions } from './mcp.ts';
 import type { ActAnswer, ActRequest, CheckAnswer, CheckRequest, Issues, Json, JsonGroup, Path, ReadAnswer, ReadRequest } from './types.ts';
 import { versionOf } from './version.ts';
 import { contextFromDefaults, inputOf } from './defaults.ts';
@@ -264,15 +262,4 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
       return 'sentence' in judged ? { ok: false, ...judged } : { ok: true };
     },
   };
-}
-
-/**
- * A protocol for the Model Context Protocol: its four tools, `read`, `act`, `destroy` and `check` (src/mcp.ts). The
- * handler knows no transport: `handle(context, message)` answers one message, which the caller reads from wherever the
- * model's host sends it, a process's input for one. A model reads the first scene first, unless `first` says another
- * address.
- */
-export function toMCPHandler<Context>(protocol: Protocol<Context>, options: McpOptions<Context>): McpBinding<Context> {
-  const first = protocol.scenes[0];
-  return mcp(protocol, { ...(first === undefined ? {} : { first: first.address }), ...options });
 }

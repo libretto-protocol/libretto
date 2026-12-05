@@ -11,17 +11,17 @@
  * would be taken, doing nothing. Where a path could name an action of one scene and lie under another scene's address,
  * the scene whose address is the longer wins.
  *
- * With `base`, the app is mounted under a path: `/libretto` is the scene at `/`, `/libretto/increment` its action, and
- * every path the app gives out says so.
+ * Under a path, given by the transport (`http({ path: '/libretto' })`), `/libretto` is the scene at `/`,
+ * `/libretto/increment` its action, and every path the app gives out says so.
  *
- * `toHTTPHandler(protocol)` is a function the app's own server calls with the context and the request; it answers the
- * response as plain values, which the app writes, changing its status where it wants, or `undefined` for a path that is
- * none of the app's, which the app answers itself.
+ * `resourcesHandler(protocol, options, path)` is a function a server calls with the context and the request; it
+ * answers the response as plain values, which the server writes, changing its status where it wants, or `undefined`
+ * for a path that is none of the app's, which the server answers itself. `app.handler(resources())` gives it, and
+ * `app.serve(resources(), http({ port, context }))` serves it.
  */
 import { isObject } from './json.ts';
-import type { McpOptions } from './mcp.ts';
 import { toOpenAPI } from './shape.ts';
-import { toMCPHandler, type Protocol } from './scenes.ts';
+import type { Protocol } from './scenes.ts';
 import type { ActAnswer, CheckAnswer, Json, JsonGroup, ReadAnswer } from './types.ts';
 
 /** A request as the handler is given it. `path` may hold a query, which is not read. Header names are in lower case. */
@@ -34,23 +34,24 @@ export type HTTPRequest = {
 
 export type HTTPResponse = [status: number, headers: { readonly [name: string]: string }, body: string];
 
+/** A binding over HTTP: the response to a request, or undefined where its path is none of the binding's. */
+export type HTTPHandler<Context> = (context: Context, request: HTTPRequest) => Promise<HTTPResponse | undefined>;
+
 /**
- * The app over HTTP: the response to a request, or undefined where its path is none of the app's. It also says the
- * paths it serves beside the scenes, where it serves them, for the server to tell where they are: Swagger UI, the
- * OpenAPI document, and MCP.
+ * The HTTP binding's handler. It also says the paths it serves beside the scenes, where it serves them, for the server
+ * to tell where they are: Swagger UI and the OpenAPI document.
  */
-export type HTTPHandler<Context> = ((context: Context, request: HTTPRequest) => Promise<HTTPResponse | undefined>) & {
+export type ResourcesHandler<Context> = HTTPHandler<Context> & {
   readonly swagger?: string;
   readonly openapi?: string;
-  readonly mcp?: string;
   /**
-   * The app's OpenAPI document, each path under the handler's base: its paths are ready to stand beside a server's own
+   * The app's OpenAPI document, each path under the handler's path: its paths are ready to stand beside a server's own
    * in that server's document.
    */
   document(): Promise<JsonGroup>;
 };
 
-export type HTTPHandlerOptions = {
+export type ResourcesOptions = {
   /**
    * `true`: the scenes' OpenAPI document is served at `/.libretto/openapi.json`, made from their shapes, and Swagger UI
    * for it at `/.libretto/api`. A scene with no shape is left out of it.
@@ -58,24 +59,11 @@ export type HTTPHandlerOptions = {
   readonly swagger?: boolean;
   /** The document's title and version. */
   readonly info?: { readonly title?: string; readonly version?: string };
-  /**
-   * The Model Context Protocol over HTTP (its Streamable HTTP transport, answering with JSON) at `/.libretto/mcp`, as
-   * `toMCPHandler` with these options: a model's host reaches the app at that address, each message made with the
-   * context the request is given.
-   */
-  readonly mcp?: McpOptions<any>;
-  /**
-   * Where the app is mounted, such as `/libretto`: only paths under it are the app's, the scene at `/` being at the base
-   * itself. Every path the app gives out says it: a link's `to`, where a scene moved, the OpenAPI document's server and
-   * Swagger UI's. A scene's address in the protocol stays as it is.
-   */
-  readonly base?: string;
 };
 
 const JSON_TYPE = 'application/json';
 const OPENAPI = '/.libretto/openapi.json';
 const SWAGGER_PAGE = '/.libretto/api';
-const MCP = '/.libretto/mcp';
 const SWAGGER = 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14';
 
 /**
@@ -158,11 +146,16 @@ const decoded = (path: string): string[] | undefined => {
   }
 };
 
-/** A protocol over HTTP, as a function the app's own server calls. */
-export function toHTTPHandler<Context>(protocol: Protocol<Context>, options: HTTPHandlerOptions = {}): HTTPHandler<Context> {
-  const mcp = options.mcp === undefined ? undefined : toMCPHandler(protocol, options.mcp);
-  const base = options.base ?? '';
-  if (base !== '' && !/^(\/[^/?#]+)+$/.test(base)) throw new Error(`A base is a path such as "/libretto", with no "/" at its end: ${JSON.stringify(base)} is not.`);
+/** A path a binding is served under: `''` for the root, or a path such as `/libretto`, with no `/` at its end. */
+export function pathOf(path: string | undefined): string {
+  const given = path ?? '';
+  if (given !== '' && !/^(\/[^/?#]+)+$/.test(given)) throw new Error(`A path is such as "/libretto", with no "/" at its end: ${JSON.stringify(given)} is not.`);
+  return given;
+}
+
+/** A protocol over HTTP, under `path`, as a function a server calls. */
+export function resourcesHandler<Context>(protocol: Protocol<Context>, options: ResourcesOptions, path: string): ResourcesHandler<Context> {
+  const base = pathOf(path);
   /** An address as the path that reaches it. */
   const at = (address: string): string => address === '/' ? (base === '' ? '/' : base) : `${base}${address}`;
   /** An answer with every address it gives out as a path: each link of its tree, and where a scene moved. */
@@ -190,19 +183,6 @@ export function toHTTPHandler<Context>(protocol: Protocol<Context>, options: HTT
     if (base !== '' && full !== base && !full.startsWith(`${base}/`)) return undefined;
     const path = full.slice(base.length) === '' ? '/' : full.slice(base.length);
 
-    if (path === MCP && mcp !== undefined) {
-      // Nothing is sent to a client unasked, so there is no stream to open.
-      if (method !== 'POST') return [405, { allow: 'POST' }, ''];
-      let message: Json;
-      try {
-        message = JSON.parse(request.body ?? '') as Json;
-      } catch {
-        return [400, { 'content-type': JSON_TYPE }, JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'The body is not JSON.' } })];
-      }
-      const answer = await mcp.handle(context, message);
-      // A notification, or an answer from the client, is taken and needs no answer.
-      return answer === undefined ? [202, {}, ''] : [200, { 'content-type': JSON_TYPE }, JSON.stringify(answer)];
-    }
     if (options.swagger === true && method === 'GET' && path === OPENAPI) {
       const document = toOpenAPI(await protocol.shape(), options.info);
       return [200, { 'content-type': JSON_TYPE }, JSON.stringify(base === '' ? document : { ...document, servers: [{ url: base }] }, null, 2)];
@@ -248,6 +228,5 @@ export function toHTTPHandler<Context>(protocol: Protocol<Context>, options: HTT
   return Object.assign(handle, {
     document: async () => toOpenAPI(await protocol.shape(), { ...options.info, ...(base === '' ? {} : { base }) }),
     ...(options.swagger === true ? { swagger: `${base}${SWAGGER_PAGE}`, openapi: `${base}${OPENAPI}` } : {}),
-    ...(mcp === undefined ? {} : { mcp: `${base}${MCP}` }),
   });
 }

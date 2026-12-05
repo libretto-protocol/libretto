@@ -19,7 +19,7 @@ This document defines:
 - the requests: read, act and check (section 6);
 - the parts that mean the same in every app: a talk, a card, a field, an image, a link (section 7).
 
-It does not define how an app is written, how a face draws a tree, how a seat proves who it is, or how a request travels. A binding defines the last for one transport (section 8).
+It does not define how an app is written, how a face draws a tree, how a seat proves who it is, or how a request travels. A binding defines how a request is written, and so which transports can carry it (section 8).
 
 Nor does it say who may fill a seat, who pays for a model that fills one, or which actions a seat is given. A server decides what each seat's tree holds, and the protocol carries it.
 
@@ -603,7 +603,7 @@ A link is state. Opening it is a read of its address (6.1) and changes nothing. 
 
 ## 8. Bindings
 
-A binding says how the requests of section 6 travel over one transport. Each is a document of its own. Three are intended, and all three are written, as working drafts: [bindings/http.md](bindings/http.md), [bindings/mcp.md](bindings/mcp.md) and [bindings/webmcp.md](bindings/webmcp.md).
+A binding says how the requests of section 6 are written; a transport carries what it writes. A binding of messages, such as the Model Context Protocol's, rides any transport that carries them: a process's input and output, HTTP, a socket. A binding written in HTTP's own methods, paths and statuses rides only HTTP. Each binding is a document of its own. Three are intended, and all three are written, as working drafts: [bindings/http.md](bindings/http.md), [bindings/mcp.md](bindings/mcp.md) and [bindings/webmcp.md](bindings/webmcp.md).
 
 - **HTTP:** an address is a resource. A read is a `GET`, an act is a `POST`, and a refusal maps to a problem document (RFC 9457). A scene's changes may be followed as an event stream. An app that declares its routes may also be offered as a plain web API with an OpenAPI document; that form is not written.
 - **The Model Context Protocol:** four tools that are the same in every app carry the three requests, and a scene's state is what a tool answers. A scene whose address is known ahead may also offer its actions as tools of their own, each with its `input` as the tool's schema, an action in a row being one tool for its list.

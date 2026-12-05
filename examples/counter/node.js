@@ -4,7 +4,7 @@ import {libretto} from '@viliai/libretto'
 import scenes from './app.js'
 
 const
-    app = libretto(scenes),
+    app = await libretto(scenes),
     context = {userName: 'Ada'},
 
     {version, tree} =
