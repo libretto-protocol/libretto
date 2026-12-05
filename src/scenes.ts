@@ -1,18 +1,23 @@
 /**
- * Scenes, and their endpoints over HTTP. A scene is a name and a handler: what the scene holds now, for a context the
- * app makes (who is asking, say). `toHTTP` turns scenes into endpoints, a `GET` and a `POST` for each, which the app
- * calls from its own server: who is asking, which routes are served and how a body is read stay the app's. An
- * endpoint answers with the response as plain values, which the app writes, changing its status where it wants.
+ * Scenes, and the ways to reach them. A scene is a name and a handler: what the scene holds now, for a context the app
+ * makes (who is asking, say).
  *
- * An endpoint remembers nothing. A version is made from the tree's content, so an action on a version that is no
- * longer the scene's is still refused; a read is answered whole, and at once.
+ * - `toCalls` answers the protocol's requests (spec section 6) as plain calls, with no transport: a read gives the
+ *   scene's tree and version, an act takes one of its actions. Requests and answers are plain objects, so they can be
+ *   carried by anything: a function call, a worker's messages, a process's input and output.
+ * - `toHTTP` serves the same calls over HTTP, as endpoints the app calls from its own server: who is asking, which
+ *   routes are served and how a body is read stay the app's. An endpoint answers with the response as plain values,
+ *   which the app writes, changing its status where it wants.
+ *
+ * Nothing is remembered between calls. A version is made from the tree's content, so an action on a version that is
+ * no longer the scene's is still refused; a read is answered whole, and at once.
  */
 import { actionAt, toJson, type Action, type Built, type BuiltGroup } from './build.ts';
 import { check } from './check.ts';
 import { fits } from './arguments.ts';
-import { ifMatchHolds, problem, tagOf } from './http.ts';
+import { problem, tagOf, versionOfTag } from './http.ts';
 import { isObject } from './json.ts';
-import type { Json, JsonGroup } from './types.ts';
+import type { ActAnswer, ActRequest, JsonGroup, NotTaken, ReadAnswer, ReadRequest } from './types.ts';
 import { versionOf } from './version.ts';
 
 /** What a scene's handler gives: its tree. */
@@ -37,6 +42,60 @@ export class Scene<Context = unknown> {
 
 export const scene = <Context>(name: string, handler: Handler<Context>): Scene<Context> => new Scene(name, handler);
 
+/** The protocol's requests as calls: a read of a scene, and an act on one of its actions. */
+export interface Calls<Context> {
+  read(context: Context, request: ReadRequest): Promise<ReadAnswer>;
+  act(context: Context, request: ActRequest): Promise<ActAnswer>;
+}
+
+/** A scene's tree, built and written, with its version. */
+async function build<Context>(scene: Scene<Context>, context: Context): Promise<{ tree: BuiltGroup; json: JsonGroup; version: string }> {
+  const tree = await scene.handler(context);
+  const json = toJson(tree) as JsonGroup;
+  const problems = check(json);
+  if (problems.length > 0) throw new Error(`The scene ${scene.name} built a tree that is not Libretto's: ${problems.join(' ')}`);
+  return { tree, json, version: versionOf(json) };
+}
+
+const notTaken = (sentence: string, code: string): NotTaken => ({ taken: false, sentence, code });
+
+/** The calls of scenes. An address that is no scene's is refused as `gone`. */
+export function toCalls<Context>(scenes: readonly Scene<Context>[]): Calls<Context> {
+  const byAddress = new Map<string, Scene<Context>>();
+  for (const each of scenes) {
+    if (byAddress.has(each.address)) throw new Error(`Two scenes are named ${each.name}.`);
+    byAddress.set(each.address, each);
+  }
+  const gone = (address: string) => ({ sentence: `There is no scene at ${address}.`, code: 'gone' });
+
+  return {
+    async read(context, request) {
+      const found = byAddress.get(request.address);
+      if (found === undefined) return gone(request.address);
+      const { json, version } = await build(found, context);
+      return { version, tree: json };
+    },
+
+    async act(context, request) {
+      const found = byAddress.get(request.address);
+      if (found === undefined) return { taken: false, ...gone(request.address) };
+      const { tree, version } = await build(found, context);
+      // The version the client acted on: an action on a scene that has changed since is refused.
+      if (request.at !== undefined && request.at !== version) return notTaken('The scene has changed since it was read.', 'stale');
+      const action: Action | undefined = actionAt(tree, request.path);
+      if (action === undefined) return notTaken(`There is no action at ${JSON.stringify(request.path)} now.`, 'gone');
+      if (action.off !== undefined) return notTaken(action.off, 'off');
+      const input = request.input ?? {};
+      const misfit = fits(action.input, input);
+      if (misfit !== undefined) return { taken: false, ...misfit };
+      if (typeof action.attached !== 'function') throw new Error(`The action at ${JSON.stringify(request.path)} of ${found.name} has nothing that does it.`);
+      const value = await (action.attached as (input: JsonGroup) => Built | void | Promise<Built | void>)(input as JsonGroup);
+      const now = await build(found, context);
+      return { taken: true, version: now.version, ...(value === undefined ? {} : { value: toJson(value) }) };
+    },
+  };
+}
+
 /** The request as an endpoint is given it: its body, unread for a `GET`, and its headers, each name in lower case. */
 export type EndpointRequest = {
   readonly body?: string;
@@ -54,62 +113,49 @@ const header = (request: EndpointRequest, name: string): string | undefined => {
   return Array.isArray(value) ? value.join(', ') : value as string | undefined;
 };
 
-const refused = (sentence: string, code: string): EndpointResponse => {
-  const { status, headers, body } = problem({ taken: false, sentence, code });
+/** A refusal as HTTP's problem document, its status from its code. */
+const refusal = (answer: JsonGroup): EndpointResponse => {
+  const { status, headers, body } = problem(answer);
   return [status, headers, body];
 };
 
-/** A scene's tree, built and written, with its version. */
-async function build<Context>(scene: Scene<Context>, context: Context): Promise<{ tree: BuiltGroup; json: JsonGroup; version: string }> {
-  const tree = await scene.handler(context);
-  const json = toJson(tree) as JsonGroup;
-  const problems = check(json);
-  if (problems.length > 0) throw new Error(`The scene ${scene.name} built a tree that is not Libretto's: ${problems.join(' ')}`);
-  return { tree, json, version: versionOf(json) };
-}
-
-const read = <Context>(scene: Scene<Context>): Endpoint<Context> => async context => {
-  const { json, version } = await build(scene, context);
-  return [200, { 'content-type': JSON_TYPE, etag: tagOf(version), 'cache-control': 'private, no-cache' }, JSON.stringify({ version, tree: json })];
-};
-
-const act = <Context>(scene: Scene<Context>): Endpoint<Context> => async (context, request = {}) => {
-  let body: unknown;
-  try {
-    body = request.body === undefined || request.body === '' ? {} : JSON.parse(request.body);
-  } catch {
-    return refused('The body is not JSON.', 'invalid');
-  }
-  if (!isObject(body) || !Array.isArray(body.path) || body.path.length === 0 || !body.path.every(step => typeof step === 'string')) {
-    return refused('The body names the action as "path", a list of strings such as ["increment"], and gives its "input" where it takes arguments.', 'invalid');
-  }
-  const { tree, version } = await build(scene, context);
-  // The version the client acted on: an action on a scene that has changed since is refused.
-  const matched = header(request, 'if-match');
-  if (matched !== undefined && !ifMatchHolds(matched, version)) return refused('The scene has changed since it was read.', 'stale');
-  const found: Action | undefined = actionAt(tree, body.path as string[]);
-  if (found === undefined) return refused(`There is no action at ${JSON.stringify(body.path)} now.`, 'gone');
-  if (found.off !== undefined) return refused(found.off, 'off');
-  const input = (body.input ?? {}) as Json;
-  const misfit = fits(found.input, input);
-  if (misfit !== undefined) {
-    const { status, headers, body: said } = problem({ taken: false, ...misfit } as JsonGroup);
-    return [status, headers, said];
-  }
-  if (typeof found.attached !== 'function') throw new Error(`The action at ${JSON.stringify(body.path)} of ${scene.name} has nothing that does it.`);
-  const value = await (found.attached as (input: JsonGroup) => Built | void | Promise<Built | void>)(input as JsonGroup);
-  const now = await build(scene, context);
-  const answer: JsonGroup = { taken: true, version: now.version, ...(value === undefined ? {} : { value: toJson(value) }) };
-  return [200, { 'content-type': JSON_TYPE, etag: tagOf(now.version) }, JSON.stringify(answer)];
-};
-
-/** The endpoints of scenes: `GET` reads one, `POST` takes one of its actions. Keyed by method and address, such as `GET /increment`. */
+/**
+ * The endpoints of scenes, over their calls: `GET` reads one, `POST` takes one of its actions. Keyed by method and
+ * address, such as `GET /increment`.
+ */
 export function toHTTP<Context>(scenes: readonly Scene<Context>[]): { readonly [route: string]: Endpoint<Context> } {
+  const calls = toCalls(scenes);
   const endpoints: { [route: string]: Endpoint<Context> } = {};
-  for (const each of scenes) {
-    if (`GET ${each.address}` in endpoints) throw new Error(`Two scenes are named ${each.name}.`);
-    endpoints[`GET ${each.address}`] = read(each);
-    endpoints[`POST ${each.address}`] = act(each);
+
+  for (const { address } of scenes) {
+    endpoints[`GET ${address}`] = async context => {
+      const answer = await calls.read(context, { address }) as ReadAnswer & JsonGroup;
+      if (typeof answer.version !== 'string') return refusal(answer);
+      return [200, { 'content-type': JSON_TYPE, etag: tagOf(answer.version), 'cache-control': 'private, no-cache' }, JSON.stringify(answer)];
+    };
+
+    endpoints[`POST ${address}`] = async (context, request = {}) => {
+      let body: unknown;
+      try {
+        body = request.body === undefined || request.body === '' ? {} : JSON.parse(request.body);
+      } catch {
+        return refusal(notTaken('The body is not JSON.', 'invalid'));
+      }
+      if (!isObject(body) || !Array.isArray(body.path) || body.path.length === 0 || !body.path.every(step => typeof step === 'string')) {
+        return refusal(notTaken('The body names the action as "path", a list of strings such as ["increment"], and gives its "input" where it takes arguments.', 'invalid'));
+      }
+      // `If-Match` names the version the client acted on, as an entity tag; `*` names none.
+      const matched = header(request, 'if-match')?.trim();
+      const at = matched === undefined || matched === '*' ? undefined : versionOfTag(matched) ?? matched;
+      const answer = await calls.act(context, {
+        address,
+        path: body.path as string[],
+        ...(body.input === undefined ? {} : { input: body.input }),
+        ...(at === undefined ? {} : { at }),
+      }) as ActAnswer & JsonGroup;
+      if (answer.taken !== true) return refusal(answer);
+      return [200, { 'content-type': JSON_TYPE, etag: tagOf(answer.version as string) }, JSON.stringify(answer)];
+    };
   }
   return endpoints;
 }
