@@ -83,6 +83,13 @@ export function h(tag: string, attributes: Attributes = {}, ...children: Array<N
   return element;
 }
 
+function linkLabel(key: string): string {
+  return key
+    .replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, '$1 $2')
+    .replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, '$1 $2')
+    .replace(/(^|\s)(\p{Ll})/gu, word => word.toUpperCase());
+}
+
 const pathText = (path: Path): string => JSON.stringify(path);
 const kindAttribute = (kind: string): Attributes => ({ 'data-kind': kind });
 
@@ -188,7 +195,7 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
   const acts = options.act !== undefined;
   const href = options.href ?? (to => `#${to}`);
 
-  /** The label of an action or a link: its title, or its key. */
+  /** The label of an action: its title, or its key. */
   const labelOf = (node: JsonGroup, key: string | undefined): string => typeof node.title === 'string' ? node.title : key ?? '';
 
   /** What was said of an action's last refusal, and its issue for one argument. */
@@ -275,7 +282,7 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
     link: (node, at) => {
       const link = node as JsonGroup;
       const to = typeof link.to === 'string' ? link.to : '/';
-      return h('a', { ...kindAttribute('link'), href: href(to), 'data-to': to, title: typeof link.description === 'string' ? link.description : undefined }, labelOf(link, at.key));
+      return h('a', { ...kindAttribute('link'), href: href(to), 'data-to': to, title: typeof link.description === 'string' ? link.description : undefined }, typeof link.title === 'string' ? link.title : linkLabel(at.key ?? ''));
     },
 
     talk: (node, at) => {
