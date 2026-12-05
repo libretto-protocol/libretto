@@ -55,7 +55,7 @@ await app.close()                                    // closes what it serves
 ```
 
 - **Types:** `http({path})` is a mount (for `handler`); with `port` or `socket` it is a listener and needs `context`. `serve(resources(), stdio(…))` and a listener without a context are type errors. An app's `Context` is `any` (scenes are not generic), so a wrong context's type is not caught.
-- **MCP over HTTP:** POST only (405), a notification 202, a body that is not JSON 400, and a request with an `Origin` header not in `mcp({origins})` 403. `origins` is an MCP option, not a transport's.
+- **MCP over HTTP:** POST only (405), a notification 202, a body that is not JSON 400, and a request with an `Origin` header not in `mcp({origins})` 403. `origins` is an MCP option, not a transport's: the author decided so, over `http({origins})`, so that same-origin browser clients of `messages` (step 4) need no list.
 - **Mounting two bindings under one server:** ask the MCP handler first where its path lies under the scenes' (as the preview does): `resources` takes a `POST` under a scene's address as an action.
 - **Gone from the public API:** `toHTTPHandler`, `toMCPHandler`, `toMessageHandler` and the `to…Server` methods; the internals are `resourcesHandler` (`src/resources.ts`, formerly `http-handler.ts`), `messagesHandler`, `mcpBinding`.
 - **The preview** combines handlers under its own server and swaps them on reload; over stdio it keeps `serveStdio` with a forwarding handler.
