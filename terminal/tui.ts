@@ -640,7 +640,8 @@ export class Tui<Context> {
           const { beside, after, content, main } = row.menu;
           const side = beside && size >= 7;
           const menuWidth = side ? Math.max(1, Math.floor((size - 3) * .4)) : size;
-          const menuLines = rows(content, menuWidth, height);
+          const talk = side && content.length === 1 ? content[0]?.talk : undefined;
+          const menuLines = talk ? talkLines(talk, menuWidth, height) : rows(content, menuWidth, height);
           const menuHeight = side ? height : Math.min(menuLines.length, Math.max(1, Math.floor(height / 2)));
           const key = JSON.stringify(row.path);
           const menu = viewport(menuLines, menuHeight, 'main:menu:' + key);

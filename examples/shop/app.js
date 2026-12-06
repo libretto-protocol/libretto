@@ -1,7 +1,7 @@
 // A small shop: its orders, their customers and items, and a desk whose
 // replies are written word by word. The reader may pay and the clerk may
 // ship. The context says who is asking, {"seat": "clerk"} for the clerk.
-import {action, link, refused, scene, talk} from '@viliai/libretto'
+import {action, link, menu, refused, scene, talk} from '@viliai/libretto'
 
 const
     PRICES = {'Tea, 250 g': 950, Teapot: 1900, Strainer: 450},
@@ -105,6 +105,32 @@ export const
             const closed = order.status === 'open'
                 ? undefined : 'The order is already paid.'
 
+            const desk = talk({
+                title: 'Desk',
+                lines: order.lines.map(line => ({
+                    id: line.id,
+                    speaker: line.speaker,
+                    text: line.text,
+                    status: line.status,
+                    ...(line.by === seat ? {own: true} : {}),
+                    ...(line.ai ? {ai: true} : {}),
+                })),
+                say: action(({line}, {changed}) => {
+                    order.lines.push({
+                        id: 'l' + order.next++,
+                        speaker: seat === 'clerk'
+                            ? 'Clerk' : customers.get(order.customer),
+                        text: line, status: 'said', by: seat,
+                    })
+                    reply(order, changed)
+                }, {
+                    input: SAY,
+                    description: 'Asks the desk about this order.',
+                    off: order.replying
+                        ? 'The desk is answering.' : undefined,
+                }),
+            })
+
             return {
                 customer: link(customerScene, {
                     params: {number: order.customer},
@@ -124,30 +150,7 @@ export const
                         order.items = order.items.filter(each => each !== item)
                     }, {description: 'Takes this item out.', off: closed}),
                 })),
-                desk: talk({
-                    lines: order.lines.map(line => ({
-                        id: line.id,
-                        speaker: line.speaker,
-                        text: line.text,
-                        status: line.status,
-                        ...(line.by === seat ? {own: true} : {}),
-                        ...(line.ai ? {ai: true} : {}),
-                    })),
-                    say: action(({line}, {changed}) => {
-                        order.lines.push({
-                            id: 'l' + order.next++,
-                            speaker: seat === 'clerk'
-                                ? 'Clerk' : customers.get(order.customer),
-                            text: line, status: 'said', by: seat,
-                        })
-                        reply(order, changed)
-                    }, {
-                        input: SAY,
-                        description: 'Asks the desk about this order.',
-                        off: order.replying
-                            ? 'The desk is answering.' : undefined,
-                    }),
-                }),
+                desk: menu({value: desk, beside: true, after: true}),
                 add: action(({name, quantity = 1}) => {
                     order.items.push({id: 'n' + order.next++, name, quantity})
                 }, {title: 'Add an item', input: ADD, off: closed}),

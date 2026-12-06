@@ -89,7 +89,7 @@ function Receipt({scene, open}) {
             </div>
             {error && <p>{error}</p>}
         </div>
-        <Desk desk={scene.desk} run={run} pending={pending} />
+        <Desk desk={scene.desk.value} run={run} pending={pending} />
     </article>
 }
 
