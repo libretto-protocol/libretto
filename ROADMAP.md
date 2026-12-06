@@ -6,8 +6,9 @@ that is done leaves it; the history says when.
 ## Mail and a live game
 
 - Generalize `talk.say` and the composers for additional arguments, wrapping and multiline editing (decision 31).
-- Build the mail example around reading and replying. Keep folders across the top, threads on the left and the
-  conversation in the main area. New mail asks for To, Subject and a body together.
+- Build the in-memory mail example (decision 33) with three seeded threads. Support read, reply, new mail,
+  simulated send, save and resume draft, and archive. Walk through the workflows in the native TUI, default
+  browser presenter and server-rendered HTML.
 - Discuss a simple live game, with poker as one candidate. What should each player see update when another player acts?
 
 ## Next, in this order

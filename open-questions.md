@@ -79,6 +79,16 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     sidebar takes 40% of the available width after the divider, or 20% when narrow. Top and bottom bars size
     to their content. The Shop receipt follows the same proportions.
 
+33. **The mail example** (6 December 2026). Keep one mailbox in process memory as a list of message objects
+    with id, thread id, sender, recipient, subject, body and timestamp. Start each run with three fixed sample
+    threads, including one with two consecutive messages from the same sender. Sending appends a message locally.
+    Restarting restores the seeds. POP3, IMAP and persistent storage are outside this example.
+    The top bar offers Inbox, Drafts, Archive, Sent and New mail. The narrow left sidebar lists the selected
+    folder's threads. Inbox initially selects its first thread. The main talk shows the conversation and accepts
+    a reply. New mail takes To, Subject and Body in any order. Sending opens the resulting thread and makes it
+    available in Sent. Save draft keeps an unfinished message in Drafts to reopen, edit and send in the same run.
+    Archive moves a thread out of Inbox and leaves it readable in Archive.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.

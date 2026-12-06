@@ -1,15 +1,13 @@
 # Handover: Libretto, scenes, bindings, presenters and the command
 
-5 December 2026, sixth handover. Written for a fresh session of a different agent (Codex), which has no memory of the
-sessions before it and cannot message the other agent sessions on this machine: everything it needs is in this file,
-`ROADMAP.md`, `open-questions.md`, the spec and the code. Earlier handovers are in git (`git log -- handover.md`).
+6 December 2026, seventh handover. The mail plan is agreed. Read this file first, then `ROADMAP.md`.
+Earlier handovers are in git (`git log -- handover.md`).
 
 ## 1. Start here
 
 - **Where:** the worktree `/home/gwn/proj/vili/libretto-scenes`, branch `scenes`. The folder `../libretto` has `main`
-  checked out; `main` has been fast-forwarded to `scenes` at the author's word each time (last at `e66dc2e`). Work
-  on `scenes`; fast-forward `main` (`git -C ../libretto merge --ff-only scenes`) only when the author says so. Never
-  push.
+  checked out at `4d33604`. The saved project opens in that sibling checkout. Use `libretto-scenes` for
+  repository work. Fast-forward `main` only at the author's word. Never push.
 - **Node 26:** `source ~/.nvm/nvm.sh && nvm use 26`. Dependencies are installed in both folders (`pnpm install`).
 - **Checks:** there are six TypeScript projects. `tsconfig.json`, `node/tsconfig.json`, `site/tsconfig.json`,
   `web/tsconfig.json` and `react/tsconfig.json` pass; `test/tsconfig.json` fails, because the tests still use the API that was deleted. That is
@@ -18,8 +16,18 @@ sessions before it and cannot message the other agent sessions on this machine: 
 - **How the author works:** one step at a time. Do one step, show it (the code that matters, what you tried and what it
   gave), commit it, and wait. Where the author weighs a decision, bring a pick, a runner-up and a short trade-off, and
   do not decide for them. Build when asked, or when the author has said to go ahead on that topic.
-- **What is next:** Counter and Order run over HTTP messages in both web presenters. The custom views use React and `useObjectScene` from `@viliai/libretto/react`.
-  Run `pnpm site` and open `/site/showcase.html`. Sys Admins runs the keyboard TUI and the slash-command CLI against the same app. At checkpoint `bfb51f5`, the scene takes 60% of the TUI split and the talk 40%. CLI choices are numbered and distinct array choices use an inline TUI checklist. All five non-test type checks passed. Start the next chat with the design conversation at the top of `ROADMAP.md`. Messages under Programs remains the next unfinished showcase door. The remaining work is in `ROADMAP.md`.
+- **Implementation checkpoint:** `140b0bd`. The built-in part is `sidebar` (spec 7.6). Shop uses an explicit
+  right sidebar for its Desk. The TUI, default browser, server-rendered HTML and React receipt showed a 60/40
+  split. A narrow sidebar takes 20% of the available width. All five non-test type checks passed.
+- **First step in the next session:** implement the agreed composer in decision 31 of `open-questions.md`.
+  Today spec 7.1 defines a single argument, `line`. Keep that required string and let the app declare extra
+  inputs through the action schema. The TUI's `sendMessage` in `terminal/tui.ts` and the focused talk in
+  `terminal/session.ts` currently submit only `line`. The browser and HTML presenters already draw schema fields.
+  Update the spec with the wire change. Preserve ordinary chat's Enter-to-send behavior and support paragraphs
+  and an explicit Send control for multiline talks. Show the step, commit it and wait.
+- **Mail follows the composer.** Decision 33 records the approved mailbox and folder behavior. Use two sidebars
+  and a talk across the TUI, default browser and server-rendered HTML. Drafts and Archive are in scope from the
+  first mail example. The mail code has yet to be written. The remaining work is in `ROADMAP.md`.
 
 ## 2. The author's rules
 
@@ -46,7 +54,7 @@ These come from the author's own instructions, which a fresh agent does not see 
 - **Verify before claiming;** say plainly what was not verified. Stop every server you start, by its process ID; never
   `pkill` a pattern that can match the author's processes or your own shell.
 - **Commit after each piece of work.** Never commit the author's own uncommitted files or experiments.
-- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 29). A decision the author makes that
+- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 33). A decision the author makes that
   reverses or settles one goes there.
 
 ## 3. Vili
@@ -158,7 +166,7 @@ await app.serve(url, binding, {limit, context: request => …})   // {url, swagg
   their input schema), links, `talk`, `card`, `field`, `image`; `off` and refusals with `issues` shown. It patches its
   element in place and listens on it alone (`data-act`, `data-set`, `data-to`). `mount(element, app, context,
   {renderers, scenes})` follows the hash and rereads on focus. `web/libretto.css` keys on `data-kind`.
-- **TUI** (`terminal/tui.ts`, `node/tui.ts`, `libretto <target> engage tui`): action fields sit beside their button. Tab visits each control, arrows or `hjkl` navigate, Enter edits or activates, and `H` opens help. Each action keeps its values for the session. Destructive actions ask for confirmation. HTTP scenes refresh every second; typing survives changes to other parts of the scene. A group's talks share a pane with a pinned message field. `t` and `T` cycle through talks and back to the scene. Esc leaves typing. Scrolling up holds the reading position as replies arrive.
+- **TUI** (`terminal/tui.ts`, `node/tui.ts`, `libretto <target> engage tui`): action fields sit beside their button. Tab visits each control, arrows or `hjkl` navigate, Enter edits or activates, and `H` opens help. Each action keeps its values for the session. Destructive actions ask for confirmation. HTTP scenes refresh every second; typing survives changes to other parts of the scene. Talks render in scene order. A talk inside a side region fills it and keeps its composer at the bottom. `t` and `T` cycle through talks and back to the scene. Esc leaves typing. Scrolling up holds the reading position as replies arrive.
 - **CLI** (`terminal/`, `@viliai/libretto/terminal`; `node/terminal.ts`; `libretto <target> engage cli`):
   each action printed where the tree has it as the `/` command that takes it; a list's row actions once under it,
   after a blank line, as `For any row, by its number or id:`; links with their command; each talk with its `:t` command. `:t desk` opens the transcript, accepts plain messages and prints each completed line once. `:back` returns to the same scene. The session
