@@ -169,7 +169,7 @@ export class Tui<Context> {
     if (!this.selected || !controls.length) return;
     const index = (controls.indexOf(this.selected) + delta + controls.length) % controls.length;
     this.selected = controls[index]!;
-    if (this.column >= this.selected.fields.length) this.column = -1;
+    this.column = this.selected.fields.length ? 0 : -1;
   }
 
   private moveAcross(delta: number, tab: boolean): void {
@@ -180,7 +180,7 @@ export class Tui<Context> {
       this.column = next === row.fields.length ? -1 : next;
     } else if (tab) {
       this.moveRow(delta);
-      this.column = delta > 0 && this.selected!.fields.length ? 0 : -1;
+      if (delta < 0) this.column = -1;
     }
   }
 
@@ -346,6 +346,7 @@ export class Tui<Context> {
       ]) line(text);
     } else {
       for (const row of this.rows) {
+        if (lines.length) lines.push('');
         const control = row.control;
         if (!control) { line('  ' + row.text); continue; }
         const indent = '  ' + control.indent;
