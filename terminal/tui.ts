@@ -1,5 +1,5 @@
 import { get, isList, isObject, jsonValueKey, keysOf, same } from '../src/json.ts';
-import { argumentsOf, linkLabel } from '../src/presenter.ts';
+import { argumentsOf, sidebarAction, linkLabel } from '../src/presenter.ts';
 import type { Json, JsonGroup, Path } from '../src/types.ts';
 import type { SessionApp } from './session.ts';
 import type { Talk } from '../src/talks.ts';
@@ -36,7 +36,7 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
     } else if (isObject(node) && node.$ === 'talk') {
       const extras: Row[] = [];
       for (const key of keysOf(node)) {
-        if (!['title', 'lines', 'open', 'say', 'error', 'multiline'].includes(key)) visit(extras, get(node, key)!, [...path, key], key, 0);
+        if (!['id', 'title', 'lines', 'open', 'say', 'error', 'multiline'].includes(key)) visit(extras, get(node, key)!, [...path, key], key, 0);
       }
       const composer: Control = { path: [...path, 'say'], node: isObject(node.say) ? node.say : {}, label: 'Message', indent: '', fields: [] };
       const pane = paneFor(path);
@@ -74,7 +74,10 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
             const items = value.map((item, index) => {
               const itemStep = isObject(item) && typeof item.id === 'string' ? item.id : index;
               const lines: Row[] = [];
-              visit(lines, item, [...valuePath, itemStep], String(itemStep), 0);
+              const path = [...valuePath, itemStep];
+              const action = sidebarAction(item);
+              if (action) visit(lines, action.node, [...path, action.key], action.key, 0);
+              else visit(lines, item, path, String(itemStep), 0);
               return lines;
             });
             if (child.beside === true) content.push(...items.flat());
@@ -315,7 +318,7 @@ export class Tui<Context> {
     const field = tab.pane.body;
     field.text = tab.pane.draft;
     const fields = this.fieldsFor(say, tab.composer.path);
-    if (await this.submit({ ...tab.composer, fields })) {
+    if (await this.submit({ ...tab.composer, fields }) && tab.pane.body === field) {
       for (const initial of fieldsOf(say)) {
         const field = fields.find(item => item.name === initial.name);
         if (field) field.text = initial.text;

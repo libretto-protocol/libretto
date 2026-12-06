@@ -1,6 +1,6 @@
 import { get, isList, isObject, keysOf, kindOf, partName, same } from '../src/json.ts';
 import { at } from '../src/path.ts';
-import { argumentsOf, linkLabel, type Schema } from '../src/presenter.ts';
+import { argumentsOf, sidebarAction, linkLabel, type Schema } from '../src/presenter.ts';
 import type { Json, JsonGroup, Path, Refusal, Whole } from '../src/types.ts';
 
 export type HTMLPage = {
@@ -72,7 +72,7 @@ function control(name: string, schema: Schema, required: boolean, value: Json | 
   if (schema.type === 'boolean') return '<input type="checkbox"' + common + ((fields ? raw === 'on' : value === true) ? ' checked' : '') + '>';
   const shown = fields ? raw ?? '' : valueText(value);
   const attrs = common + (required ? ' required' : '');
-  if (multiline) return '<textarea rows="1" data-composer="multiline"' + attrs + '>' + escapeHTML(shown) + '</textarea>';
+  if (multiline) return '<textarea rows="1" data-composer="multiline"' + common + (typeof schema.minLength === 'number' && schema.minLength > 0 && required ? ' required' : '') + '>' + escapeHTML(shown) + '</textarea>';
   if (complex(schema)) return '<textarea' + attrs + '>' + escapeHTML(shown) + '</textarea>';
   const numeric = schema.type === 'number' || schema.type === 'integer';
   return '<input' + attrs + attr('type', numeric ? 'number' : 'text') + attr('value', shown) +
@@ -127,7 +127,11 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
       return '<table data-kind="rows"><thead><tr>' + [...columns].map(k => '<th>' + escapeHTML(k) + '</th>').join('') +
         (hasActions ? '<th></th>' : '') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table>';
     }
-    return '<ul data-kind="list">' + items.map((item, i) => '<li>' + draw(item, childPath(item, i)) + '</li>').join('') + '</ul>';
+    return '<ul data-kind="list">' + items.map((item, i) => {
+      const at = childPath(item, i);
+      const action = inSidebar ? sidebarAction(item) : undefined;
+      return '<li>' + (action ? draw(action.node, [...at, action.key]) : draw(item, at)) + '</li>';
+    }).join('') + '</ul>';
   }
   function draw(node: Json, path: Path, key = String(path.at(-1) ?? '')): string {
     if (isList(node)) return list(node, path);
@@ -157,7 +161,7 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
           '><span data-kind="speaker">' + escapeHTML(stringOf(line.speaker) ?? '') + '</span>' + note('only', stringOf(line.only)) +
           '<span data-kind="text">' + escapeHTML(stringOf(line.text) ?? '') + '</span>' + note('reason', stringOf(line.reason)) + '</li>').join('') +
         '</ol>' + note('error', stringOf(node.error)) + (node.open === false ? note('ended', 'The talk has ended.') : '') +
-        keysOf(node).filter(k => !['title', 'lines', 'open', 'error', 'multiline'].includes(k)).map(k => draw(get(node, k)!, [...path, k])).join('') + '</section>';
+        keysOf(node).filter(k => !['id', 'title', 'lines', 'open', 'error', 'multiline'].includes(k)).map(k => draw(get(node, k)!, [...path, k])).join('') + '</section>';
     }
     const sidebars: { key: string; node: JsonGroup }[] = [];
     let content = '<dl data-kind="group">' + keysOf(node).map(k => {

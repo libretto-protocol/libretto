@@ -19,15 +19,13 @@ Earlier handovers are in git (`git log -- handover.md`).
 - **Implementation checkpoint:** `140b0bd`. The built-in part is `sidebar` (spec 7.6). Shop uses an explicit
   right sidebar for its Desk. The TUI, default browser, server-rendered HTML and React receipt showed a 60/40
   split. A narrow sidebar takes 20% of the available width. All five non-test type checks passed.
-- **First step in the next session:** implement the agreed composer in decision 31 of `open-questions.md`.
-  Today spec 7.1 defines a single argument, `line`. Keep that required string and let the app declare extra
-  inputs through the action schema. The TUI's `sendMessage` in `terminal/tui.ts` and the focused talk in
-  `terminal/session.ts` currently submit only `line`. The browser and HTML presenters already draw schema fields.
-  Update the spec with the wire change. Preserve ordinary chat's Enter-to-send behavior and support paragraphs
-  and an explicit Send control for multiline talks. Show the step, commit it and wait.
-- **Mail follows the composer.** Decision 33 records the approved mailbox and folder behavior. Use two sidebars
-  and a talk across the TUI, default browser and server-rendered HTML. Drafts and Archive are in scope from the
-  first mail example. The mail code has yet to be written. The remaining work is in `ROADMAP.md`.
+- **Composer and mail:** decision 31 is implemented. The line-oriented CLI accepts named arguments in a focused talk.
+  Multiline talks in the TUI and browser use Enter for paragraphs and have an explicit submit control.
+  Decision 33 is implemented in `examples/mail/app.js`. Run `node node/cli.ts examples/mail/app.js engage tui`
+  for the native terminal, or `node examples/mail/browser.js` for the browser and server-rendered HTML.
+  The latter serves both views of the same in-memory mailbox, at `/` and `/html/`. Select Save draft under Delivery
+  to keep an unfinished message. Sending with missing fields keeps the draft and shows what it needs.
+- **Next:** discuss the live game in `ROADMAP.md`.
 
 ## 2. The author's rules
 

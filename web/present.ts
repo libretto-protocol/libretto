@@ -24,7 +24,7 @@
  */
 import { at as nodeAt } from '../src/path.ts';
 import { apply } from '../src/apply.ts';
-import { argumentsOf, linkLabel, schemaOf, type Schema } from '../src/presenter.ts';
+import { argumentsOf, sidebarAction, linkLabel, schemaOf, type Schema } from '../src/presenter.ts';
 import { get, isList, isObject, keysOf, kindOf, partName } from '../src/json.ts';
 import type { ActAnswer, Change, Json, JsonGroup, Path } from '../src/types.ts';
 
@@ -156,7 +156,7 @@ function controlOf(name: string, schema: Schema, required: boolean, liveValue?: 
     return field;
   }
   const field = h('input', { type: 'text', name, 'data-type': 'string', required, ...shown });
-  if (typeof value === 'string') (field as HTMLInputElement).value = value;
+  if (typeof value === 'string') (field as HTMLInputElement).defaultValue = value;
   return field;
 }
 
@@ -290,7 +290,10 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
         const items = h('ul');
         value.forEach((item, index) => {
           const step = isObject(item) && typeof item.id === 'string' ? item.id : index;
-          items.append(h('li', { 'data-key': String(step) }, at.draw(item, ['value', step], String(step))));
+          const action = sidebarAction(item);
+          items.append(h('li', { 'data-key': String(step) }, action
+            ? at.draw(action.node, ['value', step, action.key], action.key)
+            : at.draw(item, ['value', step], String(step))));
         });
         region.append(items);
       } else region.append(at.draw(value, 'value', at.key));
@@ -324,7 +327,7 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
       if (isList(talk.cards)) section.append(at.draw(talk.cards, 'cards', 'cards'));
       const say = get(talk, 'say');
       if (say !== undefined) section.append(at.draw(say, 'say', 'say'));
-      const rest = keysOf(talk).filter(key => !['title', 'lines', 'open', 'say', 'cards', 'error', 'multiline'].includes(key));
+      const rest = keysOf(talk).filter(key => !['id', 'title', 'lines', 'open', 'say', 'cards', 'error', 'multiline'].includes(key));
       for (const key of rest) section.append(h('div', { 'data-key': key }, h('span', {}, key), at.draw(get(talk, key) as Json, key, key)));
       return section;
     },

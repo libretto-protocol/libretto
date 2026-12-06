@@ -5,9 +5,6 @@ that is done leaves it; the history says when.
 
 ## Mail and a live game
 
-- Build the in-memory mail example (decision 33) with three seeded threads. Support read, reply, new mail,
-  simulated send, save and resume draft, and archive. Walk through the workflows in the native TUI, default
-  browser presenter and server-rendered HTML.
 - Discuss a simple live game, with poker as one candidate. What should each player see update when another player acts?
 
 ## Next, in this order

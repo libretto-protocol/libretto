@@ -1,4 +1,4 @@
-import { isList, isObject } from './json.ts';
+import { get, isList, isObject, keysOf } from './json.ts';
 import type { Json } from './types.ts';
 
 export function linkLabel(key: string): string {
@@ -18,4 +18,14 @@ export function argumentsOf(input: Json | undefined): Array<{ name: string; sche
   if (properties === undefined) return [];
   const required = isList(schema?.required) ? schema.required : [];
   return Object.keys(properties).map(name => ({ name, schema: schemaOf(properties[name]) ?? {}, required: required.includes(name) }));
+}
+
+/** A sidebar row with only an ID and one action can show just its control. */
+export function sidebarAction(row: Json): { key: string; node: Schema } | undefined {
+  if (!isObject(row) || row.$ !== undefined || typeof row.id !== 'string') return;
+  const keys = keysOf(row).filter(key => key !== 'id');
+  const key = keys[0];
+  if (keys.length !== 1 || key === undefined) return;
+  const node = get(row, key);
+  if (isObject(node) && node.$ === 'action') return { key, node };
 }
