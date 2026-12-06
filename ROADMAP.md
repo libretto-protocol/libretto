@@ -5,7 +5,7 @@ that is done leaves it; the history says when.
 
 ## Mail and a live game
 
-- Draw menus and talks in the web presenter and TUI as described in decision 30. Replace automatic talk sidebars
+- Draw menus and talks in the TUI as described in decision 30. Replace automatic talk sidebars
   with explicit placement and migrate callers of any action whose path changes.
 - Generalize `talk.say` and the composers for additional arguments, wrapping and multiline editing (decision 31).
 - Build the mail example around reading and replying. Keep folders across the top, threads on the left and the
