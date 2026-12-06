@@ -18,7 +18,7 @@ sessions before it and cannot message the other agent sessions on this machine: 
 - **How the author works:** one step at a time. Do one step, show it (the code that matters, what you tried and what it
   gave), commit it, and wait. Where the author weighs a decision, bring a pick, a runner-up and a short trade-off, and
   do not decide for them. Build when asked, or when the author has said to go ahead on that topic.
-- **What is next:** the showcase comes first. Counter and Order run over HTTP messages in both web presenters.
+- **What is next:** the showcase comes first. Counter and Order run over HTTP messages in both web presenters. The custom views use React and `@viliai/libretto/react`.
   Run `pnpm site` and open `/site/showcase.html`. The next step is the terminal under Sys Admins. The remaining work is in `ROADMAP.md`.
 
 ## 2. The author's rules
@@ -205,7 +205,7 @@ and the site still describe the deleted layer: that is the docs work, after the 
   process ID afterwards.
 - **curl's `--retry` repeats a request answered 500,** which looks like a hang or a repeated answer.
 - **A Unix socket's path** must be short (about 108 bytes on Linux): use a relative path from a short folder.
-- **`pnpm install` reports esbuild's build script as skipped;** nothing uses esbuild now, and removing it from
-  `devDependencies` is on the roadmap. Do not approve build scripts without the author.
+- **The showcase uses esbuild** to bundle the React entry points. pnpm may report its build script as skipped.
+  Do not approve build scripts without the author.
 - **`../libretto/examples/react/`** holds untracked `node_modules` and `dist` of a deleted example; it is the author's to
   delete.

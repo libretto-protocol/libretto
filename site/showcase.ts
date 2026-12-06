@@ -109,8 +109,9 @@ function showPresenter(name: AppName, address: string): void {
   presenterSource = new AbortController();
   const custom = presenterTab.id === 'custom-tab';
   const file = name + (custom ? '-custom' : '-presenter');
-  void source('client-source', file + '.js', presenterSource.signal);
+  void source('client-source', file + (custom ? '.jsx' : '.js'), presenterSource.signal);
   stylesheet.hidden = !custom;
+  document.getElementById('react-sources')!.hidden = !custom;
   stylesheet.href = file + '.css';
   preview.title = picker.selectedOptions[0]!.text + ' · ' + presenterTab.textContent;
   preview.src = '/showcase/' + name + (custom ? '/custom-presenter#' : '/presenter#') + address;

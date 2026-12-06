@@ -3,6 +3,8 @@
  * across clients. TypeScript is stripped for the browser and served verbatim when a reader asks for ?raw.
  */
 import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 import { stripTypeScriptTypes } from 'node:module';
 import counterScenes from '../examples/counter/app.ts';
 import { app as order } from '../examples/shop/server.ts';
@@ -11,7 +13,7 @@ import { httpServerOf } from './http-server.ts';
 
 const PACKAGE = new URL('../', import.meta.url);
 const port = Number(process.argv[2] ?? process.env.PORT ?? '8788');
-const TYPES: Record<string, string> = { md: 'text/plain; charset=utf-8', html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', ts: 'text/javascript; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json', svg: 'image/svg+xml' };
+const TYPES: Record<string, string> = { md: 'text/plain; charset=utf-8', html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', ts: 'text/javascript; charset=utf-8', js: 'text/javascript; charset=utf-8', jsx: 'text/plain; charset=utf-8', json: 'application/json', svg: 'image/svg+xml' };
 type Seat = { door: string; userName: string; seat: string };
 type Entry = { door: string; address: string; action: string; taken: boolean; outcome: string };
 
@@ -36,7 +38,14 @@ async function showcase(name: string, app: Libretto<Seat>): Promise<HTTPHandler<
       return [200, { 'content-type': 'application/json', 'cache-control': 'no-store' }, JSON.stringify(entries)];
     }
     if (request.method === 'GET' && request.path === base + '/client.js') return file('site/' + name + '-presenter.js', false);
-    if (request.method === 'GET' && request.path === base + '/custom-client.js') return file('site/' + name + '-custom.js', false);
+    if (request.method === 'GET' && request.path === base + '/custom-client.js') {
+      const result = await build({
+        entryPoints: [fileURLToPath(new URL('site/' + name + '-custom.jsx', PACKAGE))],
+        bundle: true, format: 'esm', jsx: 'automatic', write: false, minify: true,
+        define: { 'process.env.NODE_ENV': '"production"' },
+      });
+      return [200, { 'content-type': TYPES.js!, 'cache-control': 'no-cache' }, result.outputFiles[0]!.text];
+    }
     if (request.method === 'GET' && [base + '/presenter', base + '/custom-presenter'].includes(request.path)) return file('site/presenter.html', false);
     return handle(seat, request);
   };
@@ -59,7 +68,7 @@ const site: HTTPHandler<Seat> = async (_seat, request) => {
   const [path, query] = request.path.split('?');
   if (path === '/') return [302, { location: '/site/index.html' }, ''];
   const wanted = path?.slice(1) ?? '';
-  const asset = /^(src|web|examples|site)\/([a-z0-9-]+\/)*[a-z0-9-]+\.(html|css|ts|js|json|svg)$/;
+  const asset = /^(src|web|react|examples|site)\/([a-z0-9-]+\/)*[a-z0-9-]+\.(html|css|ts|js|jsx|json|svg)$/;
   const document = /^(bindings\/|examples\/[a-z0-9-]+\/)?[a-zA-Z0-9-]+\.md$/;
   if (asset.test(wanted) || document.test(wanted)) return file(wanted, query === 'raw');
   return undefined;

@@ -10,7 +10,7 @@ that is done leaves it; the history says when.
    await library support. Live source editing follows the working clients.
 2. **A fetch adapter:** a Web `Request` in and a `Response` out around `app.handler`, the shape Next.js route handlers,
    Remix, Hono, Bun, Deno and Cloudflare Workers expect.
-3. **`useScene` for React, and an experiment with server rendering:** the counter in Next.js, a server component
+3. **A React experiment with server rendering:** the counter in Next.js, a server component
    reading the scene in-process and a client component going on from the same tree and version, to see whether one
    definition for the interface, an agent and an API holds up in a framework. It needs a way to start a client from a
    given tree. Prior art: `git show fec378e:examples/react/src/libretto.ts`.
@@ -34,4 +34,3 @@ that is done leaves it; the history says when.
 - **The generator on TypeScript 7's own API,** once one exists.
 - **Choosing HTTP methods per action** (`DELETE` for `effect: 'destroy'`), which only the app could make REST.
 - **Whether a server offers a `page`** for its scenes.
-- **Removing esbuild** from `devDependencies`: nothing uses it now.
