@@ -169,12 +169,21 @@ function showPresenter(name: AppName): void {
   byId('presenter-code-label').textContent = html ? 'Use JavaScript' : 'Use the Libretto library';
   preview.title = appLabel(name) + ' · ' + label;
   if (html) {
+    byId('presenter-files').hidden = true;
     void showClient('html.js', 'client-source', 'presenter-command');
     byId('presenter-setup').textContent = 'Run the JavaScript in a browser.';
     preview.src = base + '/html' + apps[name].address;
     return;
   }
   void showClient(custom ? 'react.jsx' : 'web.js', 'client-source', undefined, 'presenter-setup');
+  byId('presenter-files').hidden = !custom;
+  if (custom) {
+    const folder = '../examples/' + apps[name].folder + '/';
+    byId('presenter-jsx-name').textContent = 'examples/' + apps[name].folder + '/presenter.jsx';
+    byId('presenter-css-name').textContent = 'examples/' + apps[name].folder + '/presenter.css';
+    void source('presenter-jsx', folder + 'presenter.jsx');
+    void source('presenter-css', folder + 'presenter.css');
+  }
   preview.src = base + (custom ? '/custom-presenter' : '/presenter#' + apps[name].address);
 }
 
