@@ -5,8 +5,8 @@ import { connection, librettoImport, requestSource, serverSource } from './showc
 
 const apps = {
   counter: { folder: 'counter', source: 'app.ts', address: '/' },
-  order: { folder: 'shop', source: 'app.js', address: '/orders/42' },
-  mail: { folder: 'mail', source: 'app.js', address: '/' },
+  order: { folder: 'shop', source: 'app.ts', address: '/orders/42' },
+  mail: { folder: 'mail', source: 'app.ts', address: '/' },
 };
 type AppName = keyof typeof apps;
 type Entry = { door: string; address: string; action: string; taken: boolean; outcome: string };
@@ -423,16 +423,6 @@ function selectApp(name: AppName): void {
   selection = new AbortController();
   const { signal } = selection;
   const app = apps[name];
-  const customTab = byId('custom-tab');
-  customTab.hidden = name === 'mail';
-  if (customTab.hidden && presenter === 'custom') {
-    presenter = 'generated';
-    customTab.setAttribute('aria-selected', 'false');
-    customTab.tabIndex = -1;
-    byId('default-tab').setAttribute('aria-selected', 'true');
-    byId('default-tab').tabIndex = 0;
-    byId('presenter-panel').setAttribute('aria-labelledby', 'default-tab');
-  }
   const base = '/showcase/' + name;
   byId('messages-endpoint').textContent = location.origin + base + '/messages';
   selectedApp = name;

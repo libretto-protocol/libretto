@@ -91,14 +91,16 @@ In the CLI, `:t` lists the talks. Enter `:t desk.value` to see the conversation 
 
 ## Examples, end to end
 
-- [Counter](examples/counter/app.js) has two scenes that change the same count.
-- [Simple Shop](examples/shop/app.js) has orders, customers and an order desk.
-- [Email Client](examples/mail/app.js) has folders, threads and drafts.
+The [examples](examples) are the showcase's own files.
 
-Run Counter locally and open the address it prints.
+- [Counter](examples/counter/app.ts) has two scenes that change the same count.
+- [Simple Shop](examples/shop/app.ts) has orders, customers and an order desk.
+- [Email Client](examples/mail/app.ts) has folders, threads and drafts.
+
+Serve one on port 8080, then reach it with any file in [examples/clients](examples/clients).
 
 ```bash
-node examples/counter/browser.js
+node examples/server.js examples/counter/app.ts
 ```
 
 ## The terminal presenters
@@ -112,7 +114,7 @@ libretto http://127.0.0.1:8791/messages engage cli
 
 With interactive input and output, `libretto <target>` opens the TUI. Tab and Shift+Tab visit each field, button and link in order. Up/Down or `k`/`j` move between rows. Left/Right or `h`/`l` move within a row. Enter edits the focused field or presses the focused button. While editing, Tab keeps the change and Esc cancels it. A button keeps focus after an action, and each action remembers its fields for the session. Press `H` for the widget and keyboard guide. In a choice field such as Product, press Enter and use the arrows to select a value. In text fields, the address prompt and the talk composer, Ctrl+W deletes the previous word and Ctrl+U deletes back to the start of the line. Terminals that distinguish modified Backspace also support Ctrl+Backspace for a word and Ctrl+Shift+Backspace for the whole line. Press `o` to open an address and `q` to quit. An action marked `destroy` asks for confirmation. Over SSH, allocate a terminal with `ssh -t`.
 
-Focus a group, list or list item heading and press Left or `h` to fold it, Right or `l` to unfold it, or Enter to toggle it. Page Up and Page Down scroll the focused pane. Headings start expanded. Use `libretto examples/shop/app.js engage tui --collapsed` to start with every heading folded. The optional value can be `all`, `groups` or `lists` (also `group` or `list`). The scene root stays open.
+Focus a group, list or list item heading and press Left or `h` to fold it, Right or `l` to unfold it, or Enter to toggle it. Page Up and Page Down scroll the focused pane. Headings start expanded. Use `libretto examples/shop/app.ts engage tui --collapsed` to start with every heading folded. The optional value can be `all`, `groups` or `lists` (also `group` or `list`). The scene root stays open.
 
 A TUI array field with `uniqueItems: true` and a fixed list of item choices opens an inline checklist. Use Up/Down to move, Space to toggle, Enter to accept, or Esc to restore the previous selection. Other arrays use ordered input and can include repeated values when the schema permits them.
 
@@ -126,7 +128,7 @@ The HTTP server on Node gives a browser that asks for a page the browser face, a
 
 It needs no build and no framework. The face (`web/face.ts`, `web/face.css`) and the library's source it imports are served under `/.libretto/`, their types stripped by Node as they are served. That prefix is the face's while it is served, and `handler(server, { face: false })` serves no face. The face asks for a token where the server asks who the person is, and keeps it in the browser.
 
-**Presenters.** An app may draw some scenes or parts its own way, as Vili's custom presenters do over its default one. A presenter is a function given a scene, by its address's template (`/orders/{number}`), or a named part, by its name, and it answers an element. It is given only the tree and `act`, `check`, `open` and `draw`, so whatever it lets a person do is an action of the tree, which every other door has too; `draw` hands any part back to the face. The shop draws an order as a receipt ([site/order-custom.jsx](site/order-custom.jsx)); `node examples/shop/http.ts --plain` shows the face's own drawing instead. The face is a function, `mount(element, options)` in `web/face.ts`, so a page may hold several.
+**Presenters.** An app may draw some scenes or parts its own way, as Vili's custom presenters do over its default one. A presenter is a function given a scene, by its address's template (`/orders/{number}`), or a named part, by its name, and it answers an element. It is given only the tree and `act`, `check`, `open` and `draw`, so whatever it lets a person do is an action of the tree, which every other door has too; `draw` hands any part back to the face. The shop draws an order as a receipt ([examples/shop/presenter.jsx](examples/shop/presenter.jsx)); `node examples/shop/http.ts --plain` shows the face's own drawing instead. The face is a function, `mount(element, options)` in `web/face.ts`, so a page may hold several.
 
 In a browser that has WebMCP, a presenter mounted with `{webmcp: true}` offers its scene to an agent as tools (bindings/webmcp.md): `read`, `open`, `act`, and one for each action, registered and taken back as the scene changes.
 

@@ -3,13 +3,11 @@
  * across clients. TypeScript is stripped for the browser and served verbatim when a reader asks for ?raw.
  */
 import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { stripTypeScriptTypes } from 'node:module';
-import mailScenes from '../examples/mail/app.js';
-import counterScenes from '../examples/counter/app.ts';
-import shopScenes from '../examples/shop/app.js';
-import { html, http, libretto, mcp, messages, rest, type HTTPHandler, type HTTPResponse, type Libretto } from './index.ts';
+import { html, http, libretto, mcp, messages, rest, type HTTPHandler, type HTTPResponse, type Libretto, type Scene } from './index.ts';
+import { typesOf } from './generator.ts';
 import { httpServerOf } from './http-server.ts';
 import { localInspector } from './inspector.ts';
 
@@ -25,7 +23,10 @@ const TYPES: Record<string, string> = { md: 'text/plain; charset=utf-8', html: '
 type Seat = { door: string; userName: string; seat: string };
 type Entry = { door: string; address: string; action: string; taken: boolean; outcome: string };
 
-async function showcase(name: string, app: Libretto<Seat>): Promise<HTTPHandler<Seat>> {
+async function showcase(name: string, folder: string): Promise<HTTPHandler<Seat>> {
+  const appFile = fileURLToPath(new URL(`examples/${folder}/app.ts`, PACKAGE));
+  const { default: scenes } = await import(pathToFileURL(appFile).href) as { default: Scene<Seat>[] };
+  const app = await libretto<Seat>(scenes, { types: typesOf(appFile) });
   const base = `/showcase/${name}`;
   const entries: Entry[] = [];
   const observed = await libretto<Seat>({
@@ -70,13 +71,20 @@ async function showcase(name: string, app: Libretto<Seat>): Promise<HTTPHandler<
       return [200, { 'content-type': 'application/json', 'cache-control': 'no-store' }, JSON.stringify(entries)];
     }
     if (request.method === 'GET' && request.path === base + '/client.js') return file('site/presenter-client.js', false);
-    if (request.method === 'GET' && request.path === base + '/custom-client.js') {
+    const bundled = /\/custom-client\.(js|css)$/.exec(request.path);
+    if (request.method === 'GET' && bundled && request.path === base + bundled[0]) {
+      const contents = `import {createRoot} from 'react-dom/client'
+import {libretto} from '@viliai/libretto'
+import Presenter from '../examples/${folder}/presenter.jsx'
+const app = await libretto(location.origin + '${base}/messages', {headers: {'showcase-door': 'custom-presenter'}})
+createRoot(document.querySelector('main')).render(<Presenter app={app.toObjects()} />)`;
       const result = await build({
-        entryPoints: [fileURLToPath(new URL('site/' + name + '-custom.jsx', PACKAGE))],
-        bundle: true, format: 'esm', jsx: 'automatic', write: false, minify: true,
+        stdin: { contents, loader: 'jsx', resolveDir: fileURLToPath(new URL('site/', PACKAGE)) },
+        bundle: true, format: 'esm', jsx: 'automatic', write: false, minify: true, outdir: 'custom',
         define: { 'process.env.NODE_ENV': '"production"' },
       });
-      return [200, { 'content-type': TYPES.js!, 'cache-control': 'no-cache' }, result.outputFiles[0]!.text];
+      const output = result.outputFiles.find(each => each.path.endsWith('.' + bundled[1]));
+      return [200, { 'content-type': TYPES[bundled[1]!]!, 'cache-control': 'no-cache' }, output?.text ?? ''];
     }
     if (request.method === 'GET' && request.path === base + '/custom-presenter') return file('site/react-presenter.html', false);
     if (request.method === 'GET' && request.path === base + '/presenter') return file('site/presenter.html', false);
@@ -134,10 +142,7 @@ const site: HTTPHandler<Seat> = async (_seat, request) => {
   return undefined;
 };
 
-const counter = await libretto<Seat>(counterScenes);
-const mail = await libretto<Seat>(mailScenes);
-const order = await libretto<Seat>(shopScenes);
-const handlers = [await showcase('counter', counter), await showcase('order', order), await showcase('mail', mail), site];
+const handlers = [await showcase('counter', 'counter'), await showcase('order', 'shop'), await showcase('mail', 'mail'), site];
 const server = httpServerOf(() => handlers, request => {
   const door = request.headers?.['showcase-door'];
   return {

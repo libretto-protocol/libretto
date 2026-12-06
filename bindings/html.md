@@ -47,7 +47,17 @@ Submitting a talk's `say` form clears its message and redirects to a GET with th
 Supply a function under the scene name in `presenters`. It receives the concrete `address`, the current `tree`, `render(path?)` and `escape(text)`. Return an HTML fragment, synchronously or asynchronously. Calling `render()` gives the default layout. Calling `render(['increment'])` embeds that action's form with its controls, version and validation feedback. Use `escape` for scene text interpolated into custom markup.
 
 ```js
-import presenters from './html-presenter.js'
+const presenters = {
+    counterOne({render}) {
+        return `
+            <h1>Count up</h1>
+            <p>Current count ${render(['counter'])}</p>
+            ${render(['increment'])}
+            ${render(['reset'])}
+            ${render(['homeScene'])}
+        `
+    },
+}
 
 await app.serve(8793, 'html', {
     context: {userName: 'Reader'},
@@ -55,9 +65,9 @@ await app.serve(8793, 'html', {
 })
 ```
 
-Try the Counter example with the command below. Follow the Counter One Scene link to see its custom page. The other two scenes use the default presenter.
+To try it on the Counter example, save `presenters` as the default export of `html-presenter.js` and run the command below. Follow the Counter One Scene link to see its custom page. The other two scenes use the default presenter.
 
 ```sh
 libretto examples/counter/app.ts serve 8793 html \
-    --presenter examples/counter/html-presenter.js --context userName=Reader
+    --presenter html-presenter.js --context userName=Reader
 ```

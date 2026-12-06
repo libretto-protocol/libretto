@@ -26,8 +26,8 @@ before the next revisions. Read this file first, then `ROADMAP.md`. Earlier hand
 - **Composer and mail:** decisions 31 and 33 are implemented. The line-oriented CLI accepts named arguments in a
   focused talk. Multiline talks in the TUI and browser use Enter for paragraphs and have an explicit submit control.
   Mail marks the current folder and thread independently with `sidebar.current` (spec 7.6). Run
-  `node node/cli.ts examples/mail/app.js engage tui` for the terminal, or `node examples/mail/browser.js` for the
-  browser and server-rendered HTML of one in-memory mailbox, at `/` and `/html/`.
+  `node node/cli.ts examples/mail/app.ts engage tui` for the terminal, or
+  `node examples/server.js examples/mail/app.ts` for its server-rendered HTML at `/html`.
 - **Website copy:** the structure is settled; the public copy and examples wait for the author's paragraph-by-paragraph
   review. The SDK page (`site/library.html`) and the README still describe the deleted layer in places.
 
@@ -50,7 +50,7 @@ These come from the author's own instructions, which a fresh agent does not see 
 - **API:** minimal and elegant; no hidden defaults: what draws or carries something is always named. Backward
   compatibility is not a concern: make it as clean as it can be.
 - **Examples:** JavaScript (a typed `.ts` twin only where types are the point), no comments beyond a header, within 80
-  columns, in the author's `const` chains (see `examples/counter/app.js`). Every server takes `PORT` with a default,
+  columns, in the author's `const` chains (see `examples/counter/app.ts`). Every server takes `PORT` with a default,
   prints where it listens, and fails visibly. No argument parsing.
 - **The command's help** (`libretto help`) is wrapped at 66 columns, short, and documents everything.
 - **Verify before claiming;** say plainly what was not verified. Stop every server you start, by its process ID; never
@@ -188,12 +188,12 @@ whose default export is the context or a function of each request), `--header`, 
 
 | Folder | What |
 | --- | --- |
-| `examples/counter/` | `app.js` (with schemas), `app.ts` and `app.types.json` (typed), `node.js` (the protocol and objects from Node), `server.js` (a server of its own: REST, MCP and messages), `browser.js` with `page.html` (the web presenter) |
-| `examples/shop/` | `app.js`: orders at `/`, detail scenes at `/orders/{number}` and `/customers/{number}`, with items, a desk, add, pay and ship on each order. Two seats by context (`{"seat": "clerk"}`). The browser page (`?as=clerk`) rereads for the desk's reply. |
-| `examples/mail/` | `app.js`: folders, threads and a composer with drafts; `browser.js` serves the web presenter and server-rendered HTML of one mailbox. |
+| `examples/<app>/` | `app.ts` and `presenter.jsx` with its `presenter.css`, for `counter`, `shop` and `mail`. TypeScript only for short-form inputs; an input types cannot say is a whole JSON Schema (decision 36). |
+| `examples/server.js` | Serves the app module it is given: `node examples/server.js examples/shop/app.ts`. |
+| `examples/clients/` | One file per showcase door; its header is the terminal command. `examples/README.md` lists them. |
 
-Run them with the command, for example `node node/cli.ts examples/shop/app.js engage tui`, or
-`PORT=8790 node examples/shop/browser.js`.
+The showcase loads the apps and presenters from here; its code panels still build their own strings, which the
+website step replaces with these files.
 
 ## 6. The spec and the bindings
 

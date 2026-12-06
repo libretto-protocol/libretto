@@ -444,17 +444,14 @@ server.<span class="fn">changed</span>();</pre>
   <div class="side"><div class="stick">
     <div class="block">
       <div class="label"><span>Try it</span><span>shell</span></div>
-<pre><span class="c"># the counter over REST, MCP and messages</span>
-node examples/counter/server.js
-
-<span class="c"># the shop in a browser</span>
-node examples/shop/browser.js
+<pre><span class="c"># any example over HTML, REST, MCP and messages</span>
+node examples/server.js examples/counter/app.ts
 
 <span class="c"># the counter in a keyboard terminal</span>
 node node/cli.ts examples/counter/app.ts engage tui
 
-<span class="c"># mail in a browser and as server-rendered HTML</span>
-node examples/mail/browser.js</pre>
+<span class="c"># mail on the command line</span>
+node node/cli.ts examples/mail/app.ts engage cli</pre>
     </div>
   </div></div>
 </section>

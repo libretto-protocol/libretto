@@ -1,3 +1,4 @@
+// A home and two scenes that change one count: one counts up, the other down.
 import {scene} from '@viliai/libretto'
 
 let counter = 0
