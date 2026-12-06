@@ -3,12 +3,14 @@ import { ansiStyle, tones } from '../terminal/ansi.ts';
 import { deletionKey } from '../terminal/edit-line.ts';
 import type { Protocol } from '../src/scenes.ts';
 import { Session, Tui } from '../terminal/index.ts';
-import type { SessionApp, TuiKey } from '../terminal/index.ts';
+import type { CliPresenter, SessionApp, TuiKey, TuiPresenter } from '../terminal/index.ts';
 
-type Options = { address: string; mode: 'cli' | 'tui'; refreshInterval?: number };
+/** Which terminal, and the presenter that draws it: `tuiPresenter` for the keyboard, `cliPresenter` for commands. */
+type Options = { address: string; refreshInterval?: number }
+  & ({ mode: 'tui'; presenter: TuiPresenter } | { mode: 'cli'; presenter: CliPresenter });
 type Preview = { open(): Promise<void>; close(): void; readonly running: boolean };
 
-function keyboard<Context>(element: HTMLElement, app: SessionApp<Context>, context: Context, address: string): Preview {
+function keyboard<Context>(element: HTMLElement, app: SessionApp<Context>, context: Context, address: string, presenter: TuiPresenter): Preview {
   const screen = document.createElement('pre');
   screen.className = 'screen';
   screen.tabIndex = 0;
@@ -39,7 +41,7 @@ function keyboard<Context>(element: HTMLElement, app: SessionApp<Context>, conte
       Math.max(12, Math.floor(width / (parseFloat(style.fontSize) * 0.61))), undefined, paint);
     screen.replaceChildren(...lines.flatMap((line, index) => index ? ['\n', line] : [line]));
   };
-  const tui = new Tui(app, context, draw);
+  const tui = new Tui(app, context, draw, presenter);
   const resize = new ResizeObserver(draw);
   resize.observe(screen);
   const names: Record<string, string> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
@@ -69,7 +71,7 @@ function keyboard<Context>(element: HTMLElement, app: SessionApp<Context>, conte
   };
 }
 
-function commands<Context>(element: HTMLElement, app: SessionApp<Context>, context: Context, address: string): Preview {
+function commands<Context>(element: HTMLElement, app: SessionApp<Context>, context: Context, address: string, presenter: CliPresenter): Preview {
   const screen = document.createElement('div');
   screen.className = 'screen';
   screen.setAttribute('role', 'log');
@@ -112,7 +114,7 @@ function commands<Context>(element: HTMLElement, app: SessionApp<Context>, conte
   let handling = false;
   const session = new Session(app, context, address, {
     style: ansiStyle, prompt: value => { prompt.data = value; }, say, confirm: question => new Promise(resolve => { say(question, 'ask'); answer = resolve; }),
-  });
+  }, { presenter });
   form.onsubmit = async event => {
     event.preventDefault();
     const text = input.value;
@@ -139,10 +141,13 @@ function commands<Context>(element: HTMLElement, app: SessionApp<Context>, conte
 
 /** Attach the same terminal presenter as the command to a page. The caller owns the app. */
 export async function mountTerminal<Context>(element: HTMLElement, app: Pick<Protocol<Context>, 'act' | 'read' | 'watch' | 'changed'>,
-  context: Context, { address, mode, refreshInterval }: Options): Promise<{ close(): void }> {
+  context: Context, options: Options): Promise<{ close(): void }> {
+  const { address, refreshInterval } = options;
+  if (options?.presenter === undefined) throw new Error('Give a presenter, such as tuiPresenter or cliPresenter.');
   element.replaceChildren();
   element.classList.add('libretto-terminal');
-  const preview = (mode === 'tui' ? keyboard : commands)(element, app, context, address);
+  const preview = options.mode === 'tui' ? keyboard(element, app, context, address, options.presenter)
+    : commands(element, app, context, address, options.presenter);
   const status = document.createElement('div');
   status.setAttribute('role', 'status');
   status.hidden = true;

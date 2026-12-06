@@ -11,7 +11,7 @@ import type { Style } from '../terminal/text.ts';
 import { ansiStyle } from '../terminal/ansi.ts';
 
 /** Runs the terminal on this process's input and output, at `address`, until `:quit` or the input's end. */
-export async function runTerminal<Context>(app: SessionApp<Context>, context: Context, address: string | undefined, look: TerminalLook = {}, refresh?: () => Promise<void>): Promise<void> {
+export async function runTerminal<Context>(app: SessionApp<Context>, context: Context, address: string | undefined, look: TerminalLook, refresh?: () => Promise<void>): Promise<void> {
   const screen = process.stdout.isTTY === true && process.stdin.isTTY === true;
   const style: Style = screen && process.env.NO_COLOR === undefined ? ansiStyle : (_kind, text) => text;
 

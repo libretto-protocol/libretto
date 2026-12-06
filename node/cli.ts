@@ -31,6 +31,7 @@ import { httpServerOf, LIMIT } from './http-server.ts';
 import { serveStdio } from './stdio.ts';
 import { formatJson } from './terminal-format.ts';
 import type { CollapseMode } from '../terminal/index.ts';
+import { cliPresenter, tuiPresenter } from '../terminal/index.ts';
 import { runTui } from './tui.ts';
 import { runTerminal } from './terminal.ts';
 
@@ -605,8 +606,8 @@ if (mode === 'rest') {
   };
   const refresh = reached.kind === 'binding' && reached.transport.kind !== 'stdio' ? app.changed : undefined;
   if (mode === 'tui') {
-    await runTui(sessionApp, context, first()?.address, reload => swaps.push(reload), refresh, options.collapsed).catch(error => fail(sentenceOf(error)));
-  } else await runTerminal(sessionApp, context, first()?.address, {}, refresh);
+    await runTui(sessionApp, context, first()?.address, tuiPresenter, reload => swaps.push(reload), refresh, options.collapsed).catch(error => fail(sentenceOf(error)));
+  } else await runTerminal(sessionApp, context, first()?.address, { presenter: cliPresenter }, refresh);
   await end();
 } else if (mode !== undefined) {
   const target = where(reached);

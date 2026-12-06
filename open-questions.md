@@ -116,6 +116,13 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     hold is an optional query parameter. The path alone chooses the scene; links build the query and OpenAPI lists
     it. Runner-up, not taken: the raw query as the handler's third argument.
 
+40. **Every presenter is named** (6 December 2026), as decisions 18 and 19 meant. Nothing draws without a
+    presenter given by name: `webPresenter` to `present` and `mount`, `htmlPresenter` to `html()`, `cliPresenter`
+    to the terminal session and `tuiPresenter` to the TUI, both through `mountTerminal` with its `mode`. Each is a
+    map of renderers by kind and named part, so one's own is a spread with a renderer replaced; a whole scene drawn
+    its own way stays under `scenes`. The command names the presenter of each `engage` mode, and its flag for
+    whole HTML scenes is `--scenes`. Runner-up, not taken: decision 18's single-object `mount(place, {from, ...})`.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.

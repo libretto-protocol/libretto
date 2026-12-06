@@ -22,7 +22,130 @@ const display = (value: Json): string => typeof value === 'string' ? value : JSO
 const id = (control?: Control) => JSON.stringify(control?.path);
 
 /** Keep the scene's reading order and attach a row action to its stable row ID. */
-function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Field[], paneFor: (path: Path) => TalkPane,
+/** What a TUI renderer is given beside its node: where it is, the rows to add to, and the TUI's own tools. */
+export type TuiAt = {
+  readonly path: Path;
+  /** Its key, or a row's id. */
+  readonly label: string;
+  /** How far it is indented, in steps of two spaces. */
+  readonly depth: number;
+  /** The rows it adds to. */
+  readonly rows: TuiRow[];
+  /** Adds a child's rows as the presenter draws it. */
+  readonly visit: (rows: TuiRow[], node: Json, path: Path, label: string, depth: number) => void;
+  /** A sidebar's own region. */
+  readonly sidebar: (node: JsonGroup, path: Path, label: string) => Sidebar;
+  /** The fields an action's form has, keeping what was typed. */
+  readonly fieldsFor: (node: JsonGroup, path: Path) => Field[];
+  /** The pane that holds a talk's transcript and composer. */
+  readonly paneFor: (path: Path) => TalkPane;
+  /** Whether a list or group heading is folded. */
+  readonly foldedAt: (path: Path, kind: 'lists' | 'groups') => boolean;
+};
+/** Adds a node's rows. */
+export type TuiRenderer = (node: Json, at: TuiAt) => void;
+/** A presenter for the TUI: a renderer for each kind and named part it draws (see `tuiPresenter`). */
+export type TuiPresenter = { readonly [kindOrPart: string]: TuiRenderer };
+/** A row the TUI shows: text, and the control, region or pane it stands for. */
+export type TuiRow = Row;
+
+/**
+ * The TUI presenter: a renderer for each kind (`value`, `group`, `list`, `action`, `link`) and named part (`sidebar`,
+ * `talk`), each adding the rows a keyboard moves through: a control for an action or a link, a folding heading for a
+ * group or a list, a region for a sidebar and a pane for a talk. Give it to the TUI, or spread it and put your own
+ * renderer in place of one.
+ */
+export const tuiPresenter: TuiPresenter = {
+  action: (node, at) => {
+    if (!isObject(node)) return;
+    const { path, label, depth, rows } = at;
+    const pad = '  '.repeat(depth);
+      const title = typeof node.title === 'string' ? node.title : linkLabel(label);
+      const text = node.$ === 'link' ? '→ ' + title : '[ ' + title + ' ]';
+      const off = typeof node.off === 'string';
+      if (off) rows.push({ path, tone: 'disabled', text: pad + text + '  ' + node.off });
+      else rows.push({ text, control: { node, path, label: title, indent: pad, fields: at.fieldsFor(node, path) } });
+  },
+
+  link: (node, at) => {
+    if (!isObject(node) || typeof node.to !== 'string') return (tuiPresenter.group as TuiRenderer)(node, at);
+    return (tuiPresenter.action as TuiRenderer)(node, at);
+  },
+
+  sidebar: (node, at) => {
+    at.rows.push({ path: at.path, text: '', sidebar: at.sidebar(node as JsonGroup, at.path, at.label) });
+  },
+
+  talk: (node, at) => {
+    if (!isObject(node)) return;
+    const { path, label, depth, rows } = at;
+    const pad = '  '.repeat(depth);
+      const extras: Row[] = [];
+      for (const key of keysOf(node)) {
+        if (!['id', 'title', 'lines', 'open', 'say', 'error', 'multiline'].includes(key)) at.visit(extras, get(node, key)!, [...path, key], key, 0);
+      }
+      const composer: Control = { path: [...path, 'say'], node: isObject(node.say) ? node.say : {}, label: 'Message', indent: '', fields: [] };
+      const pane = at.paneFor(path);
+      if (isObject(node.say)) {
+        const fields = at.fieldsFor(node.say, composer.path);
+        const body = fields.find(field => field.name === 'line');
+        if (body && pane.body !== body) {
+          pane.body = body;
+          pane.draft = body.text;
+          pane.cursor = Array.from(body.text).length;
+        }
+        if (node.multiline === true || fields.some(field => field.name !== 'line')) {
+          const label = typeof node.say.title === 'string' ? node.say.title : 'Send';
+          extras.push({ text: '[ ' + label + ' ]', control: { ...composer, label, fields: fields.filter(field => field !== body) } });
+        }
+      }
+      const talk = { key: label, path, node, title: typeof node.title === 'string' ? node.title : linkLabel(label), extras, composer, pane };
+      rows.push({ path, text: '', talk });
+  },
+
+  group: (node, at) => {
+    if (!isList(node) && !isObject(node)) return (tuiPresenter.value as TuiRenderer)(node, at);
+    const { path, label, depth, rows } = at;
+    const pad = '  '.repeat(depth);
+      if (path.length) {
+        const folded = at.foldedAt(path, isList(node) ? 'lists' : 'groups');
+        rows.push({ text: (folded ? '▸ ' : '▾ ') + label, control: { path, node: {}, label, indent: pad, fields: [], folded } });
+        if (folded) return;
+      }
+      const conversation = isObject(node) ? mainConversation(node) : undefined;
+      let main = rows;
+      const members: Row[] = [];
+      const visitMember = (child: Json, step: string | number) => {
+        const childPath = [...path, step];
+        if (isObject(child) && child.$ === 'sidebar') {
+          const sidebar = at.sidebar(child, childPath, String(step));
+          main.push({ text: '', path: childPath, sidebar });
+          main = sidebar.main;
+        } else {
+          if (conversation?.key === step) {
+            const item = conversation.item;
+            if (item) at.visit(members, item.node, [...childPath, item.id], item.id, depth);
+            return;
+          }
+          if (members.length && (!path.length || isList(node))) members.push({ text: '' });
+          at.visit(members, child, childPath, String(step), depth + Number(!!label || isList(node)));
+        }
+      };
+      if (isList(node)) node.forEach((item, index) => visitMember(item, isObject(item) && typeof item.id === 'string' ? item.id : index));
+      else for (const key of keysOf(node)) visitMember(get(node, key)!, key);
+      main.push(...members);
+  },
+
+  list: (node, at) => (tuiPresenter.group as TuiRenderer)(node, at),
+
+  value: (node, at) => {
+    const { path, label, depth, rows } = at;
+    const pad = '  '.repeat(depth);
+    rows.push({ path, tone: 'label', styledLength: 2 + Array.from(pad + label).length, text: pad + label + '  ' + display(node) });
+  },
+};
+
+function rowsOf(tree: JsonGroup, presenter: TuiPresenter, fieldsFor: (node: JsonGroup, path: Path) => Field[], paneFor: (path: Path) => TalkPane,
   foldedAt: (path: Path, kind: 'lists' | 'groups') => boolean): Row[] {
   const rows: Row[] = [];
   function sidebarOf(child: JsonGroup, path: Path, label: string): Sidebar {
@@ -49,66 +172,10 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
     return { narrow: child.narrow === true, beside: child.beside === true, after: child.after === true, content, main: [] };
   }
   function visit(rows: Row[], node: Json, path: Path, label: string, depth: number): void {
-    const pad = '  '.repeat(depth);
-    if (isObject(node) && (node.$ === 'action' || node.$ === 'link' && typeof node.to === 'string')) {
-      const title = typeof node.title === 'string' ? node.title : linkLabel(label);
-      const text = node.$ === 'link' ? '→ ' + title : '[ ' + title + ' ]';
-      const off = typeof node.off === 'string';
-      if (off) rows.push({ path, tone: 'disabled', text: pad + text + '  ' + node.off });
-      else rows.push({ text, control: { node, path, label: title, indent: pad, fields: fieldsFor(node, path) } });
-    } else if (isObject(node) && node.$ === 'sidebar') {
-      rows.push({ path, text: '', sidebar: sidebarOf(node, path, label) });
-    } else if (isObject(node) && node.$ === 'talk') {
-      const extras: Row[] = [];
-      for (const key of keysOf(node)) {
-        if (!['id', 'title', 'lines', 'open', 'say', 'error', 'multiline'].includes(key)) visit(extras, get(node, key)!, [...path, key], key, 0);
-      }
-      const composer: Control = { path: [...path, 'say'], node: isObject(node.say) ? node.say : {}, label: 'Message', indent: '', fields: [] };
-      const pane = paneFor(path);
-      if (isObject(node.say)) {
-        const fields = fieldsFor(node.say, composer.path);
-        const body = fields.find(field => field.name === 'line');
-        if (body && pane.body !== body) {
-          pane.body = body;
-          pane.draft = body.text;
-          pane.cursor = Array.from(body.text).length;
-        }
-        if (node.multiline === true || fields.some(field => field.name !== 'line')) {
-          const label = typeof node.say.title === 'string' ? node.say.title : 'Send';
-          extras.push({ text: '[ ' + label + ' ]', control: { ...composer, label, fields: fields.filter(field => field !== body) } });
-        }
-      }
-      const talk = { key: label, path, node, title: typeof node.title === 'string' ? node.title : linkLabel(label), extras, composer, pane };
-      rows.push({ path, text: '', talk });
-    } else if (isList(node) || isObject(node)) {
-      if (path.length) {
-        const folded = foldedAt(path, isList(node) ? 'lists' : 'groups');
-        rows.push({ text: (folded ? '▸ ' : '▾ ') + label, control: { path, node: {}, label, indent: pad, fields: [], folded } });
-        if (folded) return;
-      }
-      const conversation = isObject(node) ? mainConversation(node) : undefined;
-      let main = rows;
-      const members: Row[] = [];
-      const visitMember = (child: Json, step: string | number) => {
-        const childPath = [...path, step];
-        if (isObject(child) && child.$ === 'sidebar') {
-          const sidebar = sidebarOf(child, childPath, String(step));
-          main.push({ text: '', path: childPath, sidebar });
-          main = sidebar.main;
-        } else {
-          if (conversation?.key === step) {
-            const item = conversation.item;
-            if (item) visit(members, item.node, [...childPath, item.id], item.id, depth);
-            return;
-          }
-          if (members.length && (!path.length || isList(node))) members.push({ text: '' });
-          visit(members, child, childPath, String(step), depth + Number(!!label || isList(node)));
-        }
-      };
-      if (isList(node)) node.forEach((item, index) => visitMember(item, isObject(item) && typeof item.id === 'string' ? item.id : index));
-      else for (const key of keysOf(node)) visitMember(get(node, key)!, key);
-      main.push(...members);
-    } else rows.push({ path, tone: 'label', styledLength: 2 + Array.from(pad + label).length, text: pad + label + '  ' + display(node) });
+    const part = isObject(node) && typeof node.$ === 'string' ? node.$ : undefined;
+    const kind = isList(node) ? 'list' : isObject(node) ? 'group' : 'value';
+    const renderer = (part === undefined ? undefined : presenter[part]) ?? presenter[kind] as TuiRenderer;
+    renderer(node, { path, label, depth, rows, visit, sidebar: sidebarOf, fieldsFor, paneFor, foldedAt });
   }
   visit(rows, tree, [], '', 0);
   return rows;
@@ -196,8 +263,11 @@ export class Tui<Context> {
   private readonly app: SessionApp<Context>;
   private readonly context: Context;
   private readonly redraw: () => void;
+  private readonly presenter: TuiPresenter;
 
-  constructor(app: SessionApp<Context>, context: Context, redraw: () => void, collapsed?: CollapseMode) {
+  constructor(app: SessionApp<Context>, context: Context, redraw: () => void, presenter: TuiPresenter, collapsed?: CollapseMode) {
+    if (presenter === undefined) throw new Error('Give a presenter, such as tuiPresenter.');
+    this.presenter = presenter;
     this.initialFold = collapsed;
     this.app = app;
     this.context = context;
@@ -279,7 +349,7 @@ export class Tui<Context> {
   private buildRows(tree: JsonGroup): void {
     const previous = this.selected;
     const wasComposer = !!previous && this.active?.composer === previous;
-    this.rows = rowsOf(tree, (node, path) => this.fieldsFor(node, path), path => {
+    this.rows = rowsOf(tree, this.presenter, (node, path) => this.fieldsFor(node, path), path => {
       const key = JSON.stringify([this.address, path]);
       let pane = this.panes.get(key);
       if (!pane) { pane = new TalkPane(); this.panes.set(key, pane); }

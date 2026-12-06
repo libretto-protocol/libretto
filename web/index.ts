@@ -5,4 +5,5 @@
  */
 export { h, present, webPresenter, type At, type Face, type PresentOptions, type Presenter, type Renderer } from './present.ts';
 export { mountTerminal } from './terminal.ts';
+export { cliPresenter, tuiPresenter } from '../terminal/index.ts';
 export { mount, type MountOptions, type Mounted } from './mount.ts';

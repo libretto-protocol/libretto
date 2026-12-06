@@ -1,5 +1,5 @@
 import {libretto} from '@viliai/libretto'
-import {mountTerminal} from '@viliai/libretto/web'
+import {cliPresenter, mountTerminal, tuiPresenter} from '@viliai/libretto/web'
 
 const selection = new URLSearchParams(location.search)
 const mode = selection.get('mode')
@@ -8,6 +8,7 @@ const app = await libretto(url, {headers: {'showcase-door': mode}})
 
 const terminal = await mountTerminal(document.querySelector('main'), app, {}, {
     mode,
+    presenter: mode === 'tui' ? tuiPresenter : cliPresenter,
     address: location.hash.slice(1) || '/',
     refreshInterval: 1000,
 })

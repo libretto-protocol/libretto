@@ -13,14 +13,14 @@
  *     await session.start()
  *     await session.handle('/increment 2')
  */
-import { isObject, partName } from '../src/json.ts';
+import { get, isObject, keysOf, kindOf, partName } from '../src/json.ts';
 import { at } from '../src/path.ts';
 import { linesOf, talksIn, type Talk } from '../src/talks.ts';
 import { linkLabel } from '../src/presenter.ts';
 import type { Protocol } from '../src/scenes.ts';
 import { wholeAnswers } from '../src/whole.ts';
 import type { ActAnswer, Json, JsonGroup, Path, ReadAnswer } from '../src/types.ts';
-import { ask, helpText, partPresenters, talkControls, talkLine, terminalPresenter, typedOf, type Style, type TerminalPresented, type TerminalPresenter } from './text.ts';
+import { ask, helpText, talkControls, talkLine, talkName, typedOf, type CliPresenter, type CliRenderer, type Style, type TerminalPresented } from './text.ts';
 
 export type SessionEdges = {
   /** Prints text, one or more lines. */
@@ -34,15 +34,15 @@ export type SessionEdges = {
 
 /** The presenters a session draws with, beside the usual ones: a scene's own by its address, a part's by its name. */
 export type TerminalLook = {
-  readonly presenter?: TerminalPresenter;
-  readonly scenes?: { readonly [address: string]: TerminalPresenter };
-  readonly parts?: { readonly [name: string]: TerminalPresenter };
+  /** What draws each kind and named part: `cliPresenter`, or a presenter of one's own. */
+  readonly presenter: CliPresenter;
+  /** Whole scenes drawn their own way, by address. */
+  readonly scenes?: { readonly [address: string]: CliRenderer };
 };
 
 /** What a session needs of an app: to watch a scene, and to act in it. */
 export type SessionApp<Context> = Pick<Protocol<Context>, 'watch' | 'act' | 'read'>;
 
-const talkName = (path: Path): string => path.map(step => encodeURIComponent(String(step)).replace(/\./g, '%2E')).join('.');
 const noColour: Style = (_kind, text) => text;
 /** A printed line without its colour codes. */
 const bare = (text: string): string => text.replace(/\x1b\[[0-9;]*m/g, '');
@@ -94,7 +94,8 @@ export class Session<Context> {
   /** Whether the session still runs: `:quit` ends it. */
   running = true;
 
-  constructor(app: SessionApp<Context>, context: Context, address: string, edges: SessionEdges, look: TerminalLook = {}) {
+  constructor(app: SessionApp<Context>, context: Context, address: string, edges: SessionEdges, look: TerminalLook) {
+    if (look?.presenter === undefined) throw new Error('Give a presenter, such as cliPresenter.');
     this.app = app;
     this.context = context;
     this.address = address;
@@ -117,9 +118,13 @@ export class Session<Context> {
 
   /** The scene as lines: by its own presenter where it has one, and otherwise by the presenter of every scene. */
   private page(tree: JsonGroup, style: Style): string[] {
-    const every = this.look.presenter ?? terminalPresenter;
-    const summary: TerminalPresenter = p => [p.style('heading', isObject(p.node) && typeof p.node.title === 'string' ? p.node.title : linkLabel(p.key)) + ' (talk) · :t ' + talkName(p.path)];
-    const parts: Record<string, TerminalPresenter> = { ...partPresenters, talk: summary, ...this.look.parts };
+    const { presenter } = this.look;
+    const rendererOf = (node: Json | undefined): CliRenderer => {
+      const part = isObject(node) ? partName(node) : undefined;
+      if (part !== undefined) return presenter[part] ?? presenter.group as CliRenderer;
+      const kind = node === undefined ? 'value' : kindOf(node);
+      return presenter[kind === 'list' || kind === 'group' || kind === 'action' ? kind : 'value'] as CliRenderer;
+    };
     const presented = (key: string, node: Json | undefined, at: Path): TerminalPresented => ({
       address: this.address,
       key,
@@ -128,18 +133,18 @@ export class Session<Context> {
       tree,
       style,
       typed: where => typedOf(tree, where),
-      draw: (name, inner, where) => {
-        const part = isObject(inner) ? partName(inner) : undefined;
-        const own = part === undefined ? undefined : parts[part];
-        return (own ?? every)(presented(name, inner, where));
-      },
+      draw: (name, inner, where) => rendererOf(inner)(presented(name, inner, where)),
     });
     if (this.focused) {
       const { title, path, node } = this.focused;
       // Keep controls in the usual change log. Transcript lines are printed once by ID.
       return [style('heading', title), ...talkControls(presented(title, node, path))];
     }
-    return (this.look.scenes?.[this.address] ?? every)(presented('', tree, []));
+    // A scene is its members a blank line apart, unless it is drawn its own way.
+    const own = this.look.scenes?.[this.address];
+    if (own !== undefined) return own(presented('', tree, []));
+    const blocks = keysOf(tree).map(name => rendererOf(get(tree, name))(presented(name, get(tree, name), [name])));
+    return blocks.flatMap((block, index) => index === 0 ? block : ['', ...block]);
   }
 
   private printReplies(): void {

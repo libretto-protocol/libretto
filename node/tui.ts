@@ -1,10 +1,10 @@
 import { emitKeypressEvents, type Key } from 'node:readline';
 import { styledRuns, type Line } from '../terminal/talk-pane.ts';
 import { deletionKey } from '../terminal/edit-line.ts';
-import { Tui, type CollapseMode, type SessionApp } from '../terminal/index.ts';
+import { Tui, type CollapseMode, type SessionApp, type TuiPresenter } from '../terminal/index.ts';
 
 /** Attach a TUI session to the process's terminal and restore it on every exit path. */
-export async function runTui<Context>(app: SessionApp<Context>, context: Context, address: string | undefined,
+export async function runTui<Context>(app: SessionApp<Context>, context: Context, address: string | undefined, presenter: TuiPresenter,
   onReload: (reload: () => void) => void, refresh?: () => Promise<void>, collapsed?: CollapseMode): Promise<void> {
   const { stdin, stdout } = process;
   if (!stdin.isTTY || !stdout.isTTY) throw new Error('The TUI needs an interactive terminal. Use engage cli for piped input.');
@@ -27,7 +27,7 @@ export async function runTui<Context>(app: SessionApp<Context>, context: Context
     const frame = tui.frame(stdout.rows || 24, stdout.columns || 80, undefined, paint);
     stdout.write('\x1b[H' + frame.map(line => '\x1b[2K' + line).join('\r\n') + '\x1b[J');
   };
-  const tui = new Tui(app, context, draw, collapsed);
+  const tui = new Tui(app, context, draw, presenter, collapsed);
   const stop = () => tui.close();
   const restore = () => {
     stdin.setRawMode(raw);

@@ -45,7 +45,9 @@ export type TerminalPresented = {
 };
 
 /** A presenter for the terminal: a node as lines. */
-export type TerminalPresenter = (presented: TerminalPresented) => string[];
+export type CliRenderer = (presented: TerminalPresented) => string[];
+/** A presenter for the command line: a renderer for each kind and named part it draws (see `cliPresenter`). */
+export type CliPresenter = { readonly [kindOrPart: string]: CliRenderer };
 
 /** Something a person can type on a page: an action, or a link to open. */
 export type Command = {
@@ -163,26 +165,44 @@ function commandLine(p: TerminalPresented, action: JsonGroup, path: Path, own?: 
 
 const indented = (lines: readonly string[], by = '  '): string[] => lines.map(line => line === '' ? '' : line.split('\n').map(each => `${by}${each}`).join('\n'));
 
+/** How a talk is named in `:t`: its path's steps, each escaped, joined by `.`. */
+export const talkName = (path: Path): string => path.map(step => encodeURIComponent(String(step)).replace(/\./g, '%2E')).join('.');
+
+/** A node on one line where it fits: `key: value`, a link, a short row or group. */
+const oneLine = (p: TerminalPresented): string[] | undefined => {
+  const one = inline(p, p.node, p.path, p.key);
+  return one === undefined ? undefined : [wrap(one, '    ').replace(/ /g, ' ')];
+};
+
+/** A talk on the page: its title and the command that opens it. The session prints its lines once it is opened. */
+const talkSummary: CliRenderer = p => [p.style('heading', isObject(p.node) && typeof p.node.title === 'string' ? p.node.title : linkLabel(p.key)) + ' (talk) · :t ' + talkName(p.path)];
+
 /**
- * Libretto's own presenter for the terminal: any node as lines, drawn from the tree alone. A scene is its members a
- * blank line apart; a plain value is `key: value`; a list is numbered, a row on one line where it fits, and its rows'
- * actions are said once under it, each taking a row by its number or id; a group is its members under its key; an
- * action is the command that takes it, where it is.
+ * The command-line presenter: a renderer for each kind (`value`, `group`, `list`, `action`, `link`) and named part
+ * (`field`, `talk`, `card`), each drawing its node as lines from the tree alone. A plain value is `key: value`; a list
+ * is numbered, a row on one line where it fits, and its rows' actions are said once under it, each taking a row by its
+ * number or id; a group is its members under its key; an action is the command that takes it, where it is. Give it to
+ * the session or `mountTerminal`, or spread it and put your own renderer in place of one.
  */
-export const terminalPresenter: TerminalPresenter = p => {
-  const { key, node, path } = p;
-  if (path.length === 0 && isObject(node)) {
-    const blocks = keysOf(node).map(name => p.draw(name, get(node, name), [name]));
-    return blocks.flatMap((block, index) => index === 0 ? block : ['', ...block]);
-  }
-  if (isAction(node)) return [commandLine(p, node, path)];
-  if (isObject(node) && partName(node) === 'field') {
+export const cliPresenter: CliPresenter = {
+  value: p => oneLine(p) ?? [`${p.key}: ${textOf(p.node ?? null)}`],
+
+  link: p => oneLine(p) ?? [`${p.key}: ${textOf(p.node ?? null)}`],
+
+  action: p => [commandLine(p, p.node as JsonGroup, p.path)],
+
+  field: p => {
+    const { key, path } = p;
+    const node = p.node as JsonGroup;
     const set = get(node, 'set');
     return [wrap(inline(p, get(node, 'value'), [...path, 'value'], key) ?? key + ': ', '    ').replace(/ /g, ' '), ...(isAction(set) ? indented([commandLine(p, set, [...path, 'set'])]) : [])];
-  }
-  const one = inline(p, node, path, key);
-  if (one !== undefined) return [wrap(one, '    ').replace(/ /g, ' ')];
-  if (isList(node)) {
+  },
+
+  list: p => {
+    const one = oneLine(p);
+    if (one !== undefined) return one;
+    const { key, path } = p;
+    const node = p.node as Json[];
     const out = [p.style('heading', key)];
     const rows = isRows(node);
     // The rows' actions, said once under the list: each name, the first row's action, and the rows that have it.
@@ -228,13 +248,21 @@ export const terminalPresenter: TerminalPresenter = p => {
       }
     }
     return out;
-  }
-  if (isObject(node)) {
+  },
+
+  group: p => {
+    const one = oneLine(p);
+    if (one !== undefined) return one;
+    const { key, path } = p;
+    const node = p.node as JsonGroup;
     const out = [p.style('heading', key)];
     for (const name of keysOf(node)) out.push(...indented(p.draw(name, get(node, name), [...path, name])));
     return out;
-  }
-  return [`${key}: ${textOf(node)}`];
+  },
+
+  talk: talkSummary,
+
+  card: p => cardCliRenderer(p),
 };
 
 /** Every command a tree offers, in the tree's order: its actions and its links, one command for each list's rows. */
@@ -476,7 +504,7 @@ export function talkLine(line: JsonGroup, style: Style): string {
   return wrap(`  ${style('speaker', `${speakerOf(line)}>`)} ${apart}${lineText(get(line, 'text'))}${after}`, '      ');
 }
 
-export const talkTerminalPresenter: TerminalPresenter = p => {
+export const talkCliRenderer: CliRenderer = p => {
   const node = isObject(p.node) ? p.node : {};
   const out = [p.style('heading', p.key)];
   const lines = ((get(node, 'lines') as Json[] | undefined) ?? []).filter(isObject);
@@ -487,7 +515,7 @@ export const talkTerminalPresenter: TerminalPresenter = p => {
   return [...out, ...talkControls(p)];
 };
 
-export const talkControls: TerminalPresenter = p => {
+export const talkControls: CliRenderer = p => {
   const node = isObject(p.node) ? p.node : {};
   const out: string[] = [];
   const cards = ((get(node, 'cards') as Json[] | undefined) ?? []).filter(isObject);
@@ -503,7 +531,7 @@ export const talkControls: TerminalPresenter = p => {
 
 /** A card in a terminal: what it asks, then each answer as the command that gives it. */
 
-export const cardTerminalPresenter: TerminalPresenter = p => {
+export const cardCliRenderer: CliRenderer = p => {
   const node = isObject(p.node) ? p.node : {};
   const summary = get(node, 'summary');
   return [
@@ -513,4 +541,3 @@ export const cardTerminalPresenter: TerminalPresenter = p => {
 };
 
 /** The presenters of the named parts the terminal draws its own way: a talk and a card (spec 7.1 and 7.2). */
-export const partPresenters: { readonly [name: string]: TerminalPresenter } = { talk: talkTerminalPresenter, card: cardTerminalPresenter };

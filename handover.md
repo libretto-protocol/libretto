@@ -56,7 +56,7 @@ These come from the author's own instructions, which a fresh agent does not see 
 - **Verify before claiming;** say plainly what was not verified. Stop every server you start, by its process ID; never
   `pkill` a pattern that can match the author's processes or your own shell.
 - **Commit after each piece of work.** Never commit the author's own uncommitted files or experiments.
-- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 35). A decision the author makes that
+- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 40). A decision the author makes that
   reverses or settles one goes there.
 
 ## 3. Vili
@@ -173,7 +173,7 @@ await app.serve(url, binding, {limit, context: request => …})   // {url, swagg
   each action printed where the tree has it as the `/` command that takes it; a list's row actions once under it,
   after a blank line, as `For any row, by its number or id:`; links with their command; each talk with its `:t` command. `:t desk` opens the transcript, accepts plain messages and prints each completed line once. `:back` returns to the same scene. The session
   watches its scene, prints the page whole, then only the blocks that changed; `:open`, `:back`, `:redraw`, `:help`,
-  `:quit`; presenters of one's own for a scene or a named part (`TerminalLook`).
+  `:quit`; drawn by the `cliPresenter` it is given (`TerminalLook`), and the TUI by `tuiPresenter`; `mountTerminal` takes one with its `mode` (decision 40).
 
 ### The command (`node/cli.ts`)
 
