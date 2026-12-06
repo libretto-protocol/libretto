@@ -23,8 +23,6 @@ const audiences = ['humans', 'admins', 'programs'] as const;
 let audience: typeof audiences[number] = 'humans';
 let mode: 'tui' | 'cli' = 'tui';
 const terminal = document.querySelector<HTMLIFrameElement>('#terminal-preview')!;
-let presenterSource = new AbortController();
-const stylesheet = document.querySelector<HTMLAnchorElement>('#presenter-style')!;
 preview.onload = () => {
   size?.disconnect();
   const body = preview.contentDocument?.body;
@@ -120,35 +118,57 @@ function followLog(base: string, signal: AbortSignal): void {
 }
 
 function showPresenter(name: AppName): void {
-  presenterSource.abort();
-  presenterSource = new AbortController();
+  const connect = localApp(name);
+  const address = name === 'counter' ? '/counterOne' : apps[name].address;
+  const code = custom
+    ? `import {createRoot} from 'react-dom/client'
+import {useObjectScene} from '@viliai/libretto/react'
+${connect}
 
-  const file = name + (custom ? '-custom' : '-presenter');
-  void source('client-source', file + (custom ? '.jsx' : '.js'), presenterSource.signal);
-  document.getElementById('presenter-entry')!.hidden = !custom;
-  if (custom) void source('presenter-html', 'react-presenter.html', presenterSource.signal);
-  stylesheet.hidden = !custom;
-  stylesheet.href = file + '.css';
+const objects = app.toObjects()
+const open = () => objects.$open('${address}', {})
+
+function App() {
+    const {scene} = useObjectScene(objects, open)
+    return scene ? <p>{scene.${name === 'counter' ? 'counter' : 'order.total'}}</p> : null
+}
+
+createRoot(document.querySelector('main')).render(<App />)`
+    : `import {mount} from '@viliai/libretto/web'
+${connect}
+
+await mount(document.querySelector('main'), app, {})`;
+  show(byId('client-source'), code);
+  byId('presenter-setup').textContent = custom
+    ? 'Use a React build with a <main> element.'
+    : 'Use a browser build with a <main> element. Open the scene by its hash, such as #' + address + '.';
   preview.title = picker.selectedOptions[0]!.text + ' · ' + (custom ? 'Custom presenter' : 'Default presenter');
   preview.src = '/showcase/' + name + (custom ? '/custom-presenter' : '/presenter#' + apps[name].address);
 }
 
 function showTerminal(name: AppName): void {
-  presenterSource.abort();
-  presenterSource = new AbortController();
   const keyboard = mode === 'tui';
   document.getElementById('terminal-heading')!.textContent = keyboard ? 'Keyboard terminal' : 'Command line';
   document.getElementById('terminal-hint')!.textContent = keyboard
     ? 'Click the terminal or tab into it to use the keyboard.' : 'Type :help to list the commands for this scene.';
-  const url = location.origin + '/showcase/' + name + '/messages';
-  document.getElementById('terminal-command')!.textContent = 'libretto ' + url + ' engage ' + mode +
-    " \\\n    --header 'showcase-door: " + mode + "'";
-  void source('terminal-source', 'terminal-client.js', presenterSource.signal);
+  byId('terminal-command').textContent = `libretto ${localEndpoint(name)} engage ${mode}`;
+  show(byId('terminal-source'), `import {mountTerminal} from '@viliai/libretto/web'
+${localApp(name)}
+
+await mountTerminal(document.querySelector('main'), app, {}, {
+    mode: '${mode}',
+    address: '${apps[name].address}',
+})`);
   terminal.title = picker.selectedOptions[0]!.text + ' · ' + mode.toUpperCase();
   terminal.src = 'terminal-preview.html?app=' + name + '&mode=' + mode + '#' + apps[name].address;
 }
 
 const byId = (id: string) => document.getElementById(id)!;
+const localEndpoint = (name: AppName) => `http://127.0.0.1:${apps[name].port}/messages`;
+const localApp = (name: AppName) => `import {libretto} from '@viliai/libretto'
+import scenes from './${apps[name].source}'
+
+const app = await libretto(scenes)`;
 const messageForm = document.querySelector<HTMLFormElement>('#message-form')!;
 const messageInput = document.querySelector<HTMLTextAreaElement>('#message-input')!;
 const messageLog = byId('message-log');
@@ -248,7 +268,6 @@ function selectApp(name: AppName): void {
   for (const endpoint of document.querySelectorAll('[data-live-endpoint]')) {
     endpoint.textContent = location.origin + base + '/messages';
   }
-  document.getElementById('standalone-url')!.textContent = `await libretto('http://127.0.0.1:${app.port}/messages')`;
   picker.value = name;
   appTab.textContent = app.source;
   void source('app-source', '../examples/' + app.folder + '/' + app.source, signal);
