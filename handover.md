@@ -6,9 +6,8 @@ before the next revisions. Read this file first, then `ROADMAP.md`. Earlier hand
 
 ## 1. Start here
 
-- **Where:** `/home/gwn/proj/vili/libretto`. The `scenes` branch and its `libretto-scenes` worktree were folded into
-  `main` and removed. Work on a branch of `main` in this folder, never on `main` itself; fast-forward `main` only at
-  the author's word. Never push.
+- **Where:** `/home/gwn/proj/vili/libretto`, on `main`. Commit there unless a piece of work has a reason for a
+  branch of its own. Never push.
 - **Node 26:** `source ~/.nvm/nvm.sh && nvm use 26`. Dependencies are installed (`pnpm install`).
 - **Checks:** there are six TypeScript projects. `tsconfig.json`, `node/tsconfig.json`, `site/tsconfig.json`,
   `web/tsconfig.json` and `react/tsconfig.json` pass; `test/tsconfig.json` fails, because the tests still use the API

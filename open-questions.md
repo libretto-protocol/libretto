@@ -98,6 +98,24 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     `current` (spec 7.6). Mail marks the folder and thread independently. Keyboard focus can move anywhere
     while both remain marked. Its keyed conversation occupies the main region directly.
 
+36. **Examples are the showcase's single source** (6 December 2026). Each app is one `app.ts` in its own folder
+    beside a custom React `presenter.jsx`; one `server.js` takes the app module's path; `clients/` holds each
+    door's code with its terminal command as the header. TypeScript gives the short-form actions' inputs; an action
+    whose input TypeScript cannot say has a whole JSON Schema, never half of each. `*.types.json` is generated,
+    not committed. The custom presenter runs in the browser only; server rendering of it waits.
+
+37. **A state's words** (6 December 2026). `state(value, {title, description, format})`, each word optional, over
+    data only; a plain value needs no `state`. The words travel in the shape (spec 3.7, 6.9). Faces use `title`
+    as a value's label, and the MCP `read` tool adds the words of the values it returns.
+
+38. **Busy** (6 December 2026). A scene handler returns `busy(tree)` while work it knows of is under way, as it
+    returns `refused(...)`; the answer then says `busy`, and a read with `settled` is answered on the first reread
+    without it. Runner-up, not taken: `busy(promise)` beside `changed` in an action's tools.
+
+39. **Addresses with a query** (6 December 2026). A name in a scene's `params` that its address template does not
+    hold is an optional query parameter. The path alone chooses the scene; links build the query and OpenAPI lists
+    it. Runner-up, not taken: the raw query as the handler's third argument.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.
