@@ -1,7 +1,6 @@
 import { show } from './highlight.ts';
 import { showMcp } from './showcase-mcp.ts';
 import { showRest } from './showcase-rest.ts';
-import { connection, librettoImport, requestSource, serverSource } from './showcase-examples.ts';
 
 const apps = {
   counter: { folder: 'counter', source: 'app.ts', address: '/' },
@@ -66,10 +65,40 @@ function tabGroup(tabs: HTMLElement[], select: (tab: HTMLElement) => void): void
   }
 }
 
-tabGroup([appTab, serverTab], tab => {
-  document.getElementById('app-source')!.hidden = tab !== appTab;
-  document.getElementById('server-source')!.hidden = tab !== serverTab;
+const codeTabs = [appTab, document.getElementById('presenter-tab')!, serverTab];
+tabGroup(codeTabs, tab => {
+  for (const each of codeTabs) document.getElementById(each.getAttribute('aria-controls')!)!.hidden = each !== tab;
 });
+void source('server-source', '../examples/server.js');
+
+/** A file of examples/clients, fetched once: its header (a terminal command, or how to serve it) and its code. */
+const clients = new Map<string, Promise<{ header: string; code: string }>>();
+function client(file: string): Promise<{ header: string; code: string }> {
+  if (!clients.has(file)) {
+    clients.set(file, fetch('../examples/clients/' + file + '?raw').then(async response => {
+      if (!response.ok) throw new Error('Could not load examples/clients/' + file);
+      const lines = (await response.text()).trimEnd().split('\n');
+      const header = lines.filter((line, index) => line.startsWith('// ') && lines.slice(0, index).every(each => each.startsWith('// ')));
+      return { header: header.map(line => line.slice(3)).join(' '), code: lines.slice(header.length).join('\n').trimStart() };
+    }));
+  }
+  return clients.get(file)!;
+}
+
+/** Shows a client file: its code in `code`, and its header in `command` as code or in `setup` as text. */
+async function showClient(file: string, code: string, command?: string, setup?: string): Promise<void> {
+  const pane = byId(code);
+  pane.dataset.file = file;
+  try {
+    const { header, code: text } = await client(file);
+    if (pane.dataset.file !== file) return;
+    show(pane, text);
+    if (command !== undefined) show(byId(command), header);
+    if (setup !== undefined) byId(setup).textContent = header;
+  } catch (error) {
+    pane.textContent = String(error);
+  }
+}
 
 async function source(id: string, path: string, signal?: AbortSignal): Promise<void> {
   const pane = document.getElementById(id)!;
@@ -140,39 +169,12 @@ function showPresenter(name: AppName): void {
   byId('presenter-code-label').textContent = html ? 'Use JavaScript' : 'Use the Libretto library';
   preview.title = appLabel(name) + ' · ' + label;
   if (html) {
-    const path = '/html' + (apps[name].address === '/' ? '' : apps[name].address);
-    show(byId('presenter-command'), 'libretto localhost:8080' + path + ' html');
-    show(byId('client-source'), `location.href = 'http://127.0.0.1:8080${path}'`);
+    void showClient('html.js', 'client-source', 'presenter-command');
     byId('presenter-setup').textContent = 'Run the JavaScript in a browser.';
     preview.src = base + '/html' + apps[name].address;
     return;
   }
-  const counter = name === 'counter';
-  const code = custom ? `import {createRoot} from 'react-dom/client'
-import {useObjectScene} from '@viliai/libretto/react'
-${connection(true)}
-const open = () => app.${counter ? 'counterOne({})' : 'order({}, {number: 42})'}
-
-function View() {
-    const {scene} = useObjectScene(app, open)
-    return scene && <>
-        <p>{scene.${counter ? 'counter' : 'order.total'}}</p>
-        <button onClick={() => scene.${counter ? 'increment()' : "add({name: 'Strainer'})"}}>
-            ${counter ? 'Increment' : 'Add a strainer'}
-        </button>
-    </>
-}
-
-createRoot(document.querySelector('main')).render(<View />)`
-    : `import {mount} from '@viliai/libretto/web'
-import '@viliai/libretto/web/libretto.css'
-${librettoImport}
-
-await mount(document.querySelector('main'), await libretto(8080), {})`;
-  show(byId('client-source'), code);
-  byId('presenter-setup').textContent = 'Serve a ' + (custom ? 'React' : 'browser')
-    + ' build with a <main> at http://127.0.0.1:5173.'
-    + (!custom && apps[name].address !== '/' ? ' Open #' + apps[name].address + '.' : '');
+  void showClient(custom ? 'react.jsx' : 'web.js', 'client-source', undefined, 'presenter-setup');
   preview.src = base + (custom ? '/custom-presenter' : '/presenter#' + apps[name].address);
 }
 
@@ -181,15 +183,7 @@ function showTerminal(name: AppName): void {
   document.getElementById('terminal-heading')!.textContent = keyboard ? 'Keyboard terminal' : 'Command line';
   document.getElementById('terminal-hint')!.textContent = keyboard
     ? 'Click the terminal or tab into it to use the keyboard.' : 'Type :help to list the commands for this scene.';
-  byId('terminal-command').textContent = keyboard ? 'libretto 8080' : 'libretto 8080 engage cli';
-  show(byId('terminal-source'), `import {mountTerminal} from '@viliai/libretto/web'
-import '@viliai/libretto/web/terminal.css'
-${librettoImport}
-
-await mountTerminal(document.querySelector('main'), await libretto(8080), {}, {
-    mode: '${mode}',
-    address: '${apps[name].address}',
-})`);
+  void showClient(mode + '.js', 'terminal-source', 'terminal-command');
   terminal.title = appLabel(name) + ' · ' + mode.toUpperCase();
   terminal.src = 'terminal-preview.html?app=' + name + '&mode=' + mode + '#' + apps[name].address;
 }
@@ -219,17 +213,13 @@ function showProgram(name: AppName): void {
   byId('messages-panel').hidden = !messages;
   byId('calls-panel').hidden = messages || program === 'rest';
   byId('rest-panel').hidden = program !== 'rest';
-  const command = `libretto 8080 engage ${program}`;
   if (program === 'rest') {
-    show(byId('rest-command'), 'libretto localhost:8080/rest rest');
-    const address = entryAddress(name);
-    show(byId('rest-source'), requestSource('/rest' + (address === '/' ? '' : address)));
+    void showClient('rest.js', 'rest-source', 'rest-command');
     closeShell = showRest('/showcase/' + name + '/rest', entryAddress(name));
     return;
   }
   if (messages) {
-    show(byId('messages-command'), command);
-    show(byId('messages-source'), requestSource('/', { read: { address: entryAddress(name) } }));
+    void showClient('messages.js', 'messages-source', 'messages-command');
     showMessages(name);
     return;
   }
@@ -237,8 +227,7 @@ function showProgram(name: AppName): void {
   const door = program;
   byId('calls-panel').setAttribute('aria-labelledby', door + '-tab');
   const objects = door === 'objects';
-  show(byId('calls-command'), command);
-  show(byId('calls-code'), connection(objects));
+  void showClient(door + '.js', 'calls-code', 'calls-command');
   const prompt = objects ? 'o> ' : 'p> ';
   byId('calls-prompt').textContent = prompt;
   callsInput.setAttribute('aria-label', 'JavaScript');
@@ -354,25 +343,14 @@ function showModel(name: AppName): void {
     (byId('webmcp-link') as HTMLAnchorElement).href = url;
     frame.src = url;
     closeShell = () => frame.removeAttribute('src');
-    show(byId('webmcp-source'), `import {mount} from '@viliai/libretto/web'
-import '@viliai/libretto/web/libretto.css'
-${librettoImport}
-
-await mount(document.querySelector('main'), await libretto(8080), {}, {webmcp: true})`);
+    void showClient('webmcp.js', 'webmcp-source');
     return;
   }
   const inspector = byId('mcp-inspector') as HTMLAnchorElement;
   inspector.href = '/showcase/' + name + '/inspector';
   inspector.parentElement!.hidden = location.protocol !== 'http:'
     || !['127.0.0.1', 'localhost'].includes(location.hostname);
-  show(byId('mcp-command'), 'libretto localhost:8080/mcp mcp');
-  show(byId('mcp-source'), requestSource('/mcp', {
-    jsonrpc: '2.0', id: 1, method: 'tools/call',
-    params: { name: 'read', arguments: { address: entryAddress(name) }, _meta: {
-      'io.modelcontextprotocol/protocolVersion': '2026-07-28',
-      'io.modelcontextprotocol/clientCapabilities': {},
-    } },
-  }));
+  void showClient('mcp.js', 'mcp-source', 'mcp-command');
   closeShell = showMcp(endpoint, entryAddress(name));
 }
 
@@ -430,7 +408,8 @@ function selectApp(name: AppName): void {
   byId('code-heading').textContent = appLabel(name) + ' code';
   appTab.textContent = app.source;
   void source('app-source', '../examples/' + app.folder + '/' + app.source, signal);
-  show(byId('server-source'), serverSource(app.source));
+  void source('presenter-source', '../examples/' + app.folder + '/presenter.jsx', signal);
+  byId('server-app').textContent = 'examples/' + app.folder + '/' + app.source;
   showDoor(name);
   log.replaceChildren();
   status.hidden = true;

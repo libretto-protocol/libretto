@@ -21,8 +21,8 @@ before the next revisions. Read this file first, then `ROADMAP.md`. Earlier hand
   web app, server-rendered HTML and a custom React app (Counter and Shop). SysAdmins has the TUI and CLI. Programs
   has the Messages, Protocol and Objects shells and the REST explorer with Swagger. Models has an inline MCP
   explorer, native WebMCP and a localhost-only link that starts the official npm MCP Inspector, owned by the
-  showcase process. The code modal shows each app's file and a single `server.js` on port 8080, with short client
-  targets. Keep that contract.
+  showcase process. The code modal shows each app's `app.ts`, its `presenter.jsx` and `examples/server.js` on port 8080, with short
+  client targets. Keep that contract.
 - **Composer and mail:** decisions 31 and 33 are implemented. The line-oriented CLI accepts named arguments in a
   focused talk. Multiline talks in the TUI and browser use Enter for paragraphs and have an explicit submit control.
   Mail marks the current folder and thread independently with `sidebar.current` (spec 7.6). Run
@@ -192,8 +192,8 @@ whose default export is the context or a function of each request), `--header`, 
 | `examples/server.js` | Serves the app module it is given: `node examples/server.js examples/shop/app.ts`. |
 | `examples/clients/` | One file per showcase door; its header is the terminal command. `examples/README.md` lists them. |
 
-The showcase loads the apps and presenters from here; its code panels still build their own strings, which the
-website step replaces with these files.
+The showcase runs the apps and presenters from here, and its code panels and code modal show these files: each
+door's command is its client file's header. An edit here is an edit to the website.
 
 ## 6. The spec and the bindings
 

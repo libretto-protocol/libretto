@@ -35,12 +35,14 @@
       <h2 id="code-heading">App code</h2>
       <form method="dialog"><button class="control">Close</button></form>
     </header>
-    <p>Save the two files together and run <code>node server.js</code> once. The examples connect to port <code>8080</code>.</p>
-    <div class="tabs switch" role="tablist" aria-label="Server files">
+    <p>From the repository, run <code>node examples/server.js <span id="server-app">examples/counter/app.ts</span></code> once. The examples connect to port <code>8080</code>.</p>
+    <div class="tabs switch" role="tablist" aria-label="App files">
       <button type="button" id="app-tab" role="tab" aria-selected="true" aria-controls="app-source">app.ts</button>
+      <button type="button" id="presenter-tab" role="tab" aria-selected="false" aria-controls="presenter-source" tabindex="-1">presenter.jsx</button>
       <button type="button" id="server-tab" role="tab" aria-selected="false" aria-controls="server-source" tabindex="-1">server.js</button>
     </div>
     <pre class="code" id="app-source" role="tabpanel" aria-labelledby="app-tab" tabindex="0"></pre>
+    <pre class="code" id="presenter-source" role="tabpanel" aria-labelledby="presenter-tab" tabindex="0" hidden></pre>
     <pre class="code" id="server-source" role="tabpanel" aria-labelledby="server-tab" tabindex="0" hidden></pre>
   </dialog>
 </div>
