@@ -88,20 +88,41 @@ export class Raw {
   }
 }
 
+/** Data where a tree is built (spec 2): values, lists and groups, with no action and no named part at any depth. */
+export type Data = null | boolean | number | string | Raw | readonly Data[] | { readonly [key: string]: Data | undefined };
+
+/** What a value of the state says of itself (spec 3.7), each word optional. */
+export type StateWords = { readonly title?: string; readonly description?: string; readonly format?: string };
+
+const WORDS: readonly string[] = ['title', 'description', 'format'];
+
+function checkData(value: unknown): void {
+  if (value === null || value === undefined || value instanceof Raw || ['string', 'number', 'boolean'].includes(typeof value)) return;
+  const proto = typeof value === 'object' ? Object.getPrototypeOf(value) : undefined;
+  if (Array.isArray(value)) for (const each of value) checkData(each);
+  else if (proto === Object.prototype || proto === null) for (const each of Object.values(value as object)) checkData(each);
+  else throw new Error('A state holds data: values, lists and groups, not an action, a link, a named part or a scene.');
+}
+
 /**
- * A value of the scene's state with what it says of itself: a JSON Schema, with its `title` and `description` among
- * the rest. Only the value is written: what it says of itself is for the scene's shape, which presenters and
- * documents read.
+ * A value of the scene's state with words of its own: a title, a description and a format, each optional. Only the
+ * value is written into the tree; the words go into the scene's shape (spec 3.7, 6.9). A plain value needs no `state`.
  */
 export class State {
-  readonly value: Built;
-  readonly schema: JsonGroup;
+  readonly value: Data;
+  readonly words: StateWords;
 
-  constructor(value: Built, schema: JsonGroup) {
-    if (value instanceof Action || value instanceof State) throw new Error('A state holds a value, not an action or another state.');
-    if (schema === null || typeof schema !== 'object' || Array.isArray(schema)) throw new Error('What a state says of itself is a JSON Schema, an object.');
+  constructor(value: Data, words: StateWords) {
+    checkData(value);
+    const kept: { [word: string]: string } = {};
+    for (const [word, text] of Object.entries(words)) {
+      if (!WORDS.includes(word)) throw new Error(`A state says its title, description and format, not "${word}".`);
+      if (text === undefined) continue;
+      if (typeof text !== 'string') throw new Error(`A state's ${word} is a string.`);
+      kept[word] = text;
+    }
     this.value = value;
-    this.schema = schema;
+    this.words = kept;
   }
 }
 
@@ -115,8 +136,8 @@ export type Built = null | boolean | number | string | readonly Built[] | BuiltG
 export const action = <Attached = unknown>(attached: Attached, fields: ActionFields = {}): Action<Attached> => new Action(fields, attached);
 export const part = (name: string, members: BuiltGroup): Named => new Named(name, members);
 export const raw = (json: Json): Raw => new Raw(json);
-/** A value of the state, with its title, description and schema. */
-export const state = (value: Built, schema: JsonGroup = {}): State => new State(value, schema);
+/** A value of the state with its words: `state(3800, {title: 'Total', format: 'money'})`. */
+export const state = (value: Data, words: StateWords = {}): State => new State(value, words);
 
 /** The parts this version defines (spec section 7), each with the members it always has. */
 export const talk = (members: BuiltObject & { readonly lines: readonly Built[] }): Named => new Named('talk', members);

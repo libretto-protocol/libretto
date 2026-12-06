@@ -20,17 +20,14 @@ const
 export const
     homeScene =
         scene('home', ({userName}) => ({
-            greeting: state('Welcome ' + userName, {
-                type: 'string',
-                title: 'Greeting',
-            }),
+            greeting: state('Welcome ' + userName, {title: 'Greeting'}),
             incrementScene,
             decrementScene,
         }), {context: CONTEXT}),
 
     incrementScene =
         scene('increment', () => ({
-            counter: state(db.up, {type: 'integer', title: 'Count'}),
+            counter: state(db.up, {title: 'Count'}),
             increment:
                 action(({step}) => { db.up += step }, {input: STEP}),
             reset: () => { db.up = 0 },
@@ -39,7 +36,7 @@ export const
 
     decrementScene =
         scene('decrement', () => ({
-            counter: state(db.down, {type: 'integer', title: 'Count'}),
+            counter: state(db.down, {title: 'Count'}),
             decrement:
                 action(({step}) => { db.down -= step }, {input: STEP}),
             reset: () => { db.down = 100 },

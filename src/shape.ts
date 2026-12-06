@@ -99,7 +99,7 @@ export function shapeOfTree(tree: BuiltGroup, traced: Traced): { tree: JsonGroup
     if (node instanceof State) {
       const value = node.value;
       const base = value !== null && typeof value === 'object' ? schemaOf(value, key, path) : leaf(value, traced);
-      return { ...base, ...node.schema };
+      return { ...base, ...node.words };
     }
     if (node instanceof Action) {
       const shape: ActionShape = {

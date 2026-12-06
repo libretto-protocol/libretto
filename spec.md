@@ -147,7 +147,7 @@ A key is a part's name, and where nothing else is said it is also the words a pe
 
 State has no place for words beside each value, and is not to get one: a value stays the plain value it is. Where a scene's state needs words of its own, a format (a date, an amount of money) or a translation, they belong in a JSON Schema of that state, as `title`, `description` and `format`, the same way an action's arguments have theirs. The same schema is what tells a face a group it should draw as a section from a value the app handed over whole.
 
-How a reader is given that schema is not part of version 0.
+A server gives those words in the scene's shape (6.9): the schema of such a value in the shape's `tree` carries its `title`, `description` and `format`, each optional. A value with no words of its own needs nothing, and every value is written in the tree as it is: words travel with the shape, never in a read. A value with words is data (section 2): it holds no action and no named part.
 
 ## 4. The JSON encoding
 
@@ -571,7 +571,7 @@ addresses in links. A listed scene may still be absent or refused to the seat.
 | Member of a scene's shape | |
 | --- | --- |
 | `name`, `address`, `params` | As `scenes` gives them. |
-| `tree` | A JSON Schema of the scene's tree as section 4 writes it, with each action and named part as an object whose `$` is a constant. |
+| `tree` | A JSON Schema of the scene's tree as section 4 writes it, with each action and named part as an object whose `$` is a constant. A value of the state carries the words the app gives it (3.7). |
 | `actions` | Each action the scene can ever offer, by a key made of its path's steps joined by `.`, with `[]` after a list's key where a row's `id` is: `items[].remove`. Each has `path`, its steps with `null` where a row's `id` goes, and the fields an action says of itself (3.4) but `off`, which only the tree can say, now. |
 | `unknown` | In place of `tree` and `actions`, where the server cannot say the scene's shape ahead: why, as a sentence. |
 

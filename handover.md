@@ -128,7 +128,7 @@ await app.serve(url, binding, {limit, context: request => …})   // {url, swagg
 
 - **`scene(name, handler, {address, context, inputs})`** (`src/scenes.ts`): the handler takes the context and returns
   a tree. The address is `/` plus the name; the scene named `home` is at `/`.
-- **Trees** (`src/build.ts`): plain values or `state(value, schema)`; `action(fn, {title, description, input, output,
+- **Trees** (`src/build.ts`): plain values, or `state(value, {title, description, format})` for data with words of its own; `action(fn, {title, description, input, output,
   effect, off})`, the handler first; `link(sceneOrAddress, {title, description})`; `talk`, `card`, `field`, `image`.
   A function is an action and a scene a link, as short forms. A short-form function with a parameter takes its input
   from the scene's `inputs`, the generator, or its own defaults (`src/defaults.ts` reads `fn.toString()`).
