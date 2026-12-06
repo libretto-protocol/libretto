@@ -80,15 +80,22 @@ function control(name: string, schema: Schema, required: boolean, value: Json | 
       attr('max', typeof schema.maximum === 'number' ? String(schema.maximum) : undefined) : '') + '>';
 }
 
-export function htmlPage(address: string, scene: Whole, href: (address: string) => string | undefined, sent?: Submission): HTMLPage {
+export function htmlPage(address: string, scene: Whole, href: (address: string) => string | undefined, sent?: Submission,
+  recall?: (path: Path, schema: Json | undefined) => JsonGroup | undefined): HTMLPage {
   const note = (kind: string, text?: string) => text === undefined ? '' : '<small data-kind="' + kind + '">' + escapeHTML(text) + '</small>';
   function form(action: JsonGroup, path: Path, liveValue?: Json): string {
     const label = escapeHTML(stringOf(action.title) ?? String(path.at(-1) ?? ''));
     const named = JSON.stringify(path);
     const feedback = sent && JSON.stringify(sent.path) === named ? sent : undefined;
     const args = argumentsOf(action.input);
+    const saved = recall?.(path, action.input);
+    function initial(name: string, schema: Schema): Json | undefined {
+      if (name === 'value' && liveValue !== undefined) return liveValue;
+      if (!saved || schema.writeOnly === true || schema.format === 'password') return schema.default;
+      return Object.hasOwn(saved, name) ? saved[name] : undefined;
+    }
     const controls = args.map(({ name, schema, required }) => '<label><span>' + escapeHTML(stringOf(schema.title) ?? name) + '</span>' +
-      control(name, schema, required, name === 'value' && liveValue !== undefined ? liveValue : schema.default, feedback?.fields) +
+      control(name, schema, required, initial(name, schema), feedback?.fields) +
       note('issue', stringOf(feedback?.refusal.issues && Object.hasOwn(feedback.refusal.issues, name) ? feedback.refusal.issues[name] : undefined)) + '</label>').join('');
     return '<form method="post"' + attr('action', href(address)) + ' data-kind="action"' + attr('title', stringOf(action.description)) + '>' +
       '<input type="hidden" name="action"' + attr('value', named) + '><input type="hidden" name="at"' + attr('value', scene.version) + '>' +

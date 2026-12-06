@@ -4,6 +4,7 @@ import { actionAt } from '../src/path.ts';
 import { pathOf, type HTTPHandler, type HTTPRequest, type HTTPResponse } from '../src/resources.ts';
 import type { Protocol } from '../src/scenes.ts';
 import type { JsonGroup, Refusal, Whole } from '../src/types.ts';
+import { HTMLFormMemory, recalled, remember } from './html-form-memory.ts';
 import { escapeHTML, formInput, htmlPage, type HTMLPresenter, type Submission } from './html-presenter.ts';
 
 export type { HTMLPage, HTMLPresenter } from './html-presenter.ts';
@@ -43,6 +44,7 @@ function sameOrigin(request: HTTPRequest): boolean {
 export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLOptions, mount = ''): HTTPHandler<Context> {
   const base = pathOf(mount);
   const routes = routesOf(protocol.scenes);
+  const memory = new HTMLFormMemory();
   const href = (address: string): string | undefined => {
     const steps = addressSteps(address);
     if (!steps || steps.some(step => !step || step === '.' || step === '..' || /[\\/\x00-\x1f\x7f]/.test(step))) {
@@ -84,12 +86,15 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
     if ('sentence' in scene) return problem(statusOf(scene), scene.sentence);
     if (!('tree' in scene)) throw new Error('A full read must give the scene tree.');
 
+    const { forms, cookie } = memory.browser(req, base);
+    const withCookie = (response: HTTPResponse): HTTPResponse => cookie
+      ? [response[0], { ...response[1], 'set-cookie': cookie }, response[2]] : response;
     const show = async (whole: Whole, sent?: Submission): Promise<HTTPResponse> => {
-      const page = htmlPage(address, whole, href, sent);
+      const page = htmlPage(address, whole, href, sent, (path, schema) => recalled(forms, address, path, schema));
       const presenter = options.presenters && Object.hasOwn(options.presenters, found.scene.name) ? options.presenters[found.scene.name] : undefined;
       const content = presenter ? await presenter(page) : page.render();
-      return document(sent ? statusOf(sent.refusal) : 200, found.scene.name,
-        (sent ? '<p data-kind="refusal">' + escapeHTML(sent.refusal.sentence) + '</p>' : '') + content);
+      return withCookie(document(sent ? statusOf(sent.refusal) : 200, found.scene.name,
+        (sent ? '<p data-kind="refusal">' + escapeHTML(sent.refusal.sentence) + '</p>' : '') + content));
     };
     if (req.method === 'GET') return show(scene);
 
@@ -106,7 +111,10 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
     try { input = formInput(action, fields); }
     catch (error) { return show(scene, { path, fields, refusal: { code: 'invalid', sentence: error instanceof Error ? error.message : String(error) } }); }
     const answer = await protocol.act(context, { address, path, at: version, input });
-    if (answer.taken) return redirect(answer.moved ?? address);
+    if (answer.taken) {
+      remember(forms, address, path, action.input, input);
+      return withCookie(redirect(answer.moved ?? address));
+    }
     const current = await protocol.read(context, { address });
     if ('moved' in current) return redirect(current.moved);
     if ('sentence' in current) return problem(statusOf(current), current.sentence);

@@ -30,6 +30,10 @@ The server reads the scene for the current context and looks up the action's inp
 
 A taken action returns `303 See Other` to the current or moved scene. The next request reads its new state. Refreshing that page repeats the read. A refusal displays the sentence and any field issues with the submitted values. Invalid inputs return `422`, a stale version `412`, a disabled action `409`, a missing action or scene `404`, and a forbidden action `403`. A malformed form returns `400` and an unsupported form encoding returns `415`.
 
+The HTML presenter remembers successfully submitted arguments for the same browser, scene address and action. For example, Increment can keep a step of `5` while Decrement keeps `2`. The redirect and subsequent visits restore the saved fields. Refused submissions show the attempted edit on that response; the last successful values remain available on the next visit. A field bound to live scene state uses its current value. A changed input schema uses its new defaults. Password and write-only arguments are excluded from memory.
+
+An HTTP-only session cookie with `SameSite=Lax` identifies the browser at this mount. Each HTML handler keeps up to 32 forms per browser and 256 browsers in memory. Forms larger than 8 KiB including their schema and key are skipped. Restarting the handler clears the saved values. With cookies disabled the forms still submit and use their schema defaults after a redirect.
+
 ## Custom presenters
 
 Supply a function under the scene name in `presenters`. It receives the concrete `address`, the current `tree`, `render(path?)` and `escape(text)`. Return an HTML fragment, synchronously or asynchronously. Calling `render()` gives the default layout. Calling `render(['increment'])` embeds that action's form with its controls, version and validation feedback. Use `escape` for scene text interpolated into custom markup.
