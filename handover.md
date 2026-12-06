@@ -1,71 +1,36 @@
 # Handover: Libretto, scenes, bindings, presenters and the command
 
-6 December 2026, ninth handover. The next work is the website structure and showcase design pass. Read this file first, then `ROADMAP.md`.
-Earlier handovers are in git (`git log -- handover.md`).
+6 December 2026, tenth handover. The website structure and showcase pass is done; the repository is being cleaned up
+before the next revisions. Read this file first, then `ROADMAP.md`. Earlier handovers are in git
+(`git log -- handover.md`).
 
 ## 1. Start here
 
-- **Where:** the worktree `/home/gwn/proj/vili/libretto-scenes`, branch `scenes`. The folder `../libretto` has `main`
-  checked out at `4d33604`. The saved project opens in that sibling checkout. Use `libretto-scenes` for
-  repository work. Fast-forward `main` only at the author's word. Never push.
-- **Node 26:** `source ~/.nvm/nvm.sh && nvm use 26`. Dependencies are installed in both folders (`pnpm install`).
+- **Where:** `/home/gwn/proj/vili/libretto`. The `scenes` branch and its `libretto-scenes` worktree were folded into
+  `main` and removed. Work on a branch of `main` in this folder, never on `main` itself; fast-forward `main` only at
+  the author's word. Never push.
+- **Node 26:** `source ~/.nvm/nvm.sh && nvm use 26`. Dependencies are installed (`pnpm install`).
 - **Checks:** there are six TypeScript projects. `tsconfig.json`, `node/tsconfig.json`, `site/tsconfig.json`,
-  `web/tsconfig.json` and `react/tsconfig.json` pass; `test/tsconfig.json` fails, because the tests still use the API that was deleted. That is
-  expected: do not fix it (section 2, tests). `pnpm typecheck` joins them with `&&` and so stops at the test project:
-  check the other five one by one, `npx tsc -p <project>`.
+  `web/tsconfig.json` and `react/tsconfig.json` pass; `test/tsconfig.json` fails, because the tests still use the API
+  that was deleted. That is expected: do not fix it (section 2, tests). `pnpm typecheck` joins them with `&&` and so
+  stops at the test project: check the other five one by one, `npx tsc -p <project>`.
 - **How the author works:** one step at a time. Do one step, show it (the code that matters, what you tried and what it
   gave), commit it, and wait. Where the author weighs a decision, bring a pick, a runner-up and a short trade-off, and
   do not decide for them. Build when asked, or when the author has said to go ahead on that topic.
-- **Implementation checkpoint:** `d679e0e` on `scenes`. Counter, Order and Mail share live state across the
-  Humans, Sys Admins, Programs and Models doors. HTML, generated web, React (Counter and Order), TUI and CLI
-  are live. Programs has the Messages, Protocol and Objects shells and the REST explorer with Swagger.
-  Models has an inline MCP explorer, native WebMCP and a localhost-only link that starts the official npm MCP
-  Inspector in a new tab connected to the selected app. The Inspector is owned by the showcase process.
-  The code panels use a single local server example on port 8080 and short client targets. Keep that contract.
-  The five non-test TypeScript checks passed. The local walkthrough servers are stopped.
-- **Composer and mail:** decision 31 is implemented. The line-oriented CLI accepts named arguments in a focused talk.
-  Multiline talks in the TUI and browser use Enter for paragraphs and have an explicit submit control.
-  Mail marks the current folder and thread independently with `sidebar.current` (spec 7.6).
-  Decision 33 is implemented in `examples/mail/app.js`. Run `node node/cli.ts examples/mail/app.js engage tui`
-  for the native terminal, or `node examples/mail/browser.js` for the browser and server-rendered HTML.
-  The latter serves both views of the same in-memory mailbox, at `/` and `/html/`. Select Save draft under Delivery
-  to keep an unfinished message. Sending with missing fields keeps the draft and shows what it needs.
-- **Start the next session with the website pass below.** The site runs with `node node/site.ts` on Node 26.
-  Make the authorized structure and design changes, walk through them in the browser, show and commit the result,
-  and wait for paragraph-by-paragraph instructions. The public copy and examples still need a later review.
-
-### Website structure and showcase design
-
-1. Remove Compare and Review from the current tree. Delete `site/compare.html` and the Review source
-   `prior-art.md`, which is currently shown by `site/spec.ts`. Keep those artifacts in Git history only.
-   Remove the Review entry and special case in `site/spec.ts`, remove dead links in the remaining pages and README,
-   and preserve historical references in decision and benchmark notes as historical references.
-   The two files can be recovered from `d679e0e`. The benchmark plan and decision history are separate artifacts.
-2. The shared header, in order, is **Libretto · Showcase · SDK · Spec**. Keep **Working draft · version 0**.
-   Rename the Library label to SDK across the retained headers. Keep `site/library.html` as the existing URL
-   unless changing it becomes necessary. Remove the other header links, including Code. Match the gap from the
-   homepage header to its hero heading to the current SDK page. Preserve the Spec page's spacing.
-3. Replace the showcase dropdown with a single-choice segmented control in the same visual style as the
-   Humans presenter tabs. The app labels are **Counter**, **Simple Shop** and **Email Client**. Preserve the
-   app IDs `counter`, `order`, `mail`, the existing deep links and app-specific state and activity behavior.
-   Separate the app choices from **Show app's code** with a horizontal rule. Open the code in a modal with
-   two tabs for the app and server files. Use filenames that match the copyable snippets, including the
-   current `server.js` that runs once on port 8080. Preserve keyboard navigation, Escape and focus return.
-4. Order the Humans presenters **Generated web app**, **Server-rendered HTML**, **Custom React app**. Display
-   **SysAdmins** as one word. Give all three Humans previews a sensible shared minimum height, with Counter
-   as the easiest visual check. The sizing observer in `site/showcase.ts` writes an inline iframe height from
-   the body, and `site/site.css` supplies the current bounds. Inspect loading, short content and long scenes.
-   Keep the existing app-specific availability of the React presenter.
-5. Do a restrained polish pass across the showcase. Bring Messages and the other Programs shell inputs into
-   the same visual language as the SysAdmins CLI. Inspect `web/terminal.css` and the terminal preview before
-   styling. Restyle Restart session and Restart shell, modal controls and the JSON textareas as a consistent
-   set. Preserve the live behavior and desktop ordering of the working demo and responses on the left, with
-   the terminal command first and then the alternative code on the right. Keep the local Inspector link
-   opening the official tool, and keep the minimal copyable connection examples.
-6. Verify all four navigation entries, the modal and keyboard behavior, app switching, Counter's three
-   preview heights and the Programs shell on desktop and at a narrow width. Check that remaining links resolve.
-   The next review will supply individual paragraph edits. Leave the broader website copy, the remaining
-   roadmap items and the tests for their own steps.
+- **The showcase** (`node node/site.ts`): Counter, Simple Shop and Email Client share live state across the Humans,
+  SysAdmins, Programs and Models doors. The header is Libretto · Showcase · SDK · Spec. Humans shows the generated
+  web app, server-rendered HTML and a custom React app (Counter and Shop). SysAdmins has the TUI and CLI. Programs
+  has the Messages, Protocol and Objects shells and the REST explorer with Swagger. Models has an inline MCP
+  explorer, native WebMCP and a localhost-only link that starts the official npm MCP Inspector, owned by the
+  showcase process. The code modal shows each app's file and a single `server.js` on port 8080, with short client
+  targets. Keep that contract.
+- **Composer and mail:** decisions 31 and 33 are implemented. The line-oriented CLI accepts named arguments in a
+  focused talk. Multiline talks in the TUI and browser use Enter for paragraphs and have an explicit submit control.
+  Mail marks the current folder and thread independently with `sidebar.current` (spec 7.6). Run
+  `node node/cli.ts examples/mail/app.js engage tui` for the terminal, or `node examples/mail/browser.js` for the
+  browser and server-rendered HTML of one in-memory mailbox, at `/` and `/html/`.
+- **Website copy:** the structure is settled; the public copy and examples wait for the author's paragraph-by-paragraph
+  review. The SDK page (`site/library.html`) and the README still describe the deleted layer in places.
 
 ## 2. The author's rules
 
@@ -226,8 +191,9 @@ whose default export is the context or a function of each request), `--header`, 
 | --- | --- |
 | `examples/counter/` | `app.js` (with schemas), `app.ts` and `app.types.json` (typed), `node.js` (the protocol and objects from Node), `server.js` (a server of its own: REST, MCP and messages), `browser.js` with `page.html` (the web presenter) |
 | `examples/shop/` | `app.js`: orders at `/`, detail scenes at `/orders/{number}` and `/customers/{number}`, with items, a desk, add, pay and ship on each order. Two seats by context (`{"seat": "clerk"}`). The browser page (`?as=clerk`) rereads for the desk's reply. |
+| `examples/mail/` | `app.js`: folders, threads and a composer with drafts; `browser.js` serves the web presenter and server-rendered HTML of one mailbox. |
 
-Run them with the command, for example `node node/cli.ts examples/shop/app.js engage terminal`, or
+Run them with the command, for example `node node/cli.ts examples/shop/app.js engage tui`, or
 `PORT=8790 node examples/shop/browser.js`.
 
 ## 6. The spec and the bindings
@@ -238,8 +204,9 @@ shape (6.9) as optional requests, the bindings as they are (`messages.md` new, `
 any change to what travels (a request, an answer, a binding's form) goes into the spec in the same piece of work.
 Spec 6.9 and the messages and HTTP binding documents describe address templates.
 
-The README, `open-questions.md` (decisions 17 to 22 describe the direction of the unmerged branch `serve-and-mount`)
-and the site still describe the deleted layer: that is the docs work, after the experiments.
+The README, `open-questions.md` (decisions 17 to 22 describe the direction of the abandoned branch
+`serve-and-mount`, kept as `git show 7a35bab`) and the SDK page still describe the deleted layer: that is the docs
+work, after the experiments.
 
 ## 7. Things learned the hard way
 
@@ -256,5 +223,3 @@ and the site still describe the deleted layer: that is the docs work, after the 
 - **A Unix socket's path** must be short (about 108 bytes on Linux): use a relative path from a short folder.
 - **The showcase uses esbuild** to bundle the React entry points. pnpm may report its build script as skipped.
   Do not approve build scripts without the author.
-- **`../libretto/examples/react/`** holds untracked `node_modules` and `dist` of a deleted example; it is the author's to
-  delete.

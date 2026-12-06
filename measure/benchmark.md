@@ -1,6 +1,6 @@
 # The benchmark: one app, three ways for a model to use it
 
-A plan, 5 December 2026. Nothing here has been run. It answers the review's question (prior-art.md sections 5 and 6): does a model do better with an app's scenes, state and actions together with the reason an action cannot be done, than with a list of tools, or than through a browser? Nobody has measured this form. The answer may be no, and it is published either way.
+A plan, 5 December 2026. Nothing here has been run. It answers the review's question (its sections 5 and 6, now `git show d679e0e:prior-art.md`): does a model do better with an app's scenes, state and actions together with the reason an action cannot be done, than with a list of tools, or than through a browser? Nobody has measured this form. The answer may be no, and it is published either way.
 
 ## What is compared
 
