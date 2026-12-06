@@ -11,14 +11,15 @@
  *
  * Each binding takes a protocol, wherever it was made, and so goes through the same checks. Nothing is remembered
  * between calls. A version is made from the tree's content, so an action on a version that is no longer the scene's
- * is still refused; a read is answered whole, and at once.
+ * is still refused; a read is answered whole, or held with `wait` until the scene changes.
  */
 import { addressOf, addressSteps, isTemplate, routesOf, schemasOf, type AddressParams, type ParamSchemas, type SceneAddress } from './addresses.ts';
 import { Action, Named, Raw, State, actionAt, link, toJson, type Built, type BuiltGroup } from './build.ts';
 import { check } from './check.ts';
 import { fits } from './arguments.ts';
-import type { ActAnswer, ActRequest, CheckAnswer, CheckRequest, Issues, Json, JsonGroup, Path, ReadAnswer, ReadRequest } from './types.ts';
+import type { ActAnswer, ActRequest, Change, CheckAnswer, CheckRequest, Issues, Json, JsonGroup, Path, ReadAnswer, ReadRequest } from './types.ts';
 import { versionOf } from './version.ts';
+import { difference } from './difference.ts';
 import { contextFromDefaults, inputOf } from './defaults.ts';
 import { exampleOf, fitsSkeleton, shapeOfTree, skeletonOf, type Kind, type SceneShape } from './shape.ts';
 
@@ -268,6 +269,17 @@ async function build<Context>(
   return { tree, json, version: versionOf(json) };
 }
 
+/** The longest a read with `wait` is held, in seconds. */
+const HOLD = 60;
+/** The engine's timer, where it has one. In a bare engine with none, a read is answered at once (spec 6.1 allows it). */
+const timers = globalThis as { setTimeout?: (run: () => void, ms: number) => unknown; clearTimeout?: (timer: unknown) => void };
+
+/** The changes from one tree to another, or one `set` at the empty path where the whole tree is smaller (spec 6.2). */
+function changesOf(before: JsonGroup, after: JsonGroup): readonly Change[] {
+  const changes = difference(before, after);
+  return JSON.stringify(changes).length > JSON.stringify(after).length ? [{ path: [], set: after }] : changes;
+}
+
 /** The protocol of scenes. An address that is no scene's is refused as `gone`. */
 export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol<Context> {
   const routes = routesOf(scenes);
@@ -288,12 +300,12 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
   };
 
   /** Whether an action would be taken: the scene and the action, or why not. An act and a check judge alike. */
-  const judge = async (context: Context, address: string, path: Path, given: Json | undefined, at: string | undefined): Promise<Refusal | { scene: Scene<Context>; action: Action; input: JsonGroup }> => {
+  const judge = async (context: Context, address: string, path: Path, given: Json | undefined, at: string | undefined): Promise<Refusal | { scene: Scene<Context>; action: Action; input: JsonGroup; json: JsonGroup }> => {
     const found = sceneAt(address);
     if (found === undefined) return gone(address);
     const built = await build(found.scene, context, found.params);
     if ('sentence' in built) return built;
-    const { tree, version } = built;
+    const { tree, json, version } = built;
     // The version the client acted on: an action on a scene that has changed since is refused.
     if (at !== undefined && at !== version) return { sentence: 'The scene has changed since it was read.', code: 'stale' };
     const action: Action | undefined = actionAt(tree, path);
@@ -302,7 +314,7 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
     const input = given ?? {};
     const misfit = fits(action.input, input);
     if (misfit !== undefined) return misfit as Refusal;
-    return { scene: found.scene, action, input: input as JsonGroup };
+    return { scene: found.scene, action, input: input as JsonGroup, json };
   };
 
   const read = async (context: Context, address: string): Promise<ReadAnswer> => {
@@ -337,10 +349,25 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
 
     shape: async () => Promise.all(scenes.map(async each => (await shapeOf(each)).shape)),
 
-    // A read that holds the version now is told that nothing changed (spec 6.1); any other is answered whole.
+    // A read that holds the version now is told that nothing changed (spec 6.1); any other is answered whole. With
+    // `wait`, such a read is held until the scene's version moves or the time is up, at most HOLD seconds.
     async read(context, request) {
-      const answer = await read(context, request.address);
-      if (request.since !== undefined && 'version' in answer && answer.version === request.since) return { version: answer.version, since: request.since, changes: [] };
+      const { since } = request;
+      let answer = await read(context, request.address);
+      const seconds = timers.setTimeout === undefined ? 0 : Math.min(request.wait ?? 0, HOLD);
+      if (since !== undefined && versionIn(answer) === since && seconds > 0) {
+        answer = await new Promise<ReadAnswer>(resolve => {
+          const watch: Watch = { context, address: request.address, told: since, watcher: given => done(given) };
+          const timer = timers.setTimeout!(() => done(undefined), seconds * 1000);
+          const done = (given: ReadAnswer | undefined): void => {
+            timers.clearTimeout?.(timer);
+            watches.delete(watch);
+            resolve(given ?? answer);
+          };
+          watches.add(watch);
+        });
+      }
+      if (since !== undefined && versionIn(answer) === since) return { version: since, since, changes: [] };
       return answer;
     },
 
@@ -364,14 +391,21 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
     async act(context, request) {
       const judged = await judge(context, request.address, request.path, request.input, request.at);
       if ('sentence' in judged) return { taken: false, ...judged };
-      const { scene, action, input } = judged;
+      const { scene, action, input, json } = judged;
       if (typeof action.attached !== 'function') throw new Error(`The action at ${JSON.stringify(request.path)} of ${scene.name} has nothing that does it.`);
       // Beside its arguments, an action is given `changed`, for what it goes on changing after it answers: a reply that
       // a timer writes word by word reads every watched scene again as each word is written.
       const value = await (action.attached as (input: JsonGroup, tools: ActionTools) => Built | void | Promise<Built | void>)(input, { changed: reread });
       const now = await read(context, request.address);
       await reread();
-      return { taken: true, ...('version' in now ? { version: now.version } : {}), ...(value === undefined ? {} : { value: toJson(value) }) };
+      // Where the act gave `at`, the answer brings the seat from it to the version now (spec 6.2).
+      const changes = request.at === undefined || !('tree' in now) ? undefined : changesOf(json, now.tree);
+      return {
+        taken: true,
+        ...('version' in now ? { version: now.version } : {}),
+        ...(value === undefined ? {} : { value: toJson(value) }),
+        ...(changes === undefined ? {} : { since: request.at, changes }),
+      };
     },
 
     async check(context, request) {
