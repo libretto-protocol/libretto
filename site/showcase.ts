@@ -1,8 +1,9 @@
 import { show } from './highlight.ts';
 
 const apps = {
-  counter: { port: 8791, folder: 'counter', source: 'app.ts', address: '/' },
-  order: { port: 8792, folder: 'shop', source: 'app.js', address: '/orders/42' },
+  counter: { port: 8791, folder: 'counter', source: 'app.ts', server: 'server.ts', address: '/' },
+  order: { port: 8792, folder: 'shop', source: 'app.js', server: 'server.ts', address: '/orders/42' },
+  mail: { port: 8793, folder: 'mail', source: 'app.js', server: 'server.js', address: '/' },
 };
 type AppName = keyof typeof apps;
 type Entry = { door: string; address: string; action: string; taken: boolean; outcome: string };
@@ -52,10 +53,11 @@ function tabGroup(tabs: HTMLElement[], select: (tab: HTMLElement) => void): void
     tab.onkeydown = event => {
       if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
       event.preventDefault();
+      const available = tabs.filter(item => !item.hidden);
       const step = event.key === 'ArrowLeft' ? -1 : 1;
-      const index = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
-        : (tabs.indexOf(tab) + step + tabs.length) % tabs.length;
-      const target = tabs[index]!;
+      const index = event.key === 'Home' ? 0 : event.key === 'End' ? available.length - 1
+        : (available.indexOf(tab) + step + available.length) % available.length;
+      const target = available[index]!;
       target.focus();
       target.click();
     };
@@ -232,6 +234,16 @@ function selectApp(name: AppName): void {
   selection = new AbortController();
   const { signal } = selection;
   const app = apps[name];
+  const customTab = byId('custom-tab');
+  customTab.hidden = name === 'mail';
+  if (customTab.hidden && custom) {
+    custom = false;
+    customTab.setAttribute('aria-selected', 'false');
+    customTab.tabIndex = -1;
+    byId('default-tab').setAttribute('aria-selected', 'true');
+    byId('default-tab').tabIndex = 0;
+    byId('presenter-panel').setAttribute('aria-labelledby', 'default-tab');
+  }
   const base = '/showcase/' + name;
   for (const endpoint of document.querySelectorAll('[data-live-endpoint]')) {
     endpoint.textContent = location.origin + base + '/messages';
@@ -240,7 +252,7 @@ function selectApp(name: AppName): void {
   picker.value = name;
   appTab.textContent = app.source;
   void source('app-source', '../examples/' + app.folder + '/' + app.source, signal);
-  void source('server-source', '../examples/' + app.folder + '/server.ts', signal);
+  void source('server-source', '../examples/' + app.folder + '/' + app.server, signal);
   showDoor(name);
   log.replaceChildren();
   status.hidden = true;
@@ -253,4 +265,5 @@ picker.onchange = () => {
   history.replaceState(null, '', url);
   selectApp(picker.value as AppName);
 };
-selectApp(new URLSearchParams(location.search).get('app') === 'order' ? 'order' : 'counter');
+const requested = new URLSearchParams(location.search).get('app');
+selectApp(requested === 'order' || requested === 'mail' ? requested : 'counter');

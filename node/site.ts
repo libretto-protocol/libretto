@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { stripTypeScriptTypes } from 'node:module';
+import mailScenes from '../examples/mail/app.js';
 import counterScenes from '../examples/counter/app.ts';
 import { app as order } from '../examples/shop/server.ts';
 import { http, libretto, messages, type HTTPHandler, type HTTPResponse, type Libretto } from './index.ts';
@@ -76,7 +77,8 @@ const site: HTTPHandler<Seat> = async (_seat, request) => {
 };
 
 const counter = await libretto<Seat>(counterScenes);
-const handlers = [await showcase('counter', counter), await showcase('order', order), site];
+const mail = await libretto<Seat>(mailScenes);
+const handlers = [await showcase('counter', counter), await showcase('order', order), await showcase('mail', mail), site];
 httpServerOf(() => handlers, request => {
   const door = request.headers?.['showcase-door'];
   return {
