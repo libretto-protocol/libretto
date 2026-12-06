@@ -47,16 +47,21 @@
   </div>
   <section class="door web" id="humans" role="tabpanel" aria-labelledby="humans-tab">
     <div class="tabs switch" role="tablist" aria-label="Web presenter">
-      <button role="tab" id="default-tab" aria-selected="true" aria-controls="presenter-panel">Default presenter</button>
-      <button role="tab" id="custom-tab" aria-selected="false" aria-controls="presenter-panel" tabindex="-1">Custom presenter</button>
+      <button role="tab" id="html-tab" aria-selected="false" aria-controls="presenter-panel" tabindex="-1">Server-rendered HTML</button>
+      <button role="tab" id="default-tab" aria-selected="true" aria-controls="presenter-panel">Generated web app</button>
+      <button role="tab" id="custom-tab" aria-selected="false" aria-controls="presenter-panel" tabindex="-1">Custom React app</button>
     </div>
     <div class="door-pair" id="presenter-panel" role="tabpanel" aria-labelledby="default-tab">
       <div class="door-main">
-        <h2>A person, through the browser face</h2>
+        <p id="presenter-description"></p>
         <iframe id="preview" title="Default presenter"></iframe>
       </div>
       <div class="door-code">
-        <div class="code-label">The code for this door</div>
+        <div id="presenter-terminal" hidden>
+          <div class="code-label">Run in your terminal</div>
+          <pre class="code" id="presenter-command" tabindex="0"></pre>
+        </div>
+        <div class="code-label">Use the Libretto library</div>
         <pre class="code" id="client-source" tabindex="0"></pre>
         <p id="presenter-setup"></p>
       </div>
@@ -77,7 +82,7 @@
       <div class="door-code">
         <div class="code-label">Run in your terminal</div>
         <pre class="code" id="terminal-command" tabindex="0"></pre>
-        <div class="code-label">The code for this door</div>
+        <div class="code-label">Use the Libretto library</div>
         <pre class="code" id="terminal-source" tabindex="0"></pre>
       </div>
     </div>
@@ -100,20 +105,28 @@
         </form>
         <p id="message-hint">Enter sends. Shift+Enter adds a line.</p>
       </div>
-      <p>Run in your terminal</p>
+      <div class="code-label">Run in your terminal</div>
       <pre class="code" id="messages-command" tabindex="0"></pre>
+      <div class="code-label">Use the Libretto library</div>
+      <pre class="code" id="messages-source" tabindex="0"></pre>
     </div>
     <div class="door-pair" id="calls-panel" role="tabpanel" aria-labelledby="protocol-tab" hidden>
       <div class="door-main">
-        <div>
-          <button type="button" id="calls-read">Read scene</button>
-          <button type="button" id="calls-act">Run action</button>
+        <div class="message-shell">
+          <div id="calls-log" role="log" aria-label="Program transcript" tabindex="0"></div>
+          <form class="message-line" id="calls-form">
+            <label for="calls-input" id="calls-prompt">JavaScript</label>
+            <textarea id="calls-input" rows="2" spellcheck="false" required aria-describedby="calls-hint"></textarea>
+            <button id="calls-run" disabled>Run</button>
+          </form>
+          <p id="calls-hint">Enter runs a command. Shift+Enter adds a line.</p>
         </div>
-        <div class="code-label" id="calls-label">Result</div>
-        <pre class="code" id="calls-result" aria-labelledby="calls-label" aria-live="polite" tabindex="0"></pre>
+        <button type="button" id="calls-restart">Restart shell</button>
       </div>
       <div class="door-main">
-        <div class="code-label">Run locally</div>
+        <div class="code-label">Run in your terminal</div>
+        <pre class="code" id="calls-command" tabindex="0"></pre>
+        <div class="code-label">Use the Libretto library</div>
         <pre class="code" id="calls-code" tabindex="0"></pre>
       </div>
     </div>

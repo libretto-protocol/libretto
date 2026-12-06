@@ -90,7 +90,7 @@ ol.log:empty::before { content: "Nothing yet. Do something through any door abov
 .code-label { margin-top: 10px; font-size: 16px; color: var(--muted); }
 /* Code is dark in both themes and coloured as the explainer's is. */
 pre.code { margin: 0; padding: 14px; background: #15171c; color: #dfe3ea; border: 1px solid #262a33; border-radius: 8px; font: 13px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow: auto; max-height: 480px; }
-pre.code .kw { color: #c792ea; } pre.code .s { color: #b9e39b; } pre.code .n { color: #f78c6c; } pre.code .c { color: #8b93a3; font-style: italic; } pre.code .fn { color: #82aaff; }
+:is(pre.code, .message-shell pre) .kw { color: #c792ea; } :is(pre.code, .message-shell pre) .s { color: #b9e39b; } :is(pre.code, .message-shell pre) .n { color: #f78c6c; } :is(pre.code, .message-shell pre) .c { color: #8b93a3; font-style: italic; } :is(pre.code, .message-shell pre) .fn { color: #82aaff; }
 
 /* A door shows the preview on the left and its code on the right. */
 .door[role="tabpanel"] { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
@@ -125,8 +125,8 @@ pre.code .kw { color: #c792ea; } pre.code .s { color: #b9e39b; } pre.code .n { c
 .frame.chat iframe { width: 100%; height: 320px; border: 1px solid var(--line); border-radius: 10px; background: transparent; }
 
 .message-shell { background: #15171c; color: #dfe3ea; border-radius: 8px; padding: 12px; }
-#message-log { height: 290px; overflow: auto; }
-#message-log pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+#message-log, #calls-log { height: 290px; overflow: auto; }
+#message-log pre, #calls-log pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 #message-log pre:nth-child(odd) { color: #9ad; }
 .message-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .message-line textarea { flex: 1 1 20em; min-width: 0; font: 13px ui-monospace, monospace; }

@@ -9,7 +9,7 @@ import { stripTypeScriptTypes } from 'node:module';
 import mailScenes from '../examples/mail/app.js';
 import counterScenes from '../examples/counter/app.ts';
 import { app as order } from '../examples/shop/server.ts';
-import { http, libretto, messages, type HTTPHandler, type HTTPResponse, type Libretto } from './index.ts';
+import { html, http, libretto, messages, type HTTPHandler, type HTTPResponse, type Libretto } from './index.ts';
 import { httpServerOf } from './http-server.ts';
 
 const PACKAGE = new URL('../', import.meta.url);
@@ -34,6 +34,7 @@ async function showcase(name: string, app: Libretto<Seat>): Promise<HTTPHandler<
     },
   });
   const handle = observed.handler(messages(), http({ path: base + '/messages' }));
+  const pages = observed.handler(html(), http({ path: base + '/html' }));
   return async (seat, request) => {
     if (request.method === 'GET' && request.path === base + '/activity') {
       return [200, { 'content-type': 'application/json', 'cache-control': 'no-store' }, JSON.stringify(entries)];
@@ -49,7 +50,7 @@ async function showcase(name: string, app: Libretto<Seat>): Promise<HTTPHandler<
     }
     if (request.method === 'GET' && request.path === base + '/custom-presenter') return file('site/react-presenter.html', false);
     if (request.method === 'GET' && request.path === base + '/presenter') return file('site/presenter.html', false);
-    return handle(seat, request);
+    return await pages({ ...seat, door: 'Humans · Server-rendered HTML' }, request) ?? handle(seat, request);
   };
 }
 
@@ -66,8 +67,32 @@ async function file(wanted: string, raw: boolean): Promise<HTTPResponse | undefi
     extension === 'ts' && !raw ? stripTypeScriptTypes(text) : text];
 }
 
+let replPage: Promise<string> | undefined;
+async function programRepl(): Promise<string> {
+  const { outputFiles } = await build({
+    entryPoints: [fileURLToPath(new URL('site/program-repl.ts', PACKAGE))],
+    bundle: true, write: false,
+  });
+  const source = JSON.stringify(outputFiles[0]!.text).replace(/</g, '\\u003c');
+  return `<!doctype html><title>Libretto program shell</title><script>
+    addEventListener('message', event => {
+      if (event.source !== parent || event.ports.length !== 1) return;
+      const url = URL.createObjectURL(new Blob([${source}], {type: 'text/javascript'}));
+      const worker = new Worker(url);
+      URL.revokeObjectURL(url);
+      worker.postMessage(event.data, event.ports);
+    }, {once: true});
+  </script>`;
+}
+
 const site: HTTPHandler<Seat> = async (_seat, request) => {
   const [path, query] = request.path.split('?');
+  if (path === '/showcase/program-repl' && request.method === 'GET') {
+    return [200, {
+      'content-type': TYPES.html!,
+      'content-security-policy': "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; worker-src blob:; sandbox allow-scripts",
+    }, await (replPage ??= programRepl())];
+  }
   if (path === '/') return [302, { location: '/site/index.html' }, ''];
   const wanted = path?.slice(1) ?? '';
   const asset = /^(src|web|react|terminal|examples|site)\/([a-z0-9-]+\/)*[a-z0-9-]+\.(html|css|ts|js|jsx|json|svg)$/;
@@ -82,8 +107,8 @@ const handlers = [await showcase('counter', counter), await showcase('order', or
 httpServerOf(() => handlers, request => {
   const door = request.headers?.['showcase-door'];
   return {
-    door: door === 'custom-presenter' ? 'Humans · Custom presenter'
-      : door === 'presenter' ? 'Humans · Default presenter'
+    door: door === 'custom-presenter' ? 'Humans · Custom React app'
+      : door === 'presenter' ? 'Humans · Generated web app'
       : door === 'protocol' ? 'Programs · Protocol' : door === 'objects' ? 'Programs · Objects'
       : door === 'tui' ? 'Sys Admins · TUI' : door === 'cli' ? 'Sys Admins · CLI' : 'Messages',
     userName: 'Reader', seat: 'reader',
