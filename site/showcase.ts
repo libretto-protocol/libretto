@@ -17,8 +17,10 @@ const log = document.querySelector<HTMLOListElement>('#log')!;
 const status = document.querySelector<HTMLElement>('#activity-error')!;
 let selection = new AbortController();
 let size: ResizeObserver | undefined;
-const presenterTabs = ['default-tab', 'custom-tab'].map(id => document.getElementById(id)!);
-let presenterTab = presenterTabs[0]!;
+let custom = false;
+let audience: 'humans' | 'admins' = 'humans';
+let mode: 'tui' | 'cli' = 'tui';
+const terminal = document.querySelector<HTMLIFrameElement>('#terminal-preview')!;
 let presenterSource = new AbortController();
 const stylesheet = document.querySelector<HTMLAnchorElement>('#presenter-style')!;
 preview.onload = () => {
@@ -35,24 +37,34 @@ disclosure.onclick = () => {
   disclosure.textContent = sources.hidden ? 'Show the app’s code' : 'Hide the app’s code';
 };
 
-const tabs = [appTab, serverTab];
-for (const tab of tabs) {
-  tab.onclick = () => {
-    for (const item of tabs) {
-      const selected = item === tab;
-      item.setAttribute('aria-selected', String(selected));
-      item.tabIndex = selected ? 0 : -1;
-      document.getElementById(item.getAttribute('aria-controls')!)!.hidden = !selected;
-    }
-  };
-  tab.onkeydown = event => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    const target = event.key === 'Home' ? appTab : event.key === 'End' ? serverTab : tab === appTab ? serverTab : appTab;
-    target.focus();
-    target.click();
-  };
+function tabGroup(tabs: HTMLElement[], select: (tab: HTMLElement) => void): void {
+  for (const tab of tabs) {
+    tab.onclick = () => {
+      if (tab.getAttribute('aria-selected') === 'true') return;
+      for (const item of tabs) {
+        const selected = item === tab;
+        item.setAttribute('aria-selected', String(selected));
+        item.tabIndex = selected ? 0 : -1;
+      }
+      select(tab);
+    };
+    tab.onkeydown = event => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const step = event.key === 'ArrowLeft' ? -1 : 1;
+      const index = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+        : (tabs.indexOf(tab) + step + tabs.length) % tabs.length;
+      const target = tabs[index]!;
+      target.focus();
+      target.click();
+    };
+  }
 }
+
+tabGroup([appTab, serverTab], tab => {
+  document.getElementById('app-source')!.hidden = tab !== appTab;
+  document.getElementById('server-source')!.hidden = tab !== serverTab;
+});
 
 async function source(id: string, path: string, signal?: AbortSignal): Promise<void> {
   const pane = document.getElementById(id)!;
@@ -107,37 +119,60 @@ function followLog(base: string, signal: AbortSignal): void {
 function showPresenter(name: AppName): void {
   presenterSource.abort();
   presenterSource = new AbortController();
-  const custom = presenterTab.id === 'custom-tab';
+
   const file = name + (custom ? '-custom' : '-presenter');
   void source('client-source', file + (custom ? '.jsx' : '.js'), presenterSource.signal);
   document.getElementById('presenter-entry')!.hidden = !custom;
   if (custom) void source('presenter-html', 'react-presenter.html', presenterSource.signal);
   stylesheet.hidden = !custom;
   stylesheet.href = file + '.css';
-  preview.title = picker.selectedOptions[0]!.text + ' · ' + presenterTab.textContent;
+  preview.title = picker.selectedOptions[0]!.text + ' · ' + (custom ? 'Custom presenter' : 'Default presenter');
   preview.src = '/showcase/' + name + (custom ? '/custom-presenter' : '/presenter#' + apps[name].address);
 }
 
-for (const tab of presenterTabs) {
-  tab.onclick = () => {
-    if (tab === presenterTab) return;
-    presenterTab = tab;
-    for (const each of presenterTabs) {
-      each.setAttribute('aria-selected', String(each === tab));
-      each.tabIndex = each === tab ? 0 : -1;
-    }
-    document.getElementById('presenter-panel')!.setAttribute('aria-labelledby', tab.id);
-    showPresenter(picker.value as AppName);
-  };
-  tab.onkeydown = event => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    const target = event.key === 'Home' ? presenterTabs[0] : event.key === 'End'
-      ? presenterTabs[1] : presenterTabs.find(each => each !== tab);
-    target?.focus();
-    target?.click();
-  };
+function showTerminal(name: AppName): void {
+  presenterSource.abort();
+  presenterSource = new AbortController();
+  const keyboard = mode === 'tui';
+  document.getElementById('terminal-heading')!.textContent = keyboard ? 'Keyboard terminal' : 'Command line';
+  document.getElementById('terminal-hint')!.textContent = keyboard
+    ? 'Click the terminal or tab into it to use the keyboard.' : 'Type :help to list the commands for this scene.';
+  const url = location.origin + '/showcase/' + name + '/messages';
+  document.getElementById('terminal-command')!.textContent = 'libretto ' + url + ' engage ' + mode +
+    " \\\n    --header 'showcase-door: " + mode + "'";
+  void source('terminal-source', 'terminal-client.js', presenterSource.signal);
+  terminal.title = picker.selectedOptions[0]!.text + ' · ' + mode.toUpperCase();
+  terminal.src = 'terminal-preview.html?app=' + name + '&mode=' + mode + '#' + apps[name].address;
 }
+
+function showDoor(name: AppName): void {
+  if (audience === 'humans') {
+    terminal.removeAttribute('src');
+    showPresenter(name);
+  } else {
+    preview.removeAttribute('src');
+    showTerminal(name);
+  }
+}
+
+const byId = (id: string) => document.getElementById(id)!;
+tabGroup(['humans-tab', 'admins-tab'].map(byId), tab => {
+  audience = tab.id === 'humans-tab' ? 'humans' : 'admins';
+  byId('humans').hidden = audience !== 'humans';
+  byId('admins').hidden = audience !== 'admins';
+  showDoor(picker.value as AppName);
+});
+tabGroup(['default-tab', 'custom-tab'].map(byId), tab => {
+  custom = tab.id === 'custom-tab';
+  byId('presenter-panel').setAttribute('aria-labelledby', tab.id);
+  showPresenter(picker.value as AppName);
+});
+tabGroup(['tui-tab', 'cli-tab'].map(byId), tab => {
+  mode = tab.id === 'tui-tab' ? 'tui' : 'cli';
+  byId('terminal-panel').setAttribute('aria-labelledby', tab.id);
+  showTerminal(picker.value as AppName);
+});
+byId('restart-terminal').onclick = () => terminal.contentWindow?.location.reload();
 
 function selectApp(name: AppName): void {
   selection.abort();
@@ -153,7 +188,7 @@ function selectApp(name: AppName): void {
   appTab.textContent = app.source;
   void source('app-source', '../examples/' + app.folder + '/' + app.source, signal);
   void source('server-source', '../examples/' + app.folder + '/server.ts', signal);
-  showPresenter(name);
+  showDoor(name);
   log.replaceChildren();
   status.hidden = true;
   followLog(base, signal);

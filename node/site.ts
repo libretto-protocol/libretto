@@ -69,7 +69,7 @@ const site: HTTPHandler<Seat> = async (_seat, request) => {
   const [path, query] = request.path.split('?');
   if (path === '/') return [302, { location: '/site/index.html' }, ''];
   const wanted = path?.slice(1) ?? '';
-  const asset = /^(src|web|react|examples|site)\/([a-z0-9-]+\/)*[a-z0-9-]+\.(html|css|ts|js|jsx|json|svg)$/;
+  const asset = /^(src|web|react|terminal|examples|site)\/([a-z0-9-]+\/)*[a-z0-9-]+\.(html|css|ts|js|jsx|json|svg)$/;
   const document = /^(bindings\/|examples\/[a-z0-9-]+\/)?[a-zA-Z0-9-]+\.md$/;
   if (asset.test(wanted) || document.test(wanted)) return file(wanted, query === 'raw');
   return undefined;
@@ -81,7 +81,8 @@ httpServerOf(() => handlers, request => {
   const door = request.headers?.['showcase-door'];
   return {
     door: door === 'custom-presenter' ? 'Humans · Custom presenter'
-      : door === 'presenter' ? 'Humans · Default presenter' : 'Messages',
+      : door === 'presenter' ? 'Humans · Default presenter'
+      : door === 'tui' ? 'Sys Admins · TUI' : door === 'cli' ? 'Sys Admins · CLI' : 'Messages',
     userName: 'Reader', seat: 'reader',
   };
 }).listen(port, '127.0.0.1', () => {

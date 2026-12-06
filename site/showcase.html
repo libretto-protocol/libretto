@@ -41,7 +41,7 @@
 <main class="doors">
   <div class="tabs" role="tablist" aria-label="Audience">
     <button role="tab" id="humans-tab" aria-selected="true" aria-controls="humans">Humans</button>
-    <button role="tab" aria-selected="false" disabled>Sys Admins</button>
+    <button role="tab" id="admins-tab" aria-selected="false" aria-controls="admins" tabindex="-1">Sys Admins</button>
     <button role="tab" aria-selected="false" disabled>Programs</button>
     <button role="tab" aria-selected="false" disabled>Models</button>
   </div>
@@ -65,6 +65,26 @@
         <a id="presenter-style" hidden>Presenter stylesheet</a>
         <p>Showcase endpoint <code data-live-endpoint></code></p>
         <p>With the standalone server, connect using <code id="standalone-url"></code>.</p>
+      </div>
+    </div>
+  </section>
+  <section class="door terminal-door" id="admins" role="tabpanel" aria-labelledby="admins-tab" hidden>
+    <div class="tabs switch" role="tablist" aria-label="Terminal presenter">
+      <button role="tab" id="tui-tab" aria-selected="true" aria-controls="terminal-panel">TUI</button>
+      <button role="tab" id="cli-tab" aria-selected="false" aria-controls="terminal-panel" tabindex="-1">CLI</button>
+    </div>
+    <div class="door-pair" id="terminal-panel" role="tabpanel" aria-labelledby="tui-tab">
+      <div class="door-main">
+        <h2 id="terminal-heading">Keyboard terminal</h2>
+        <p id="terminal-hint">Click the terminal or tab into it to use the keyboard.</p>
+        <iframe id="terminal-preview" title="Keyboard terminal"></iframe>
+        <button type="button" id="restart-terminal">Restart session</button>
+      </div>
+      <div class="door-code">
+        <div class="code-label">Run in your terminal</div>
+        <pre class="code" id="terminal-command" tabindex="0"></pre>
+        <div class="code-label">The code for this door</div>
+        <pre class="code" id="terminal-source" tabindex="0"></pre>
       </div>
     </div>
   </section>

@@ -387,7 +387,7 @@ server.<span class="fn">changed</span>();</pre>
     <h2>Faces, and an app's own presenter</h2>
     <p><code>mount(element, options)</code> (<code>web/face.ts</code>) puts a face into an element: it draws any scene from the tree alone, follows it, keeps what is typed across drawings, and checks a form with the server as it is typed. A page may hold several.</p>
     <p>A <strong>presenter</strong> draws a scene, by its address's template, or a named part, by its name, the app's own way. It is given the tree and <code>act</code>, <code>check</code>, <code>open</code> and <code>draw</code>, and nothing else, so it can let a person do only what every other door can do. <code>draw</code> hands any part back to the face. It answers a DOM element, so any framework may be used inside it.</p>
-    <p>The terminal's session, <code>Session</code>, is the same for a real terminal and one drawn in a page: <code>mountTerminal(element, seated, address)</code> (<code>web/terminal.ts</code>).</p>
+    <p>Use <code>libretto &lt;target&gt; engage tui</code> to navigate with the keyboard, or <code>engage cli</code> for slash commands. The showcase uses the same presenters through <code>mountTerminal(element, app, context, {address, mode})</code> from <code>@viliai/libretto/web</code>.</p>
   </div>
   <div class="side"><div class="stick">
     <div class="block">
@@ -436,7 +436,7 @@ server.<span class="fn">changed</span>();</pre>
       <tr><td><code>@viliai/libretto/reader</code></td><td><code>Reader</code></td></tr>
       <tr><td><code>@viliai/libretto/apply</code>, <code>@viliai/libretto/difference</code></td><td>Applying and making a difference</td></tr>
       <tr><td><code>@viliai/libretto/view</code></td><td>A read of one part</td></tr>
-      <tr><td><code>@viliai/libretto/terminal</code>, <code>@viliai/libretto/session</code></td><td>The terminal face, as plain code</td></tr>
+      <tr><td><code>@viliai/libretto/terminal</code></td><td>The keyboard TUI and slash-command session</td></tr>
       <tr><td><code>@viliai/libretto/json</code>, <code>@viliai/libretto/path</code>, <code>@viliai/libretto/check</code></td><td>Reading a tree by its own keys; paths; the data model's check</td></tr>
       <tr><td><code>@viliai/libretto/conformance</code></td><td><code>conform</code>: a server's departures from the specification</td></tr>
       <tr><td><code>@viliai/libretto/stdio</code></td><td><code>serveStdio</code>: the Model Context Protocol over a process's input and output; <code>startProgram</code> for a reader that starts one</td></tr>
@@ -453,8 +453,8 @@ node examples/todo/server.ts
 <span class="c"># a fuller one, with a map and a presenter</span>
 node examples/shop/http.ts
 
-<span class="c"># a terminal on either</span>
-node node/terminal.ts http://127.0.0.1:8789
+<span class="c"># the counter in a keyboard terminal</span>
+node node/cli.ts examples/counter/app.ts engage tui
 
 <span class="c"># the face drawn as a chat host draws it (MCP Apps)</span>
 node node/app-host.ts <span class="s">"node examples/shop/stdio.ts"</span></pre>

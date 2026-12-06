@@ -4,4 +4,5 @@
  * beside it, `web/libretto.css`.
  */
 export { h, present, type At, type Face, type PresentOptions, type Renderer } from './present.ts';
+export { mountTerminal } from './terminal.ts';
 export { mount, type MountOptions, type Mounted } from './mount.ts';

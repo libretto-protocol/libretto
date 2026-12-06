@@ -59,11 +59,10 @@ Each part is an entry of its own and imports only what it uses. Two entries need
 | `@viliai/libretto/mcp` | The binding for the Model Context Protocol: four tools on a server's three functions, taking and answering that protocol's messages as JSON values. It knows no transport. |
 | `@viliai/libretto/mcp-reader` | The reader's half of that binding: the three functions asked of a server that speaks the Model Context Protocol, through its four tools, with the person's questions answered. It knows no transport. |
 | `@viliai/libretto/http` | The binding for HTTP, for readers that know Libretto: a request and a response as plain values, and the reader's half, `httpSeated`. It knows no transport. Under Node the same entry also gives `handler`, a request handler for Node's own server, with the live stream: `createServer(handler(server, { seat })).listen(8787)`. Libretto has no server of its own. |
-| `@viliai/libretto/terminal` | A face for a terminal, as plain code: a tree printed as lines a person reads, what changed since, and a typed line read as what it asks for. |
+| `@viliai/libretto/terminal` | `Tui` presents a scene as keyboard controls and forms. `Session` presents it as text and slash commands. Both work in a real terminal and a browser. |
 | `@viliai/libretto/tools` | A scene's actions as tools, one rule for every binding that offers a list of tools: names, a row's `id` as an argument, and a call back to a path. |
 | `@viliai/libretto/map` | An app's map: every scene it can show, with what each holds and offers; the plain form of a tree; and a check that a tree fits its map. |
 | `@viliai/libretto/plain` | The plain web API made from a map, for programs that know nothing of Libretto, and its OpenAPI document. On Node, `handler` also serves Swagger UI for it at `/.libretto/api`. |
-| `@viliai/libretto/session` | The terminal face's session: what is printed and what a typed line does, shared by the real terminal and the one drawn in a page. |
 | `@viliai/libretto/stdio` | The Model Context Protocol over a process's input and output, one message a line: `serveStdio` for a server, and `startProgram` for a reader that starts one. The only entry that needs Node. |
 | `@viliai/libretto/conformance` | A suite that drives any server through its three functions and says where it departs from the spec. |
 
@@ -95,23 +94,18 @@ node examples/todo/server.ts
 
 Then open http://127.0.0.1:8789.
 
-## The terminal face
+## The terminal presenters
 
-A person reads any Libretto app in a terminal and acts in it by typing, from the tree alone: the face knows no app. Give it a server's HTTP address or a Unix domain socket's path, and an address to open.
+Open the counter from a checkout, or connect to an app serving HTTP messages.
 
-```bash
-node node/terminal.ts http://127.0.0.1:8787 /orders/42 --token customer
+```sh
+node node/cli.ts examples/counter/app.ts engage tui
+libretto http://127.0.0.1:8791/messages engage cli
 ```
 
-It also reads an app through the door a model uses. Given a program that speaks the Model Context Protocol over its input and output, it starts it as a model's host would, and reads and acts through the same four tools:
+With interactive input and output, `libretto <target>` opens the TUI. Up and Down select links and actions. Enter opens a link, runs an action, or opens its argument form. Tab and Shift+Tab move between fields and the submit button. Left and Right cycle through choices. Esc cancels a form or goes back. Press `o` to open an address and `q` to quit. An action marked `destroy` asks for confirmation. Over SSH, allocate a terminal with `ssh -t`.
 
-```bash
-node node/terminal.ts --mcp "node examples/shop/stdio.ts" /orders/42
-```
-
-Where such a server asks the person something while a call runs (a yes or no, a few values), the question is asked in the terminal and the answer sent back.
-
-A page is printed whole when it opens, and after that only what changed, as it changes. A command is an action's name: `/add Strainer`, `/items.remove 2` (a row by its number or its `id`), `/add name="Tea, 250 g" quantity=2`. What cannot be done now is listed with why. `/desk` opens a talk, where a line with no `/` is said. An action that cannot be undone asks first. The face's own commands start with `:`: `:open`, `:back`, `:redraw`, `:help`, `:quit`. Lines piped in play as a script.
+Piping commands selects the CLI. You can also choose it with `engage cli` or `engage terminal`. Type `:help` for the current scene, `:open /counterOne` to open an address, and `/increment 2` to act. The CLI prints the changed parts of the scene after each action.
 
 ## The browser face
 

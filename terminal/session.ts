@@ -155,7 +155,7 @@ export class Session<Context> {
     let moved: string | undefined;
     const stop = await this.app.watch(this.context, { address }, given => {
       const answer = given as ReadAnswer & JsonGroup;
-      if (this.address !== address) return;
+      if (!this.running || this.address !== address) return;
       if (typeof answer.moved === 'string') return void (moved = answer.moved);
       if (!isObject(answer.tree)) return this.edges.say(this.style('refusal', typeof answer.sentence === 'string' ? answer.sentence : 'This scene cannot be read.'));
       const first = this.tree === undefined;
@@ -163,7 +163,7 @@ export class Session<Context> {
       if (first) this.draw();
       else this.refresh();
     });
-    if (this.address !== address) return stop();
+    if (!this.running || this.address !== address) return stop();
     this.stop = stop;
     if (moved !== undefined) return this.open(moved, false);
   }
