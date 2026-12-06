@@ -718,3 +718,28 @@ A reader conforms when:
 - it applies a difference as section 5.3 says, or reads whole;
 - it treats a named part it does not know as a group, does not act on a field of an action that it does not know and keeps it, and ignores a member of an answer that it does not know;
 - it names an action by its path, as a sequence of steps.
+
+## Appendix A. Earlier work
+
+This appendix is informative. No one part of this protocol is new; each has been proposed before. What seems new is their being one thing: one tree per scene, read alike by a person, a model and a program, with the reason an action cannot be done now and the differences that follow a change reaching every reader.
+
+- **A view's state apart from its drawing.** Fowler's Presentation Model (2004) and Gossman's Model-View-ViewModel (2005) hold what is so and what can be done apart from how it looks. Both stayed inside one program: a pattern, never a format another reader could fetch.
+- **One model, drawn for people and served to machines.** Naked Objects (Pawson and Matthews, 2002) generated the interface from behaviourally complete objects. Its form on the wire, Restful Objects (Haywood, 2012), is the nearest earlier work: it lists an object's actions, gives a `disabledReason` for one that cannot be used now, and checks arguments without acting. Its unit is one domain object rather than a scene, it has no way to follow a change, and it was not made for a model.
+- **State that carries what can be done next.** Fielding named hypermedia as the engine of application state (2000). Siren, HAL with HAL-FORMS, Hydra and Mason carry actions in JSON; OData advertises the actions available on an entity now, without a reason, and can say what changed. None has a contract for drawing, and none was built for a model.
+- **The same parts, one at a time.** GitHub's GraphQL API gives the reasons a viewer cannot update a thing; Laravel Precognition validates without acting; Phoenix LiveView follows a page by differences; XState offers a machine's events to a model through WebMCP. Each shows a part is wanted; none puts them in one description for more than one kind of reader.
+- **Describing an interface once, for many contexts.** CAMELEON (Calvary and others, 2003), UsiXML (2004) and the W3C's model-based UI work (Note, 2014) refine tasks into interfaces for each context, for a generator at design time. Here the reader is any reader, at run time, and the tree is the live scene.
+- **The agent years.** MCP Apps (2025) draws a person's interface inside a model's chat; A2UI (2025) lets an agent describe an interface for a client to draw; AG-UI (2025) streams events between an agent and a front end; WebMCP (2025) lets a page register tools beside its interface, kept in step by hand. Agent-Native (2026) exposes a capability once to every surface, its unit being the action. Dialup (2026) gives one page as HTML and as a model's `read_scene`, with availability flags but no reasons, check or differences. CI4A (2026) measured what giving an agent each component's state and actions is worth. Browser agents read the accessibility tree, the nearest thing to a scene that existed.
+
+| | state | actions | why not | changes |
+| --- | --- | --- | --- | --- |
+| Presentation Model | ✓ | ✓ | – | – |
+| Restful Objects | ✓ | ✓ | ✓ | – |
+| Siren, Hydra | ✓ | ✓ | – | – |
+| OData | ✓ | ✓ | ~ | ~ |
+| Accessibility tree | ✓ | ✓ | – | – |
+| Dialup | ✓ | ✓ | ~ | ~ |
+| Libretto | ✓ | ✓ | ✓ | ✓ |
+
+"Why not" is an action that is there but cannot be done now, with a sentence; "changes" is following the scene by small differences; "~" is in part. No column is Libretto's alone.
+
+Sources, read 4 December 2026: martinfowler.com/eaaDev/PresentationModel.html; ics.uci.edu/~fielding/pubs/dissertation/; github.com/restfulobjects/restfulobjects-spec; github.com/kevinswiber/siren; hydra-cg.com/spec/latest/core/; docs.oasis-open.org/odata/odata/v4.01/; doi.org/10.1016/S0953-5438(03)00010-9; w3.org/TR/2014/NOTE-mbui-intro-20140107/; blog.modelcontextprotocol.io/posts/2025-11-21-mcp-apps/; github.com/ag-ui-protocol/ag-ui; webmachinelearning.github.io/webmcp/; builder.io/blog/introducing-agent-native; github.com/SouichiroTsujimoto/Dialup; arxiv.org/abs/2601.14790; github.com/microsoft/playwright-mcp.
