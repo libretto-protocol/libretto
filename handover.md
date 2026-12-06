@@ -1,6 +1,6 @@
 # Handover: Libretto, scenes, bindings, presenters and the command
 
-6 December 2026, eighth handover. The next work is the Programs and Models showcase, then the website. Read this file first, then `ROADMAP.md`.
+6 December 2026, ninth handover. The next work is the website structure and showcase design pass. Read this file first, then `ROADMAP.md`.
 Earlier handovers are in git (`git log -- handover.md`).
 
 ## 1. Start here
@@ -16,9 +16,13 @@ Earlier handovers are in git (`git log -- handover.md`).
 - **How the author works:** one step at a time. Do one step, show it (the code that matters, what you tried and what it
   gave), commit it, and wait. Where the author weighs a decision, bring a pick, a runner-up and a short trade-off, and
   do not decide for them. Build when asked, or when the author has said to go ahead on that topic.
-- **Implementation checkpoint:** `47c11cd`. Mail and the current UI round are complete. The browser, HTML and TUI
-  center sidebar content horizontally. The native TUI highlights the current row independently of keyboard focus.
-  All five non-test type checks passed.
+- **Implementation checkpoint:** `d679e0e` on `scenes`. Counter, Order and Mail share live state across the
+  Humans, Sys Admins, Programs and Models doors. HTML, generated web, React (Counter and Order), TUI and CLI
+  are live. Programs has the Messages, Protocol and Objects shells and the REST explorer with Swagger.
+  Models has an inline MCP explorer, native WebMCP and a localhost-only link that starts the official npm MCP
+  Inspector in a new tab connected to the selected app. The Inspector is owned by the showcase process.
+  The code panels use a single local server example on port 8080 and short client targets. Keep that contract.
+  The five non-test TypeScript checks passed. The local walkthrough servers are stopped.
 - **Composer and mail:** decision 31 is implemented. The line-oriented CLI accepts named arguments in a focused talk.
   Multiline talks in the TUI and browser use Enter for paragraphs and have an explicit submit control.
   Mail marks the current folder and thread independently with `sidebar.current` (spec 7.6).
@@ -26,21 +30,42 @@ Earlier handovers are in git (`git log -- handover.md`).
   for the native terminal, or `node examples/mail/browser.js` for the browser and server-rendered HTML.
   The latter serves both views of the same in-memory mailbox, at `/` and `/html/`. Select Save draft under Delivery
   to keep an unfinished message. Sending with missing fields keeps the draft and shows what it needs.
-- **Start the next session with Programs → Messages.** Programs and Models are disabled tabs in
-  `site/showcase.html`. The site already serves Counter and Order. Read `site/showcase.ts` for the app picker,
-  tab handling, example source display and activity feed. In `node/site.ts`, each app already exposes a messages
-  endpoint through its observed protocol. Use that same app instance. Give the visitor a working read and action,
-  show the actual request and answer, and verify that a change is visible through another door and in the activity
-  feed. Run the site locally with `node node/site.ts` on Node 26. Check both app choices and stop the server.
-  Show and commit this first slice, then wait for review.
-- **Following slices:** Programs also needs Protocol, Objects and HTTP (REST). Models needs the implemented MCP
-  tools (`read`, `check`, `act`, `destroy`). The showcase server currently mounts Messages; add the real bindings
-  to the observed app as needed. MCP Apps and WebMCP await library support. Live source editing follows working
-  clients. The live game, fetch adapter and React server-rendering experiment can wait.
-- **Website after the showcase:** review `site/index.html`, `site/library.html`, `site/compare.html` and the spec
-  navigation in `site/spec.ts` against what actually ships. Check examples and deep links end to end. In particular,
-  current copy advertises a fifth MCP tool, a retired face-app package and WebMCP support. The implementation and
-  binding documents describe which claims the site can make.
+- **Start the next session with the website pass below.** The site runs with `node node/site.ts` on Node 26.
+  Make the authorized structure and design changes, walk through them in the browser, show and commit the result,
+  and wait for paragraph-by-paragraph instructions. The public copy and examples still need a later review.
+
+### Website structure and showcase design
+
+1. Remove Compare and Review from the current tree. Delete `site/compare.html` and the Review source
+   `prior-art.md`, which is currently shown by `site/spec.ts`. Keep those artifacts in Git history only.
+   Remove the Review entry and special case in `site/spec.ts`, remove dead links in the remaining pages and README,
+   and preserve historical references in decision and benchmark notes as historical references.
+   The two files can be recovered from `d679e0e`. The benchmark plan and decision history are separate artifacts.
+2. The shared header, in order, is **Libretto · Showcase · SDK · Spec**. Keep **Working draft · version 0**.
+   Rename the Library label to SDK across the retained headers. Keep `site/library.html` as the existing URL
+   unless changing it becomes necessary. Remove the other header links, including Code. Match the gap from the
+   homepage header to its hero heading to the current SDK page. Preserve the Spec page's spacing.
+3. Replace the showcase dropdown with a single-choice segmented control in the same visual style as the
+   Humans presenter tabs. The app labels are **Counter**, **Simple Shop** and **Email Client**. Preserve the
+   app IDs `counter`, `order`, `mail`, the existing deep links and app-specific state and activity behavior.
+   Separate the app choices from **Show app's code** with a horizontal rule. Open the code in a modal with
+   two tabs for the app and server files. Use filenames that match the copyable snippets, including the
+   current `server.js` that runs once on port 8080. Preserve keyboard navigation, Escape and focus return.
+4. Order the Humans presenters **Generated web app**, **Server-rendered HTML**, **Custom React app**. Display
+   **SysAdmins** as one word. Give all three Humans previews a sensible shared minimum height, with Counter
+   as the easiest visual check. The sizing observer in `site/showcase.ts` writes an inline iframe height from
+   the body, and `site/site.css` supplies the current bounds. Inspect loading, short content and long scenes.
+   Keep the existing app-specific availability of the React presenter.
+5. Do a restrained polish pass across the showcase. Bring Messages and the other Programs shell inputs into
+   the same visual language as the SysAdmins CLI. Inspect `web/terminal.css` and the terminal preview before
+   styling. Restyle Restart session and Restart shell, modal controls and the JSON textareas as a consistent
+   set. Preserve the live behavior and desktop ordering of the working demo and responses on the left, with
+   the terminal command first and then the alternative code on the right. Keep the local Inspector link
+   opening the official tool, and keep the minimal copyable connection examples.
+6. Verify all four navigation entries, the modal and keyboard behavior, app switching, Counter's three
+   preview heights and the Programs shell on desktop and at a narrow width. Check that remaining links resolve.
+   The next review will supply individual paragraph edits. Leave the broader website copy, the remaining
+   roadmap items and the tests for their own steps.
 
 ## 2. The author's rules
 
