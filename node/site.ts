@@ -8,7 +8,7 @@ import { build } from 'esbuild';
 import { stripTypeScriptTypes } from 'node:module';
 import mailScenes from '../examples/mail/app.js';
 import counterScenes from '../examples/counter/app.ts';
-import { app as order } from '../examples/shop/server.ts';
+import shopScenes from '../examples/shop/app.js';
 import { html, http, libretto, mcp, messages, rest, type HTTPHandler, type HTTPResponse, type Libretto } from './index.ts';
 import { httpServerOf } from './http-server.ts';
 import { localInspector } from './inspector.ts';
@@ -69,7 +69,7 @@ async function showcase(name: string, app: Libretto<Seat>): Promise<HTTPHandler<
     if (request.method === 'GET' && request.path === base + '/activity') {
       return [200, { 'content-type': 'application/json', 'cache-control': 'no-store' }, JSON.stringify(entries)];
     }
-    if (request.method === 'GET' && request.path === base + '/client.js') return file('site/' + name + '-presenter.js', false);
+    if (request.method === 'GET' && request.path === base + '/client.js') return file('site/presenter-client.js', false);
     if (request.method === 'GET' && request.path === base + '/custom-client.js') {
       const result = await build({
         entryPoints: [fileURLToPath(new URL('site/' + name + '-custom.jsx', PACKAGE))],
@@ -136,6 +136,7 @@ const site: HTTPHandler<Seat> = async (_seat, request) => {
 
 const counter = await libretto<Seat>(counterScenes);
 const mail = await libretto<Seat>(mailScenes);
+const order = await libretto<Seat>(shopScenes);
 const handlers = [await showcase('counter', counter), await showcase('order', order), await showcase('mail', mail), site];
 const server = httpServerOf(() => handlers, request => {
   const door = request.headers?.['showcase-door'];

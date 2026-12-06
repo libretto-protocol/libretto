@@ -7,5 +7,5 @@
     "allowJs": true
   },
   "exclude": [],
-  "include": [".", "../examples/counter/*.ts", "../examples/shop/server.ts"]
+  "include": [".", "../examples/counter/*.ts"]
 }
