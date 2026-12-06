@@ -1,8 +1,8 @@
-import {http, libretto, messages} from '@viliai/libretto'
+import {libretto} from '@viliai/libretto'
 import {mount} from '@viliai/libretto/web'
 
-export const app = await libretto(messages(), http('/showcase/order/messages', {
-    headers: () => ({'showcase-door': 'presenter'}),
-}))
+export const app = await libretto(location.origin + '/showcase/order/messages', {
+    headers: {'showcase-door': 'presenter'},
+})
 
 await mount(document.querySelector('main'), app, {})

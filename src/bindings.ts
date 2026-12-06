@@ -1,40 +1,39 @@
 /**
  * Bindings and transports. A binding is how the protocol's requests are written; a transport carries them.
  *
- *     resources(options)   the HTTP binding: a scene is a resource at its address, an action one under it
+ *     rest(options)        the HTTP binding: a scene is a resource at its address, an action one under it
  *     messages()           the protocol as JSON messages, `{"id": 1, "read": {"address": "/"}}`
  *     mcp(options)         the Model Context Protocol: four tools, `read`, `act`, `destroy` and `check`
  *
  *     http({ path })       HTTP, under a path: a server of one's own calls the handler
- *     http({ port, context, path })   HTTP, on a server of the library's own (Node)
- *     http(url, { headers })          HTTP, to a server: `libretto(messages(), http(url))`
- *     stdio({ context })   a process's input and output, one message to a line (Node)
- *     stdio([command, ...arguments])  a program started, spoken to on its input and output (Node)
+ *     app.serve(target, { context })  serve messages over HTTP or stdio (Node)
+ *     libretto(url, { headers })      connect to a messages endpoint
+ *     libretto(stdio([command, ...args]))   connect to a program over stdio (Node)
  *
- * The message bindings, `messages` and `mcp`, ride any transport that carries JSON. `resources` needs HTTP's own
+ * The message bindings, `messages` and `mcp`, ride any transport that carries JSON. `rest` needs HTTP's own
  * shape, a method, a path and a status, and rides only `http`.
  *
  * Nothing here listens or reads a stream: `handlerOf` gives a binding as a function a transport calls, and the
- * transports that need Node are in node/serve.ts.
+ * transports that need Node are in node/index.ts.
  */
 import { messagesHandler, type MessageHandler } from './messages.ts';
 import { mcpBinding, type McpOptions } from './mcp.ts';
-import { pathOf, resourcesHandler, type HTTPHandler, type HTTPRequest, type ResourcesHandler, type ResourcesOptions } from './resources.ts';
+import { pathOf, restHandler, type HTTPHandler, type HTTPRequest, type RestHandler, type RestOptions } from './resources.ts';
 import type { Protocol } from './scenes.ts';
 import type { Json } from './types.ts';
 
 /** The HTTP binding, with its options. */
-export type Resources = { readonly binding: 'resources'; readonly options: ResourcesOptions };
+export type Rest = { readonly binding: 'rest'; readonly options: RestOptions };
 /** The protocol as JSON messages. */
 export type Messages = { readonly binding: 'messages' };
 /** The Model Context Protocol, with its options. */
 export type Mcp<Context> = { readonly binding: 'mcp'; readonly options: McpOptions<Context> };
 /** A binding that carries messages, which any transport of JSON carries. */
 export type MessageBinding<Context> = Messages | Mcp<Context>;
-export type Binding<Context> = Resources | MessageBinding<Context>;
+export type Binding<Context> = Rest | MessageBinding<Context>;
 
 /** The HTTP binding: each scene a resource at its address, each of its actions one under it. */
-export const resources = (options: ResourcesOptions = {}): Resources => ({ binding: 'resources', options });
+export const rest = (options: RestOptions = {}): Rest => ({ binding: 'rest', options });
 /** The protocol as JSON messages. */
 export const messages = (): Messages => ({ binding: 'messages' });
 /** The Model Context Protocol. A model starts at the first listed literal address unless `first` says where. */
@@ -103,27 +102,18 @@ export function socketOf(url: string): { readonly socket: string; readonly path:
   return { socket: decodeURIComponent(found[1] as string), path: found[2] ?? '/' };
 }
 
-/** HTTP to a server, at a URL (`http+unix://` under Node): what `libretto` connects over, in a browser too. */
-export type HTTPClient<Context> = { readonly transport: 'http'; readonly url: string; readonly headers?: (context: Context) => { readonly [name: string]: string } };
-
 export type HTTPClientOptions<Context> = {
   /**
    * The headers a request is sent with, from the context it is made as: who is asking, say. A browser sends its
-   * cookies with a request to its own origin by itself. The scene list and the shapes are asked with none.
+   * cookies with a request to its own origin by itself. Static headers accompany every request. A callback is used only for requests with a context.
    */
-  readonly headers?: (context: Context) => { readonly [name: string]: string };
+  readonly headers?: Readonly<Record<string, string>> | ((context: Context) => Readonly<Record<string, string>>);
 };
 
-/**
- * HTTP: to a server at a URL; under a path for a server of one's own; or, with a place to listen and a context, a
- * server of the library's own.
- */
-export function http<Context = void>(url: string, options?: HTTPClientOptions<Context>): HTTPClient<Context>;
+/** An HTTP mount for a handler, or the listener options used by Node. */
 export function http(options?: HTTPMountOptions): HTTPMount;
 export function http<Context>(options: HTTPListenOptions<Context>): HTTPListen<Context>;
-export function http<Context>(given: string | HTTPMountOptions | HTTPListenOptions<Context> = {}, client: HTTPClientOptions<Context> = {}): HTTPClient<Context> | HTTPMount | HTTPListen<Context> {
-  if (typeof given === 'string') return { transport: 'http', url: given, ...(client.headers === undefined ? {} : { headers: client.headers }) };
-  const options = given;
+export function http<Context>(options: HTTPMountOptions | HTTPListenOptions<Context> = {}): HTTPMount | HTTPListen<Context> {
   const listens = 'port' in options || 'socket' in options;
   if (listens && !('context' in options)) throw new Error('A server of the library\'s own gives each request a context: give `context`, a function of the request.');
   if ('port' in options && 'socket' in options) throw new Error('Give a port or a socket, and not both.');
@@ -174,10 +164,10 @@ export function messageHandlerOf<Context>(protocol: Protocol<Context>, binding: 
 }
 
 /** A binding over HTTP, under a path, as a function a server calls. */
-export function httpHandlerOf<Context>(protocol: Protocol<Context>, binding: Resources, path: string): ResourcesHandler<Context>;
+export function httpHandlerOf<Context>(protocol: Protocol<Context>, binding: Rest, path: string): RestHandler<Context>;
 export function httpHandlerOf<Context>(protocol: Protocol<Context>, binding: Binding<Context>, path: string): HTTPHandler<Context>;
 export function httpHandlerOf<Context>(protocol: Protocol<Context>, binding: Binding<Context>, path: string): HTTPHandler<Context> {
-  if (binding.binding === 'resources') return resourcesHandler(protocol, binding.options, path);
+  if (binding.binding === 'rest') return restHandler(protocol, binding.options, path);
   const origins = binding.binding === 'mcp' ? binding.options.origins ?? [] : undefined;
   return messagesOverHTTP(messageHandlerOf(protocol, binding), pathOf(path), unreadableOf(binding as MessageBinding<unknown>), origins);
 }

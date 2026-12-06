@@ -14,10 +14,10 @@
  * Under a path, given by the transport (`http({ path: '/libretto' })`), `/libretto` is the scene at `/`,
  * `/libretto/increment` its action, and every path the app gives out says so.
  *
- * `resourcesHandler(protocol, options, path)` is a function a server calls with the context and the request; it
+ * `restHandler(protocol, options, path)` is a function a server calls with the context and the request; it
  * answers the response as plain values, which the server writes, changing its status where it wants, or `undefined`
- * for a path that is none of the app's, which the server answers itself. `app.handler(resources())` gives it, and
- * `app.serve(resources(), http({ port, context }))` serves it.
+ * for a path that is none of the app's, which the server answers itself. `app.handler(rest())` gives it, and
+ * `app.serve(port, 'rest', { context })` serves it.
  */
 import { addressSteps, routesOf } from './addresses.ts';
 import { isObject } from './json.ts';
@@ -42,7 +42,7 @@ export type HTTPHandler<Context> = (context: Context, request: HTTPRequest) => P
  * The HTTP binding's handler. It also says the paths it serves beside the scenes, where it serves them, for the server
  * to tell where they are: Swagger UI and the OpenAPI document.
  */
-export type ResourcesHandler<Context> = HTTPHandler<Context> & {
+export type RestHandler<Context> = HTTPHandler<Context> & {
   readonly swagger?: string;
   readonly openapi?: string;
   /**
@@ -52,7 +52,7 @@ export type ResourcesHandler<Context> = HTTPHandler<Context> & {
   document(): Promise<JsonGroup>;
 };
 
-export type ResourcesOptions = {
+export type RestOptions = {
   /**
    * `true`: the scenes' OpenAPI document is served at `/.libretto/openapi.json`, made from their shapes, and Swagger UI
    * for it at `/.libretto/api`. A template with no tree shape still has a `GET`.
@@ -143,7 +143,7 @@ export function pathOf(path: string | undefined): string {
 }
 
 /** A protocol over HTTP, under `path`, as a function a server calls. */
-export function resourcesHandler<Context>(protocol: Protocol<Context>, options: ResourcesOptions, path: string): ResourcesHandler<Context> {
+export function restHandler<Context>(protocol: Protocol<Context>, options: RestOptions, path: string): RestHandler<Context> {
   const base = pathOf(path);
   /** An address as the path that reaches it. */
   const at = (address: string): string => address === '/' ? (base === '' ? '/' : base) : `${base}${address}`;

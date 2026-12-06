@@ -7,14 +7,14 @@
 <main id="app"></main>
 <script type="module">
 // Who is asking is the page's ?as=, sent as a header: ?as=clerk.
-import {http, libretto, messages} from '/src/index.ts'
+import {libretto} from '/src/index.ts'
 import {mount} from '/web/index.ts'
 
 const
     as = new URLSearchParams(location.search).get('as') ?? 'reader',
-    app = await libretto(messages(), http('/messages', {
-        headers: () => ({authorization: as}),
-    }))
+    app = await libretto(location.origin + '/messages', {
+        headers: {authorization: as},
+    })
 
 await mount(document.querySelector('#app'), app, {})
 

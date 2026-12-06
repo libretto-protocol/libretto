@@ -4,7 +4,7 @@
 // http://127.0.0.1:8790, or the port PORT says. The server, who is asking and
 // everything else are its own.
 import {createServer} from 'node:http'
-import {http, libretto, mcp, messages, resources, swaggerUI}
+import {http, libretto, mcp, messages, rest, swaggerUI}
     from '@viliai/libretto'
 import scenes from './app.js'
 
@@ -12,7 +12,7 @@ const
     app = await libretto(scenes),
 
     handle = app.handler(
-        resources({swagger: true}),
+        rest({swagger: true}),
         http({path: '/libretto'}),
     ),
 

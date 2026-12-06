@@ -52,6 +52,12 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     the object's version and calls actions and links as methods. The example uses opt-in refresh over HTTP messages.
     Action and link methods expose the current metadata needed to draw the controls.
 
+27. **Transport-first targets.** A port, host or URL comes first. A binding name follows when needed. Messages is the
+    default binding and terminal the default CLI engage mode. REST is the HTTP resource binding. Context belongs in
+    options or the CLI flag. MCP engagement launches Inspector for an app module or an existing endpoint. REST
+    engagement pairs an HTTP shell with Swagger UI. The HTML binding will serve pages and action forms with default
+    or scene-specific server-side presenters.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.

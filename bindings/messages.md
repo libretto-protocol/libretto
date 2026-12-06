@@ -6,7 +6,7 @@ This document says how the requests of spec section 6 are written as JSON messag
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as RFC 2119 defines them.
 
-The reference library has it as the binding `messages()`, which `app.serve(messages(), stdio({ context }))` and `app.serve(messages(), http({ port, context }))` serve, and `libretto(messages(), stdio([command]))` and `libretto(messages(), http(url))` reach. `libretto <app> engage messages` types them on a terminal.
+The default binding is messages. Serve it with `app.serve('stdio', {context})` or `app.serve(port, {context})`. Connect with `libretto(url)` or, under Node, `libretto(stdio([command, ...args]))`. The CLI offers a raw message shell with `libretto <target> engage messages`.
 
 ## 1. A request
 

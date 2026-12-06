@@ -5,7 +5,9 @@ that is done leaves it; the history says when.
 
 ## Next, in this order
 
-1. **The showcase:** connect the terminal under
+1. **CLI and server bindings:** REST engagement with an HTTP shell and Swagger UI, then HTML with native forms and custom presenters.
+
+   **The showcase:** connect the terminal under
    Sys Admins, Messages, Protocol, Objects and HTTP under Programs, and MCP tools under Models. MCP App and WebMCP
    await library support. Live source editing follows the working clients.
 2. **A fetch adapter:** a Web `Request` in and a `Response` out around `app.handler`, the shape Next.js route handlers,
@@ -24,7 +26,7 @@ that is done leaves it; the history says when.
 
 - **Reads of one part** (`part`) and of a long list's last rows (`last`), which the spec has and the scene protocol
   does not honour. The MCP binding's `read` tool still describes them.
-- **What the `resources` binding lacks:** `since` and held reads, `Idempotency-Key`, `HEAD` and `304`, CORS, and
+- **What the `rest` binding lacks:** `since` and held reads, `Idempotency-Key`, `HEAD` and `304`, CORS, and
   addresses with queries.
 - **Value types in shapes:** a number and a string are the same kind to the skeleton.
 - **Asking before an action that cannot be undone** in the web presenter, as the terminal does.

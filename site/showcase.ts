@@ -145,7 +145,10 @@ function selectApp(name: AppName): void {
   const { signal } = selection;
   const app = apps[name];
   const base = '/showcase/' + name;
-  document.getElementById('standalone-url')!.textContent = 'http://127.0.0.1:' + app.port + '/messages';
+  for (const endpoint of document.querySelectorAll('[data-live-endpoint]')) {
+    endpoint.textContent = location.origin + base + '/messages';
+  }
+  document.getElementById('standalone-url')!.textContent = `await libretto('http://127.0.0.1:${app.port}/messages')`;
   picker.value = name;
   appTab.textContent = app.source;
   void source('app-source', '../examples/' + app.folder + '/' + app.source, signal);

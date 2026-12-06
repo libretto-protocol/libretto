@@ -7,6 +7,7 @@
  * anything, so a watch is kept on this side (watched.ts): its scene is read again after each action taken through this
  * app, and on `changed()`.
  */
+import type { HTTPClientOptions } from './bindings.ts';
 import { isObject } from './json.ts';
 import type { Protocol, Watcher } from './scenes.ts';
 import { completed } from './watched.ts';
@@ -122,14 +123,15 @@ export async function remoteOf<Context>(connection: Connection<Context>): Promis
 export type Post = (url: string, init: { method: 'POST'; headers: { [name: string]: string }; body: string }) => Promise<{ readonly status: number; text(): Promise<string> }>;
 
 /** Messages over HTTP: one message a POST to `url`, its answer the response's body. */
-export function httpConnection<Context>(url: string, headers: ((context: Context) => { readonly [name: string]: string }) | undefined, post?: Post): Connection<Context> {
+export function httpConnection<Context>(url: string, headers: HTTPClientOptions<Context>['headers'], post?: Post): Connection<Context> {
   const fetch = post ?? (globalThis as unknown as { fetch: Post }).fetch;
   let sent = 0;
   return {
     async call(context, message) {
+      const extra = typeof headers === 'function' ? context && headers(context.value) : headers;
       const response = await fetch(url, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', ...(headers === undefined || context === undefined ? {} : headers(context.value)) },
+        headers: { 'content-type': 'application/json', ...extra },
         body: JSON.stringify({ id: ++sent, ...message }),
       });
       const text = await response.text();

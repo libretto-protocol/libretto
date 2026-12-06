@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The `libretto` command: reach an app, as `libretto(binding, transport)` does, then engage it (objects, the protocol
+ * The `libretto` command: reach an app, as `libretto(target)` does, then engage it (objects, the protocol
  * or messages, on this terminal) or serve it on, at one or more targets. `libretto help` says how; HELP below is it.
  *
  * A local app is a module whose default export is its list of scenes. It is given the types its code says
@@ -15,13 +15,15 @@ import { start, type REPLServer } from 'node:repl';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { isTemplate, type AddressParams } from '../src/addresses.ts';
-import { socketOf, unreadableOf, type MessageBinding } from '../src/bindings.ts';
+import { listenPlace, transportOf, type Transport } from './target.ts';
+import { inspectMcp } from './inspector.ts';
+import { unreadableOf, type MessageBinding } from '../src/bindings.ts';
 import type { Peer } from '../src/mcp.ts';
 import type { HTTPHandler, HTTPRequest } from '../src/resources.ts';
 import { Scene } from '../src/scenes.ts';
 import type { Json } from '../src/types.ts';
 import { typesOf } from './generator.ts';
-import { http, libretto, mcp, messages, resources, stdio, type Libretto } from './index.ts';
+import { http, libretto, mcp, messages, rest, stdio, type Libretto } from './index.ts';
 import { httpServerOf, LIMIT } from './http-server.ts';
 import { serveStdio } from './stdio.ts';
 import { runTerminal } from './terminal.ts';
@@ -29,39 +31,44 @@ import { runTerminal } from './terminal.ts';
 const HELP = `libretto: reach a Libretto app, then engage it or serve it.
 
   libretto <target> [engage [<mode>]] [options]
-  libretto <target> serve <target>... [options]
+  libretto <target> serve <transport> [binding] ... [options]
   libretto types <module> [--out <file>] [--check]
   libretto help
 
 Targets
-  A target is an app module, or a binding and a transport.
+  A target is an app module or a transport followed by an
+  optional binding. The default binding is messages.
 
   An app module is a collection of scenes, its default
   export. It runs in this process.
 
   A binding is how the app's requests are written:
     messages   JSON messages, one request each
-    resources  HTTP: each scene a resource, each action one
+    rest       HTTP: each scene a resource, each action one
                under it
     mcp        the Model Context Protocol, for a model's host
-  Only messages can reach an app; any binding can serve one.
+  Objects, protocol and terminal use a messages endpoint.
 
   A transport carries what a binding writes:
+    8791 or host[:port][/path]   HTTP (bare port: loopback)
     http://host:port/path     HTTP, at that URL
     http+unix://%2Fa.sock/p   HTTP on the Unix socket /a.sock
     stdio://cmd args/         a program's input and output:
                               the first word that ends in /
                               ends the command, and loses it
-    stdio://                  this process's input and output
+    stdio, stdio:// or -      serve on this process's stdio
 
 Engage
-  objects (default)  each scene an object: its state values,
+  objects            each scene an object: its state values,
                      its actions and links functions
   protocol           the requests as calls: read, act, check,
                      watch
   messages           the requests as JSON, one per line
-  terminal           each scene a page, its actions / commands
+  terminal (default) each scene a page, its actions / commands
                      where the tree has them
+  mcp                opens MCP Inspector for a local module,
+                     HTTP endpoint or stdio program. The first
+                     launch downloads Inspector through npm.
 
 Serve
   Serves the app at every target given, until stopped.
@@ -69,29 +76,32 @@ Serve
   answered 500 with no word of it, and told to stderr.
 
 Options
+  --context k=v&k=v flat string fields (quote in a shell)
   --context <json>  what every call is made as: {} if not given
   --context <file>  a module whose default export is that, or
                     a function of each HTTP request making it,
                     which may throw refuse(401, 'Sign in.')
   --header <h: v>   a header every HTTP call carries
   --limit <bytes>   the most a request's body holds: 1048576
-  --swagger         serve Swagger UI beside resources
+  --swagger         serve Swagger UI beside rest
   --watch           reload an app module when its files change
   --name <name>     what mcp calls itself: its folder's name
   --version <v>     and its version: 0
 
 Examples
-  libretto examples/counter/app.js
-  libretto examples/counter/app.js serve \\
-      resources http://127.0.0.1:8790/ \\
-      mcp http://127.0.0.1:8790/mcp
-  libretto messages stdio://ssh box libretto app.js \\
-      serve messages stdio:/// engage messages
+  libretto examples/counter/app.ts --context userName=Reader
+  libretto examples/counter/app.ts engage mcp
+  libretto 127.0.0.1:8790/mcp engage mcp
+  libretto examples/counter/app.ts serve \\
+      8790 rest \\
+      127.0.0.1:8790/mcp mcp
+  libretto stdio://ssh box libretto app.js \\
+      serve stdio:/// engage messages
 
 Every binding and transport
                http://, http+unix://   stdio://
   messages     reach, serve            reach, serve
-  resources    serve                   -
+  rest         serve                   -
   mcp          serve                   serve
 
   reach: the first target; serve: a target after serve.
@@ -139,12 +149,8 @@ if (words[0] === 'types') {
 
 // ---- Reading the words ---------------------------------------------------------------------------------------------
 
-const BINDINGS = ['messages', 'resources', 'mcp'] as const;
+const BINDINGS = ['messages', 'rest', 'mcp'] as const;
 type BindingName = typeof BINDINGS[number];
-type Transport =
-  | { readonly kind: 'http'; readonly url: string }
-  | { readonly kind: 'socket'; readonly url: string; readonly socket: string; readonly path: string }
-  | { readonly kind: 'stdio'; readonly command: readonly string[] };
 type Target = { readonly kind: 'module'; readonly path: string } | { readonly kind: 'binding'; readonly binding: BindingName; readonly transport: Transport };
 
 const options = { context: undefined as string | undefined, headers: [] as string[], watch: false, name: undefined as string | undefined, version: undefined as string | undefined, limit: undefined as string | undefined, swagger: false };
@@ -167,36 +173,38 @@ function take(): string | undefined {
   return words[at++];
 }
 
-/** A transport, from its word: a URL, or `stdio://` and the command after it, to the first word that ends in `/`. */
-function transportOf(word: string | undefined, binding: string): Transport {
-  if (word === undefined) return fail(`${binding} is given a transport: an http:// URL, an http+unix:// one, or stdio://.`);
-  if (word.startsWith('http://')) return { kind: 'http', url: word };
-  if (word.startsWith('http+unix://')) {
-    const found = socketOf(word);
-    if (found === undefined) return fail(`${word} names no socket: http+unix://%2Frun%2Fapp.sock/path is /path on /run/app.sock.`);
-    return { kind: 'socket', url: word, ...found };
-  }
-  if (!word.startsWith('stdio://')) return fail(`${word} is no transport: an http:// URL, an http+unix:// one, or stdio://.`);
+/** Command arguments stay separate, including spaces within a quoted argument. */
+function cliTransport(word: string, serve: boolean): Transport {
+  if (serve && word === '-') return transportOf('stdio');
+  if (!word.startsWith('stdio://') || word === 'stdio://') return transportOf(word);
   const command: string[] = [];
-  let each: string | undefined = word.slice('stdio://'.length);
-  if (each === '') return { kind: 'stdio', command };
-  while (each !== undefined) {
-    if (each.endsWith('/')) {
-      command.push(each.slice(0, -1));
-      break;
+  let arg: string | undefined = word.slice('stdio://'.length);
+  while (arg !== undefined) {
+    if (arg.endsWith('/')) {
+      command.push(arg.slice(0, -1));
+      return { kind: 'stdio', command };
     }
-    command.push(each);
-    each = words[at++];
+    command.push(arg);
+    arg = words[at++];
   }
-  if (command[0] === '') fail('stdio:// is given a command, such as stdio://node server.js/, or nothing for its own.');
-  return { kind: 'stdio', command };
+  return fail('End a stdio command with /.');
 }
 
-function targetOf(word: string | undefined): Target {
-  if (word === undefined) return fail('Say which app: a module, or a binding and a transport.');
-  if ((BINDINGS as readonly string[]).includes(word)) return { kind: 'binding', binding: word as BindingName, transport: transportOf(take(), word) };
-  if (!existsSync(word)) return fail(`${word} is no app module here, and no binding: messages, resources and mcp are.`);
-  return { kind: 'module', path: resolve(word) };
+function targetOf(word: string | undefined, serve = false): Target {
+  if (!word) return fail('Give an app module or a transport target.');
+  if (!serve && !word.includes('://') && (/^(?:\.{1,2}\/|\/)/.test(word) || /\.[cm]?[jt]s$/.test(word))) {
+    if (!existsSync(word)) return fail(`App module not found: ${word}.`);
+    return { kind: 'module', path: resolve(word) };
+  }
+  try {
+    const transport = cliTransport(word, serve);
+    const next = words[at] as BindingName;
+    const binding = BINDINGS.includes(next) ? next : 'messages';
+    if (binding === next) at++;
+    return { kind: 'binding', binding, transport };
+  } catch (error) {
+    return fail(sentenceOf(error));
+  }
 }
 
 const where = (target: Target): string => target.kind === 'module' ? relative(process.cwd(), target.path) : target.transport.kind === 'stdio' ? `stdio://${target.transport.command.join(' ')}` : target.transport.url;
@@ -205,15 +213,42 @@ const reached = targetOf(take());
 const action = take();
 let mode: 'objects' | 'protocol' | 'messages' | 'terminal' | undefined;
 const served: Target[] = [];
-if (action === undefined) mode = 'objects';
-else if (action === 'engage') {
-  const given = take() ?? 'objects';
-  if (!['objects', 'protocol', 'messages', 'terminal'].includes(given)) fail(`There is no mode ${given}: objects, protocol, messages and terminal are.`);
-  mode = given as typeof mode;
+function inspectorArgs(target: Target): string[] {
+  if (options.limit || options.swagger) return fail('--limit and --swagger apply when serving HTTP.');
+  if (target.kind === 'module') {
+    if (options.headers.length) return fail('--header applies to an HTTP target.');
+    const command = [process.execPath, fileURLToPath(import.meta.url), target.path, 'serve', '-', 'mcp'];
+    for (const key of ['context', 'name', 'version'] as const) {
+      if (options[key] !== undefined) command.push('--' + key, options[key]);
+    }
+    if (options.watch) command.push('--watch');
+    return ['--', ...command];
+  }
+  if (target.binding === 'rest') return fail('Give Inspector the URL of an MCP endpoint.');
+  if (options.context !== undefined || options.watch || options.name !== undefined || options.version !== undefined) {
+    return fail('Set the context, name, version and watch options on the app module being served.');
+  }
+  const transport = target.transport;
+  if (transport.kind === 'http') {
+    return ['--server-url', transport.url, '--transport', 'http', ...options.headers.flatMap(header => ['--header', header])];
+  }
+  if (transport.kind === 'stdio' && transport.command.length) {
+    if (options.headers.length) return fail('--header applies to an HTTP target.');
+    return ['--', ...transport.command];
+  }
+  return fail('Inspector takes an app module, an HTTP URL, or a stdio command.');
+}
+
+if (action === undefined || action === 'engage') {
+  const defaultMode = reached.kind === 'binding' && reached.binding === 'mcp' ? 'mcp' : 'terminal';
+  const given = (action === 'engage' ? take() : undefined) ?? defaultMode;
   if (take() !== undefined) fail('engage takes one mode.');
+  if (given === 'mcp') process.exit(await inspectMcp(inspectorArgs(reached)).catch(error => fail(sentenceOf(error))));
+  if (!['objects', 'protocol', 'messages', 'terminal'].includes(given)) fail(`Unknown engage mode: ${given}.`);
+  mode = given as typeof mode;
 } else if (action === 'serve') {
-  for (let word = take(); word !== undefined; word = take()) served.push(targetOf(word));
-  if (served.length === 0) fail('serve is given a target or more: a binding and a transport each.');
+  for (let word = take(); word !== undefined; word = take()) served.push(targetOf(word, true));
+  if (served.length === 0) fail('Give serve a transport, optionally followed by its binding.');
 } else fail(`${action} is no action: engage and serve are.`);
 
 if (reached.kind === 'binding') {
@@ -225,7 +260,7 @@ for (const each of served) {
   if (each.kind === 'module') fail(`${where(each)} is an app module: an app is served at a binding and a transport.`);
   if (each.kind !== 'binding') continue;
   if (each.transport.kind === 'stdio' && each.transport.command.length > 0) fail(`An app is served on stdio:// alone, this process's own: not on ${where(each)}.`);
-  if (each.binding === 'resources' && each.transport.kind === 'stdio') fail('resources rides only HTTP: it needs a method, a path and a status.');
+  if (each.binding === 'rest' && each.transport.kind === 'stdio') fail('rest rides only HTTP: it needs a method, a path and a status.');
 }
 if (served.filter(each => each.kind === 'binding' && each.transport.kind === 'stdio').length > 1) fail('This process has one input and output, so one target on stdio://.');
 
@@ -241,11 +276,15 @@ if (options.context !== undefined) {
     json = undefined;
   }
   if (json !== undefined) contextOf = () => (json as { value: unknown }).value;
-  else if (existsSync(given)) {
+  else if (given.includes('=') && !existsSync(given)) {
+    const fields = Object.fromEntries(new URLSearchParams(given));
+    if (Object.hasOwn(fields, '') || given.split('&').some(pair => !pair.includes('='))) fail('Give context as key=value pairs.');
+    contextOf = () => fields;
+  } else if (existsSync(given)) {
     const made = (await import(pathToFileURL(resolve(given)).href).catch(error => fail(`${given} could not be loaded: ${sentenceOf(error)}`)) as { default?: unknown }).default;
     if (made === undefined) fail(`${given} has no default export: the context, or a function of the request that makes it.`);
     contextOf = typeof made === 'function' ? made as (request?: HTTPRequest) => unknown : () => made;
-  } else fail(`--context is JSON, such as '{"userName": "Ada"}', or a module that makes it: ${given} is neither.`);
+  } else fail(`--context takes key=value pairs, JSON or a context module.`);
 }
 // One context for what has no request: engaging, and serving on stdio.
 const context: unknown = mode !== undefined || served.some(each => each.kind === 'binding' && each.transport.kind === 'stdio')
@@ -253,7 +292,7 @@ const context: unknown = mode !== undefined || served.some(each => each.kind ===
   : undefined;
 const limit = options.limit === undefined ? LIMIT : Number(options.limit);
 if (!Number.isInteger(limit) || limit <= 0) fail(`--limit is a number of bytes: not ${options.limit}.`);
-if (options.swagger && !served.some(each => each.kind === 'binding' && each.binding === 'resources')) fail('--swagger serves Swagger UI beside resources, and none is served.');
+if (options.swagger && !served.some(each => each.kind === 'binding' && each.binding === 'rest')) fail('--swagger serves Swagger UI beside rest, and none is served.');
 const headers: { [name: string]: string } = {};
 for (const each of options.headers) {
   const colon = each.indexOf(':');
@@ -292,8 +331,8 @@ if (reached.kind === 'module') {
 async function load(): Promise<Libretto<unknown>> {
   if (reached.kind === 'binding') {
     const { transport } = reached;
-    if (transport.kind === 'stdio') return await libretto(messages(), stdio(transport.command)) as Libretto<unknown>;
-    return await libretto(messages(), http<unknown>(transport.url, { headers: () => headers }));
+    if (transport.kind === 'stdio') return await libretto(stdio(transport.command)) as Libretto<unknown>;
+    return await libretto<unknown>(transport.url, { headers });
   }
   const module = await import(pathToFileURL(reached.path).href) as { readonly default?: unknown };
   const scenes = module.default;
@@ -505,18 +544,17 @@ if (mode === 'terminal') {
 const mcpOptions = { name: options.name ?? (reached.kind === 'module' ? basename(folder) : 'libretto'), version: options.version ?? '0' };
 
 /** A binding by its name. */
-const bindingOf = (name: BindingName) => name === 'resources' ? resources({ swagger: options.swagger }) : name === 'mcp' ? mcp(mcpOptions) : messages();
+const bindingOf = (name: BindingName) => name === 'rest' ? rest({ swagger: options.swagger }) : name === 'mcp' ? mcp(mcpOptions) : messages();
 
 /** An HTTP URL's place and path: where it listens, and under which path. */
-function placeOf(transport: Transport): { key: string; listen: (server: Server) => void; origin: string; path: string } {
-  if (transport.kind === 'socket') {
-    const path = transport.path === '/' ? '' : transport.path.replace(/\/$/, '');
-    return { key: `unix:${transport.socket}`, listen: server => server.listen(transport.socket), origin: `http+unix://${encodeURIComponent(transport.socket)}`, path };
+function placeOf(transport: Exclude<Transport, { kind: 'stdio' }>) {
+  const place = listenPlace(transport);
+  if ('socket' in place) {
+    const origin = 'http+unix://' + encodeURIComponent(place.socket);
+    return { origin, path: place.path, listen: (server: Server) => server.listen(place.socket) };
   }
-  const url = new URL((transport as { url: string }).url);
-  const port = url.port === '' ? 80 : Number(url.port);
-  const path = url.pathname === '/' ? '' : url.pathname.replace(/\/$/, '');
-  return { key: `${url.hostname}:${port}`, listen: server => server.listen(port, url.hostname), origin: `http://${url.host}`, path };
+  const origin = new URL(transport.url).origin;
+  return { origin, path: place.path, listen: (server: Server) => server.listen(place.port, place.host) };
 }
 
 if (served.length > 0) {
@@ -533,10 +571,12 @@ if (served.length > 0) {
   }
   for (const each of served) {
     if (each.kind !== 'binding' || each.transport.kind === 'stdio') continue;
-    const place = placeOf(each.transport);
-    const group = groups.get(place.key) ?? { place, targets: [] };
-    group.targets.push({ binding: each.binding, path: place.path });
-    groups.set(place.key, group);
+    try {
+      const place = placeOf(each.transport);
+      const group = groups.get(place.origin) ?? { place, targets: [] };
+      group.targets.push({ binding: each.binding, path: place.path });
+      groups.set(place.origin, group);
+    } catch (error) { fail(sentenceOf(error)); }
   }
   for (const { place, targets } of groups.values()) {
     // The longest path is asked first: MCP's, under the scenes', is not taken for an action.
@@ -550,9 +590,12 @@ if (served.length > 0) {
       place.listen(server);
     }).catch(error => fail(`${place.origin} cannot be served: ${sentenceOf(error)}`));
     servers.push(server);
+    const listening = server.address();
+    const origin = listening && typeof listening !== 'string'
+      ? place.origin.replace(/:\d+$/, ':' + listening.port) : place.origin;
     for (const each of targets) {
-      told.push(`${each.binding.padEnd(9)} ${place.origin}${each.path === '' ? '/' : each.path}`);
-      if (each.binding === 'resources' && options.swagger) told.push(`          Swagger UI: ${place.origin}${each.path}/.libretto/api`);
+      told.push(`${each.binding.padEnd(9)} ${origin}${each.path === '' ? '/' : each.path}`);
+      if (each.binding === 'rest' && options.swagger) told.push(`          Swagger UI: ${origin}${each.path}/.libretto/api`);
     }
   }
   const onStdio = served.find(each => each.kind === 'binding' && each.transport.kind === 'stdio') as { binding: BindingName } | undefined;

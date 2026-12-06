@@ -8,7 +8,7 @@ It replaces the draft of 4 December 2026, which wrote an act as a `POST` to the 
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as RFC 2119 defines them.
 
-The reference library has it as the binding `resources()`: `app.serve(resources(), http({ port, context }))` serves it, and `app.handler(resources(), http({ path }))` gives it to a server of one's own.
+The reference library serves REST with `app.serve(port, 'rest', {context})`. A server of one's own can mount `app.handler(rest(), http({path}))`.
 
 ## 1. A scene and its actions are resources
 

@@ -28,6 +28,7 @@
   </label>
   <button type="button" class="show-app" aria-expanded="false" aria-controls="app-code">Show the app’s code</button>
   <div id="app-code" class="app-code" hidden>
+    <p>Showcase endpoint <code data-live-endpoint></code></p>
     <div class="tabs switch" role="tablist" aria-label="Server files">
       <button type="button" id="app-tab" role="tab" aria-selected="true" aria-controls="app-source">app.ts</button>
       <button type="button" id="server-tab" role="tab" aria-selected="false" aria-controls="server-source" tabindex="-1">server.ts</button>
@@ -62,7 +63,8 @@
           <pre class="code" id="presenter-html" tabindex="0"></pre>
         </div>
         <a id="presenter-style" hidden>Presenter stylesheet</a>
-        <p>Standalone server URL <code id="standalone-url"></code></p>
+        <p>Showcase endpoint <code data-live-endpoint></code></p>
+        <p>With the standalone server, connect using <code id="standalone-url"></code>.</p>
       </div>
     </div>
   </section>

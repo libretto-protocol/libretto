@@ -18,8 +18,8 @@ sessions before it and cannot message the other agent sessions on this machine: 
 - **How the author works:** one step at a time. Do one step, show it (the code that matters, what you tried and what it
   gave), commit it, and wait. Where the author weighs a decision, bring a pick, a runner-up and a short trade-off, and
   do not decide for them. Build when asked, or when the author has said to go ahead on that topic.
-- **What is next:** the showcase comes first. Counter and Order run over HTTP messages in both web presenters. The custom views use React and `useObjectScene` from `@viliai/libretto/react`.
-  Run `pnpm site` and open `/site/showcase.html`. The next step is the terminal under Sys Admins. The remaining work is in `ROADMAP.md`.
+- **What is next:** REST engagement with an HTTP shell and Swagger UI comes next, followed by the HTML binding. Counter and Order run over HTTP messages in both web presenters. The custom views use React and `useObjectScene` from `@viliai/libretto/react`.
+  Run `pnpm site` and open `/site/showcase.html`. The next showcase door is the terminal under Sys Admins. The remaining work is in `ROADMAP.md`.
 
 ## 2. The author's rules
 
@@ -46,7 +46,7 @@ These come from the author's own instructions, which a fresh agent does not see 
 - **Verify before claiming;** say plainly what was not verified. Stop every server you start, by its process ID; never
   `pkill` a pattern that can match the author's processes or your own shell.
 - **Commit after each piece of work.** Never commit the author's own uncommitted files or experiments.
-- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 26). A decision the author makes that
+- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 27). A decision the author makes that
   reverses or settles one goes there.
 
 ## 3. Vili
@@ -60,7 +60,7 @@ what is on `main` is what Vili builds against.
   implements; the web presenter as a component that draws a given tree and takes differences. It needs neither live
   updates over HTTP nor WebSockets.
 - **What broke in Vili when `main` moved,** and is Vili's to move over: `packages/cli/src/agent-door.ts` imports
-  `libretto/mcp` and `libretto/stdio` (now `libretto(protocol)` then `app.serve(mcp({…, asking}), stdio({context}))`),
+  `libretto/mcp` and `libretto/stdio` (now `libretto(protocol)` then `app.serve('stdio', 'mcp', {context, asking, …})`),
   and `packages/core/test/seat-session.test.ts` imports `libretto/conformance`, which was deleted. Whether
   conformance comes back is open, with the tests.
 - **Talking to Vili:** an earlier session messaged Vili's agent session directly. This session cannot. Where Vili's
@@ -89,20 +89,20 @@ and any row ID in an action's path.
 ```js
 const app = await libretto(scenes, {types})        // scenes of this app
 const app = await libretto(protocol)                // a protocol someone implements (src/watched.ts)
-const app = await libretto(messages(), http(url, {headers: context => ({…})}))   // a server's, also in a browser
-const app = await libretto(messages(), stdio(['node', 'server.js']))            // a program's (Node)
+const app = await libretto(url, {headers: context => ({…})})   // a server's, also in a browser
+const app = await libretto(stdio(['node', 'server.js']))            // a program's (Node)
 
 app.read / act / check / watch / changed / scenes / shape / close
 app.toObjects()
-app.handler(resources({swagger}), http({path}))          // (context, request) → [status, headers, body] | undefined
+app.handler(rest({swagger}), http({path}))          // (context, request) → [status, headers, body] | undefined
 app.handler(mcp({name, version, origins}), http({path}))
 app.handler(messages())                                   // (context, message, peer?) → answer | undefined
-await app.serve(messages() | mcp(…), stdio({context}))    // Node; {close(), closed}
-await app.serve(binding, http({port | socket, host, path, limit, context: request => …}))   // {url, swagger?, …}
+await app.serve('stdio', 'mcp', {context})    // Node; {close(), closed}
+await app.serve(url, binding, {limit, context: request => …})   // {url, swagger?, …}
 ```
 
 - **Types:** `http({path})` is a mount (for `handler`); with `port` or `socket` it listens and needs `context`.
-  `serve(resources(), stdio(…))` is a type error. Scenes are not generic, so an app's `Context` is `any`.
+  `serve('stdio', 'rest')` is a type error. Scenes are not generic, so an app's `Context` is `any`.
 - **A protocol of one's own:** any object with `read`, `act` and `check`; `watch`, `changed`, `scenes`, `shape` and
   `close` may be left out. Without `watch`, watches are kept on this side: read again after each act taken through the
   app and on `changed()` (the HTTP client uses the same code). Every binding passes requests through untouched.
@@ -142,7 +142,7 @@ await app.serve(binding, http({port | socket, host, path, limit, context: reques
 
 - **`messages`** (`src/messages.ts`, `bindings/messages.md`): `{id, read|act|check|watch|unwatch|scenes|shape}`;
   answers carry the `id`; a watch's notices are `{"watch": id, …}` over a connection (stdio), refused over HTTP.
-- **`resources`** (`src/resources.ts`, `bindings/http.md`): `GET` a scene's address, `POST` an action's path under it
+- **`rest`** (`src/resources.ts`, `bindings/http.md`): `GET` a scene's address, `POST` an action's path under it
   with the arguments as the body; `If-Match` strict (the scene is read before acting); `Libretto-Request: check`;
   `moved` as 200; refusals as problem documents; a mount path from the transport; OpenAPI and Swagger UI under
   `/.libretto/` with `swagger: true`. It reaches listed scenes and their templates, without queries.
@@ -165,10 +165,10 @@ await app.serve(binding, http({port | socket, host, path, limit, context: reques
 
 ### The command (`node/cli.ts`)
 
-`libretto <target> [engage [objects|protocol|messages|terminal]]`, `libretto <target> serve <target>...`, `libretto
-types`, `libretto help`. A target is an app module, or a binding and a transport: `http://host:port/path`,
+`libretto <target> [engage [objects|protocol|messages|terminal|mcp]]`, `libretto <target> serve <target>...`, `libretto
+types`, `libretto help`. A target is an app module, or a transport followed by an optional binding: `http://host:port/path`,
 `http+unix://%2Fa.sock/path`, `stdio://cmd args/` (the first word ending in `/` ends the command), or `stdio://`, this
-process's own. Serve targets on one port share a server, longest path first. Options: `--context` (JSON, or a module
+process's own. Serve targets on one port share a server, longest path first. Terminal is the default engage mode. Options: `--context` (flat key=value pairs, JSON, or a module
 whose default export is the context or a function of each request), `--header`, `--limit`, `--swagger`, `--watch`,
 `--name`, `--version`. Engage greets and prompts only on a terminal; messages are indented and coloured there.
 
@@ -176,7 +176,7 @@ whose default export is the context or a function of each request), `--header`, 
 
 | Folder | What |
 | --- | --- |
-| `examples/counter/` | `app.js` (with schemas), `app.ts` and `app.types.json` (typed), `node.js` (the protocol and objects from Node), `server.js` (a server of its own: resources, MCP and messages), `browser.js` with `page.html` (the web presenter) |
+| `examples/counter/` | `app.js` (with schemas), `app.ts` and `app.types.json` (typed), `node.js` (the protocol and objects from Node), `server.js` (a server of its own: REST, MCP and messages), `browser.js` with `page.html` (the web presenter) |
 | `examples/shop/` | `app.js`: orders at `/`, detail scenes at `/orders/{number}` and `/customers/{number}`, with items, a desk, add, pay and ship on each order. Two seats by context (`{"seat": "clerk"}`). The browser page (`?as=clerk`) rereads for the desk's reply. |
 
 Run them with the command, for example `node node/cli.ts examples/shop/app.js engage terminal`, or

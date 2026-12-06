@@ -3,22 +3,25 @@
  * modules. `@viliai/libretto` is this file under Node and `src/index.ts` elsewhere, so a page never loads `node:http`.
  *
  *     const app = await libretto(scenes)
- *     await app.serve(messages(), stdio({ context }))
- *     await app.serve(mcp({ name, version }), stdio({ context }))
- *     await app.serve(mcp({ name, version }), http({ port, path: '/mcp', context: request => … }))
- *     await app.serve(resources({ swagger: true }), http({ port, context: request => … }))
+ *     await app.serve('stdio', { context })
+ *     await app.serve('stdio', 'mcp', { name, version, context })
+ *     await app.serve('localhost:8791/mcp', 'mcp', { context: request => … })
+ *     await app.serve(8791, 'rest', { swagger: true, context: request => … })
  *
  * `serve` resolves once it serves, with `close()` and `closed`, and over HTTP the `url` it listens at. `app.close()`
  * ends everything the app serves.
  *
- *     const remote = await libretto(messages(), stdio(['node', 'server.js']))
+ *     const remote = await libretto('stdio://node server.js')
  *
  * connects to an app a program serves on its input and output: the program is started, and ended by `close()`. The
  * program's process has one context, so a remote over stdio is given none: its objects open as `home()`.
  */
 import { request as httpRequest } from 'node:http';
-import { httpHandlerOf, messageHandlerOf, socketOf, unreadableOf, type HTTPClient, type HTTPListen, type MessageBinding, type Messages, type Resources } from '../src/bindings.ts';
-import { appOf, protocolFor, type Libretto as Base, type LibrettoOptions } from '../src/libretto.ts';
+import { http, messages, mcp, rest, httpHandlerOf, messageHandlerOf, socketOf, unreadableOf, type HTTPClientOptions, type HTTPListen, type MessageBinding, type Rest } from '../src/bindings.ts';
+import { listenPlace, transportOf } from './target.ts';
+import type { McpOptions } from '../src/mcp.ts';
+import type { HTTPRequest, RestOptions } from '../src/resources.ts';
+import { appOf, clientOptions, protocolFor, type Libretto as Base, type LibrettoOptions } from '../src/libretto.ts';
 import { httpConnection, remoteOf, type Post } from '../src/remote.ts';
 import type { ProtocolOf } from '../src/watched.ts';
 import type { Protocol, Scene } from '../src/scenes.ts';
@@ -63,13 +66,22 @@ export type Serving = {
 /** What HTTP serves: also where it listens, and Swagger UI's address where the binding serves it. */
 export type HTTPServing = Serving & { readonly url: string; readonly swagger?: string };
 
+type StdioTarget = 'stdio' | 'stdio://';
+type HTTPOptions<Context> = {
+  readonly context?: Context | ((request: HTTPRequest) => Context | Promise<Context>);
+  readonly limit?: number;
+};
+type StreamOptions<Context> = Pick<Stdio<Context>, 'input' | 'output'> & {
+  readonly context?: Context | (() => Context | Promise<Context>);
+};
+type ServeOptions<Context, Target> = Target extends StdioTarget ? StreamOptions<Context> : HTTPOptions<Context>;
+type Served<T> = T extends StdioTarget ? Serving : string extends T ? Serving : HTTPServing;
+
 export interface Libretto<Context> extends Base<Context> {
-  /**
-   * Serves a binding on a transport, until it is closed. A message binding rides `stdio` or `http`; `resources`
-   * rides only `http`.
-   */
-  serve(binding: MessageBinding<Context>, transport: Stdio<Context>): Promise<Serving>;
-  serve(binding: Resources | MessageBinding<Context>, transport: HTTPListen<Context>): Promise<HTTPServing>;
+  serve<T extends string | number>(target: T, options?: ServeOptions<Context, T>): Promise<Served<T>>;
+  serve<T extends string | number>(target: T, binding: 'messages', options?: ServeOptions<Context, T>): Promise<Served<T>>;
+  serve<T extends string | number>(target: T, binding: 'mcp', options?: ServeOptions<Context, T> & Partial<McpOptions<Context>>): Promise<Served<T>>;
+  serve<T extends string | number>(target: T, binding: T extends StdioTarget ? never : 'rest', options?: ServeOptions<Context, T> & RestOptions): Promise<Served<T>>;
 }
 
 /**
@@ -78,7 +90,7 @@ export interface Libretto<Context> extends Base<Context> {
  * failed going to the error stream. It resolves once it listens, and fails where it cannot, a port another server
  * holds for one.
  */
-async function serveHTTP<Context>(protocol: Protocol<Context>, binding: Resources | MessageBinding<Context>, transport: HTTPListen<Context>): Promise<HTTPServing> {
+async function serveHTTP<Context>(protocol: Protocol<Context>, binding: Rest | MessageBinding<Context>, transport: HTTPListen<Context>): Promise<HTTPServing> {
   const handle = httpHandlerOf(protocol, binding, transport.path);
   const server = httpServerOf(() => [handle], transport.context, transport.limit);
   await new Promise<void>((resolve, reject) => {
@@ -87,9 +99,12 @@ async function serveHTTP<Context>(protocol: Protocol<Context>, binding: Resource
     else server.listen(transport.port, transport.host ?? '127.0.0.1');
   });
   const closed = new Promise<void>(resolve => server.once('close', () => resolve()));
-  const under = (path: string): string => 'socket' in transport
-    ? `http+unix://${encodeURIComponent(transport.socket)}${path === '' ? '/' : path}`
-    : `http://${transport.host ?? '127.0.0.1'}:${transport.port}${path}`;
+  const address = server.address();
+  const host = 'host' in transport && transport.host ? transport.host : '127.0.0.1';
+  const hostname = host.includes(':') ? '[' + host + ']' : host;
+  const origin = 'socket' in transport ? 'http+unix://' + encodeURIComponent(transport.socket)
+    : `http://${hostname}:${address && typeof address === 'object' ? address.port : transport.port}`;
+  const under = (path: string): string => origin + (path || '/');
   const swagger = 'swagger' in handle ? handle.swagger : undefined;
   return {
     url: under(transport.path),
@@ -113,11 +128,28 @@ async function serveOnStdio<Context>(protocol: Protocol<Context>, binding: Messa
 function servingOf<Context>(protocol: Protocol<Context>): Libretto<Context> {
   const app = appOf(protocol);
   const servings = new Set<Serving>();
-  const serve = async (binding: Resources | MessageBinding<Context>, transport: Stdio<Context> | HTTPListen<Context>): Promise<Serving> => {
+  type Options = HTTPOptions<Context> & Pick<Stdio<Context>, 'input' | 'output'> & Partial<McpOptions<Context>> & RestOptions;
+  const serve = async (target: string | number, kind: 'messages' | 'mcp' | 'rest' | Options = 'messages', options: Options = {}): Promise<Serving> => {
+    const name = typeof kind === 'string' ? kind : 'messages';
+    const { context = {} as Context, limit, input, output, ...settings } = typeof kind === 'object' ? kind : options;
+    if (!['messages', 'rest', 'mcp'].includes(name)) throw new Error(`Unknown binding: ${name}.`);
+    const binding = name === 'rest' ? rest(settings)
+      : name === 'mcp' ? mcp({ name: 'libretto', version: '0', ...settings }) : messages();
+    const transport = transportOf(target);
+    const makeContext = typeof context === 'function'
+      ? context as (request?: HTTPRequest) => Context | Promise<Context>
+      : () => context as Context;
     let serving: Serving;
-    if (transport.transport === 'http') serving = await serveHTTP(protocol, binding, transport);
-    else if (binding.binding === 'resources') throw new Error('resources() rides only http: it needs a method, a path and a status.');
-    else serving = await serveOnStdio(protocol, binding, transport);
+    if (transport.kind === 'stdio') {
+      if (transport.command.length) throw new Error('Serve on this process with stdio.');
+      if (binding.binding === 'rest') throw new Error('REST needs HTTP.');
+      const seat = await makeContext();
+      serving = await serveOnStdio(protocol, binding, stdio({ context: seat, ...(input && { input }), ...(output && { output }) }));
+    } else {
+      serving = await serveHTTP(protocol, binding, http({
+        ...listenPlace(transport), context: makeContext, ...(limit === undefined ? {} : { limit }),
+      }));
+    }
     servings.add(serving);
     void serving.closed.then(() => servings.delete(serving));
     return serving;
@@ -148,13 +180,20 @@ const postOnSocket: Post = (url, init) => new Promise((resolve, reject) => {
 /** An app, with `serve`: from its scenes, a protocol of someone's own, a server's over HTTP, or a program's over its input and output. */
 export async function libretto<Context>(scenes: readonly Scene<Context>[], options?: LibrettoOptions): Promise<Libretto<Context>>;
 export async function libretto<Context>(protocol: ProtocolOf<Context>): Promise<Libretto<Context>>;
-export async function libretto<Context>(binding: Messages, transport: HTTPClient<Context>): Promise<Libretto<Context>>;
-export async function libretto(binding: Messages, transport: StdioClient): Promise<Libretto<void>>;
-export async function libretto<Context>(given: readonly Scene<Context>[] | ProtocolOf<Context> | Messages, other?: LibrettoOptions | HTTPClient<Context> | StdioClient): Promise<Libretto<Context>> {
-  if (!Array.isArray(given) && other !== undefined && 'command' in other) {
-    if ((given as Messages).binding !== 'messages') throw new Error('An app is reached as messages().');
-    const connection = stdioConnection(other.command);
-    // A program that cannot be started, or does not answer as the binding does, ends here.
+export async function libretto(target: StdioClient | `stdio://${string}`, binding?: 'messages'): Promise<Libretto<void>>;
+export async function libretto<Context>(target: string | number, options?: HTTPClientOptions<Context>): Promise<Libretto<Context>>;
+export async function libretto<Context>(target: string | number, binding: 'messages', options?: HTTPClientOptions<Context>): Promise<Libretto<Context>>;
+export async function libretto<Context>(
+  given: readonly Scene<Context>[] | ProtocolOf<Context> | string | number | StdioClient,
+  other?: LibrettoOptions | HTTPClientOptions<Context> | 'messages', options: HTTPClientOptions<Context> = {},
+): Promise<Libretto<Context>> {
+  const transport = typeof given === 'string' || typeof given === 'number' ? transportOf(given)
+    : 'transport' in given && given.transport === 'stdio' && 'command' in given ? { kind: 'stdio' as const, command: given.command } : undefined;
+  if (!transport) return servingOf(await protocolFor(given as ProtocolOf<Context> | readonly Scene<Context>[], other as LibrettoOptions));
+  const client = clientOptions(other as HTTPClientOptions<Context> | 'messages', options);
+  if (transport.kind === 'stdio') {
+    if (!transport.command.length) throw new Error('Reaching stdio requires a command.');
+    const connection = stdioConnection(transport.command);
     try {
       return servingOf(await remoteOf(connection) as Protocol<Context>);
     } catch (error) {
@@ -162,9 +201,5 @@ export async function libretto<Context>(given: readonly Scene<Context>[] | Proto
       throw error;
     }
   }
-  if (!Array.isArray(given) && other !== undefined && 'url' in other && socketOf(other.url) !== undefined) {
-    if ((given as Messages).binding !== 'messages') throw new Error('An app is reached as messages().');
-    return servingOf(await remoteOf(httpConnection(other.url, other.headers, postOnSocket)));
-  }
-  return servingOf(await protocolFor(given, other as LibrettoOptions | HTTPClient<Context> | undefined));
+  return servingOf(await remoteOf(httpConnection(transport.url, client.headers, transport.kind === 'socket' ? postOnSocket : undefined)));
 }

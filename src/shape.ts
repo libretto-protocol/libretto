@@ -279,7 +279,7 @@ export type OpenAPIOptions = {
 };
 
 /**
- * The OpenAPI document of scenes' shapes (OpenAPI 3.1), as the resources binding serves them: a `GET` at the scene's
+ * The OpenAPI document of scenes' shapes (OpenAPI 3.1), as the REST binding serves them: a `GET` at the scene's
  * address and a `POST` at each action's path, with a row's `id` as a path parameter. A template with no tree shape still
  * has a `GET` with a generic tree. The document lists what it leaves out, including actions owned by another route.
  */

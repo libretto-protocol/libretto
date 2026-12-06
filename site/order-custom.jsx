@@ -1,11 +1,11 @@
 import {useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {http, libretto, messages} from '@viliai/libretto'
+import {libretto} from '@viliai/libretto'
 import {useObjectScene} from '@viliai/libretto/react'
 
-const app = await libretto(messages(), http('/showcase/order/messages', {
-    headers: () => ({'showcase-door': 'custom-presenter'}),
-}))
+const app = await libretto(location.origin + '/showcase/order/messages', {
+    headers: {'showcase-door': 'custom-presenter'},
+})
 const objects = app.toObjects()
 const start = () => objects.order({}, {number: 42})
 

@@ -4,7 +4,9 @@ Working draft. 4 December 2026, updated 5 December 2026. For [spec.md](../spec.m
 
 This document says how the three requests of spec section 6 travel over the Model Context Protocol, so that a model in any host reads a scene and acts in it. It is written against that protocol's revision 2026-07-28, the latest released on the day above, and a server that follows it also answers a client of an earlier revision (section 8). Section 10 lists what was read of that protocol and what was not checked.
 
-The reference library has it as the binding `mcp({ name, version })`, over a process's input and output (`app.serve(mcp(…), stdio({ context }))`) or over HTTP (`app.serve(mcp(…), http({ port, path, context }))`, or `app.handler(mcp(…), http({ path }))` in a server of one's own).
+The reference library serves MCP with `app.serve('stdio', 'mcp', options)` or `app.serve(url, 'mcp', options)`. A server of one's own can use `app.handler(mcp(options), http({path}))`.
+
+Use `libretto examples/counter/app.ts engage mcp --context userName=Reader` to open the official MCP Inspector. Libretto gives Inspector a command that serves that module over stdio. For an existing server, `libretto localhost:8791/mcp engage mcp` opens Inspector with its HTTP URL. The first launch downloads Inspector through npm. A host can start `libretto examples/counter/app.ts serve - mcp` directly over stdio.
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as RFC 2119 defines them.
 
