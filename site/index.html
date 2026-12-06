@@ -25,14 +25,12 @@
   <div class="prose">
     <h1>One scene to rule them all</h1>
     <p class="tagline">and in JSON bind them.</p>
-    <p class="lead">An app has had two doors: an interface for people and an API for programs, written apart and drifting apart. Models are a third reader, and the protocols built for them repeat the drift. Libretto is a proposal to describe each scene of an app once, as what is so and what can be done, and to make every door from that one description.</p>
-    <p>Custom presenters give you control over a scene's layout, styling and interaction. Build a complete interface in React or another UI framework, or customize individual parts of the generated interface. Each presentation uses the same scene's state and actions. Try the generated web app and custom React app in the <a href="showcase.html?app=order">showcase</a>.</p>
-    <p>The problem is not new. A view's state apart from its drawing, one model drawn for people and served to machines, state that carries the actions available now: each has been proposed over the last quarter of a century, from the Presentation Model and Naked Objects to Fielding's hypermedia and the hypermedia formats that followed, and in the last two years again, for models. This proposal builds on that work (<a href="#earlier">earlier work</a>) and tries to add to it what 2026 asks for: one description read alike by people, models and programs (<a href="#new">what seems new</a>).</p>
-    <p>A person reads the description through a face that draws it. A model reads it and answers with an action. A program reads it and calls one. None of them is given more than the others, and what one can do, the others can do.</p>
-    <p class="note">This is a working draft for people who work on standards, published with running code. A libretto is the words of an opera, apart from any staging of them.</p>
+    <p class="lead">An app is no longer used by people alone. Programs call it, and now models act in it. Each kind of reader is given a description of its own, an interface, an API, a set of tools, and the three are written apart and drift apart.</p>
+    <p>Libretto proposes one description instead. An app describes each of its scenes once, as what is so and what can be done there, and every reader reads that same scene: a person through an interface, a program through an API, a model through its tools. What one can do, the others can do.</p>
+    <p class="note">A working draft for people who work on standards, published with running code. A libretto is the words of an opera, apart from any staging of them.</p>
     <div class="cta">
       <a class="primary" href="showcase.html">Open the showcase</a>
-      <a href="library.html">The library</a>
+      <a href="library.html">The SDK</a>
       <a href="spec.html">The specification</a>
     </div>
   </div>
@@ -48,7 +46,7 @@
   <span class="k">"customer"</span>: {
     <span class="m">"$": "link"</span>,
     <span class="k">"to"</span>: <span class="s">"/customers/7"</span>,
-    <span class="k">"name"</span>: <span class="s">"A. Reader"</span>
+    <span class="k">"title"</span>: <span class="s">"A. Reader"</span>
   },
   <span class="k">"items"</span>: [
     {
@@ -144,21 +142,13 @@
     <div class="kicker">2 · The idea</div>
     <h2>The unit is the scene</h2>
     <p>Libretto describes an app one <em>scene</em> at a time. A scene is what one reader is shown at one address at one moment: what is so, what can be done here, and why something cannot be done now.</p>
-    <p>The choice of the scene as the unit is the heart of the proposal, and it is not the obvious one.</p>
     <ul>
       <li><strong>Not the action.</strong> A list of tools gives a model verbs with no sense of where it is. It can call <code>pay_order</code> but cannot see the order.</li>
       <li><strong>Not the data.</strong> A resource tells a reader what is so, not what it may do next, nor why not.</li>
       <li><strong>The scene</strong> holds both, in the place they belong: the pay action sits beside the total it pays.</li>
     </ul>
-    <p class="claim">A model is nearer to a person than to a program. A program is written ahead, by someone who read the documents. A model arrives at run time and decides what to do next, as a person does. That is why the description is of a scene: what a person would be shown, given to every reader.</p>
-    <p>A person and a model do not read the same <em>lines</em>: a person reads a face drawn from the tree. They read the same tree and have the same actions, and that is what keeps them equal.</p>
-    <h3>What holding both changes</h3>
-    <ul>
-      <li><strong>Actions are found, not known ahead.</strong> A web API as most are written answers state alone. What can be done with it is in a document read beforehand, or in the client's code. A GraphQL schema lists every mutation there is, not the ones that apply to this order now. A scene carries its actions with the state they act on, as things stand, for this reader.</li>
-      <li><strong>One model, not two.</strong> Today a back end serves data, and each client builds a second model from it: which buttons there are, when each is enabled, what a form takes. In a scene that model is written once, where the rules are known.</li>
-      <li><strong>So one source serves every reader.</strong> A person's face, a model's tools and a program's API are three readings of that one model, which is why they cannot drift.</li>
-    </ul>
-    <p>This asks something of an app's authors: a scene is written where it can be served, and not composed again in each client. Much of the field is already moving that way, and a model, a reader that arrives knowing nothing of the app, is a new reason to.</p>
+    <p class="claim">A model is nearer to a person than to a program. A program is written ahead, by someone who read the documents. A model arrives at run time and decides what to do next, as a person does. So every reader is given what a person would be shown.</p>
+    <p>Because a scene carries its actions with the state they act on, as things stand for this reader, its rules are written once, where they are known, and not again in each client. A person's interface, a model's tools and a program's API are three readings of that one scene, which is why they cannot drift.</p>
   </div>
   <div class="side"><div class="stick">
     <div class="block">
@@ -183,24 +173,22 @@
 </section>
 
 <!-- Goals and non-goals. -->
-<section class="row">
+<section class="row" id="goals">
   <div class="prose">
     <div class="kicker">3 · Goals and non-goals</div>
     <h2>What it is for, and what it leaves alone</h2>
     <h3>Goals</h3>
     <ul>
-      <li>One description of each scene, from which a person's face, a model's tools and a program's API are made at no extra cost.</li>
+      <li>One description of each scene, from which a person's interface, a model's tools and a program's API are made.</li>
       <li>Every reader is equal: what one can do, the others can do, and each is told why not in the same words.</li>
-      <li>A scene that changes while it is read, such as a reply being written word by word, is followed cheaply, by small differences, by any reader.</li>
-      <li>A generic reader works with any app: a terminal, a browser face, a model's host need know nothing of the app ahead.</li>
-      <li>A plain web API, for a program that knows nothing of the protocol, where the app wants one.</li>
+      <li>A scene that changes while it is read, such as a reply written word by word, is followed cheaply by any reader.</li>
+      <li>A generic reader works with any app: a browser, a terminal or a model's host need know nothing of the app ahead.</li>
     </ul>
     <h3>Non-goals</h3>
     <ul>
-      <li><strong>How an app is written.</strong> Any server that answers three requests conforms.</li>
-      <li><strong>How a face looks.</strong> A face draws the tree as it likes; an app may draw some scenes its own way.</li>
-      <li><strong>Who a reader is,</strong> who pays for a model in a seat, and which actions a reader is given. A server decides what each reader's tree holds, and the protocol carries it.</li>
-      <li><strong>Rich interaction that a tree does not describe:</strong> dragging, a canvas, a game's world in motion. The protocol stops there, honestly, and says so (section 9).</li>
+      <li><strong>How an app is written.</strong> Any server that answers the requests conforms.</li>
+      <li><strong>How an interface looks.</strong> The protocol carries state and actions; how they are drawn is the app's (<a href="#own">section 6</a>).</li>
+      <li><strong>Who a reader is,</strong> and which actions it is given. A server decides what each reader's tree holds, and the protocol carries it.</li>
     </ul>
   </div>
   <div class="side"><div class="stick">
@@ -230,19 +218,16 @@
   </div></div>
 </section>
 
-<!-- The proposal, part by part. -->
+<!-- How it works, in short; the specification has each rule. -->
 <section class="row" id="proposal">
   <div class="prose">
-    <div class="kicker">4 · The proposal</div>
-    <h2>One tree of state and actions</h2>
-    <p>A scene is one tree. Its nodes are what JSON has, plus two marked objects:</p>
-    <ul>
-      <li><strong>An action</strong>, marked <code>"$": "action"</code>, with an optional <code>title</code>, a <code>description</code> in the app's words, its arguments as a JSON Schema in <code>input</code>, what it returns in <code>output</code>, an <code>effect</code> (<code>read</code>, or <code>destroy</code> where it cannot be undone), and <code>off</code> where it cannot be done now.</li>
-      <li><strong>A named part</strong>, marked with a name, that means the same in every app: a <code>talk</code>, a <code>card</code> waiting for an answer, a <code>field</code>, an <code>image</code>, a <code>link</code> to another scene, or a <code>sidebar</code> that keeps content in view. A name adds no new way of reading or acting: a reader that ignores it loses nothing it could do.</li>
-    </ul>
-    <p>A group is an ordered map: its order is the app's, and a face draws it in that order. A list whose items hold actions is a list of <em>rows</em>, each with an <code>id</code> that does not change while it is there.</p>
-    <h3>An action is named by its path</h3>
-    <p>To take an action, a reader names it by the steps from the top of the tree to it, a row by its <code>id</code>: removing the teapot is <code>["items", "b7", "remove"]</code>. A path is a list of steps, never one string, so a row's <code>id</code> may hold any character.</p>
+    <div class="kicker">4 · How it works</div>
+    <h2>One tree, followed as it changes</h2>
+    <p><strong>A scene is one tree.</strong> Its nodes are what JSON has, plus actions, each with its words, its arguments as a JSON Schema, and <code>off</code> where it cannot be done now, and a few named parts that mean the same in every app: a talk, a card, a field, an image, a link, a sidebar (<a href="spec.html#3-the-data-model">spec 3</a>).</p>
+    <p><strong>An action is named by its path,</strong> a row by its <code>id</code>: removing the teapot is <code>["items", "b7", "remove"]</code>. A refusal says why, in the app's words, with a code every reader understands (<a href="spec.html#36-paths">3.6</a>, <a href="spec.html#63-refusals">6.3</a>).</p>
+    <p><strong>A reader follows a scene by versions and small differences.</strong> It names the version it holds and is answered with what changed: <code>set</code>, <code>remove</code>, <code>insert</code>, <code>append</code>, <code>move</code>. A reply being written grows by <code>append</code>, a word at a time. A read can wait for a change, or wait until the scene is no longer <code>busy</code> (<a href="spec.html#5-versions-and-differences">5</a>, <a href="spec.html#61-read">6.1</a>, <a href="spec.html#64-more-is-coming">6.4</a>).</p>
+    <p><strong>An app never writes a difference.</strong> It says what a scene is now, as a whole tree; the version is made from the tree's content and the difference by comparing two trees. A server keeps nothing for a reader but a cache, so it works over a stateless transport.</p>
+    <p><strong>A check</strong> asks what an act would be answered, and does nothing, so a form can say what is wrong while it is filled (<a href="spec.html#65-check">6.5</a>).</p>
   </div>
   <div class="side"><div class="stick">
     <div class="block">
@@ -268,30 +253,6 @@
       <span class="k">"set"</span>: <span class="s">"19.00 EUR"</span>
     }
   ]
-}</pre>
-    </div>
-    <p>"Taken" means recorded. What an action causes may land later; a reader that wants the outcome reads again, waiting until the scene is settled.</p>
-  </div></div>
-</section>
-
-<section class="row">
-  <div class="prose">
-    <div class="kicker">4 · The proposal</div>
-    <h2>Following a scene as it changes</h2>
-    <p>One request reads a scene, and the same request held open follows it. A reader names the version it holds, and is answered with the whole tree, with a difference from that version, or, after a wait, with "nothing changed". The session is the reader's to keep: a server keeps nothing for a reader but a cache, and a reader that lost everything reads the scene whole and is where it was.</p>
-    <p>A difference is a list of changes, each one of five kinds: <code>set</code>, <code>remove</code>, <code>insert</code>, <code>append</code> and <code>move</code>, a row named by its <code>id</code>. <code>append</code> adds text to the end of a string, so a reply that is being written costs a word at a time, not the whole reply at every word.</p>
-    <h3>A reply is a line from its first word</h3>
-    <p>A <code>talk</code> holds lines. A line keeps one <code>id</code> from its first word to its end, and its <code>status</code> goes once from <code>writing</code> to <code>said</code>, <code>failed</code> or <code>cut</code>. A line a model said says so, with <code>ai</code>, in every app, so every face and every reader can tell.</p>
-    <h3>Is more coming?</h3>
-    <p>An answer may say <code>busy</code>: work is under way that will change the scene without anyone acting. A reader that acted and wants what follows reads with <code>settled</code>, and is answered once the work is done. It is the one sign a reader needs to wait for an outcome without knowing the app.</p>
-  </div>
-  <div class="side"><div class="stick">
-    <div class="block">
-      <div class="label"><span>Read, from the version held, waiting until settled</span><span>request</span></div>
-<pre>{
-  <span class="k">"address"</span>: <span class="s">"/orders/42"</span>,
-  <span class="k">"since"</span>: <span class="s">"v18"</span>,
-  <span class="k">"settled"</span>: true
 }</pre>
     </div>
     <div class="block">
@@ -323,118 +284,7 @@
   }
 ]</pre>
     </div>
-    <p>The last change: the desk can be asked again. An action going off and coming back is one small change.</p>
-  </div></div>
-</section>
-
-<section class="row">
-  <div class="prose">
-    <div class="kicker">4 · The proposal</div>
-    <h2>Where the differences come from</h2>
-    <p>An app never writes a difference. It says what a scene is <em>now</em>, as a whole tree, each time it is asked: a function of its state. The library makes everything else from that.</p>
-    <ul>
-      <li><strong>A version is made from the tree's content.</strong> It is not a date, nor a counter: the same scene gives the same version, on any server, after any restart. A reader keeps the version of the tree it holds and hands it back as <code>since</code>.</li>
-      <li><strong>A difference is made by comparing two trees:</strong> the one at the reader's version and the one now, rows matched by their <code>id</code>, text that grew at its end sent as <code>append</code>. It is the way from one state to the other, not a log of what happened between: ten changes to one value are one <code>set</code>.</li>
-      <li><strong>A server keeps a few recent trees, as a cache.</strong> That is all it keeps for a reader. Where it no longer has the tree at the reader's version, it answers the whole tree, which is always right and only larger. A reader that lost everything reads whole and is where it was.</li>
-    </ul>
-    <p>So it works over a stateless transport. Over HTTP a read is a plain <code>GET</code>, with the version as its entity tag; a reader that holds a version sends it, and the <code>GET</code> is answered with what changed, held until something did where the reader asked to wait. No session, and no log to replay.</p>
-    <p>An engine that already knows what changed, as a game's world does at every tick, may make the difference itself and hand it over; the protocol cares only that applying it gives the tree at the version it names.</p>
-  </div>
-  <div class="side"><div class="stick">
-    <div class="block">
-      <div class="label"><span>The app: the scene now, nothing more</span><span>TypeScript</span></div>
-<pre><span class="c">// The app says only what the scene is now, as a whole.</span>
-<span class="kw">const</span> app = (address, seat) =&gt; ({
-  <span class="k">tree</span>: {
-    <span class="k">items</span>: todos.<span class="fn">map</span>(todo =&gt; ({
-      <span class="k">id</span>: todo.id,
-      <span class="k">text</span>: todo.text,
-      <span class="k">done</span>: <span class="fn">action</span>({ <span class="k">description</span>: <span class="s">'Marks it done.'</span> },
-        () =&gt; { todo.done = <span class="kw">true</span>; }),
-    })),
-  },
-});
-
-<span class="c">// The library does the rest: versions, differences, waits.</span>
-<span class="kw">const</span> server = <span class="fn">serve</span>(app);</pre>
-    </div>
-    <div class="block">
-      <div class="label"><span>A reader that holds a version</span><span>HTTP</span></div>
-<pre>GET /todos
-Accept: application/vnd.libretto+json
-→ 200
-ETag: <span class="s">"9f3a…"</span>
-{
-  <span class="k">"version"</span>: <span class="s">"9f3a…"</span>,
-  <span class="k">"tree"</span>: { … }
-}
-
-GET /todos
-Accept: application/vnd.libretto+json
-Libretto-Since: 9f3a…
-Prefer: wait=25
-→ 200       (held until something changed)
-{
-  <span class="k">"version"</span>: <span class="s">"c41e…"</span>,
-  <span class="k">"since"</span>: <span class="s">"9f3a…"</span>,
-  <span class="k">"changes"</span>: [
-    {
-      <span class="k">"path"</span>: [<span class="s">"items"</span>, <span class="s">"t2"</span>, <span class="s">"text"</span>],
-      <span class="k">"set"</span>: <span class="s">"Buy rye bread"</span>
-    }
-  ]
-}</pre>
-    </div>
-  </div></div>
-</section>
-
-<section class="row">
-  <div class="prose">
-    <div class="kicker">4 · The proposal</div>
-    <h2>Check, and a part of a large scene</h2>
-    <p>A <strong>check</strong> asks what an act would be answered, and does nothing. It is what a face asks while a form is being filled, since a server keeps no form between requests: the face keeps what was typed, and asks. The answer names each argument that does not fit, and why.</p>
-    <p>A <strong>read of one part</strong> asks for less than the scene, because a model's host caps what one answer may hold and a long talk read whole passes it. What is answered is still a tree, with parts left out, and a long list is given by its last rows and its count. A difference between two such views never names a row the reader was not sent.</p>
-  </div>
-  <div class="side"><div class="stick">
-    <div class="block">
-      <div class="label"><span>Check while typing</span><span>request → answer</span></div>
-<pre>{
-  <span class="k">"address"</span>: <span class="s">"/orders/42"</span>,
-  <span class="k">"path"</span>: [<span class="s">"add"</span>],
-  <span class="k">"input"</span>: {
-    <span class="k">"quantity"</span>: 0
-  }
-}
-
-→
-{
-  <span class="k">"ok"</span>: false,
-  <span class="k">"code"</span>: <span class="s">"invalid"</span>,
-  <span class="k">"issues"</span>: {
-    <span class="k">"name"</span>: <span class="s">"This is needed."</span>,
-    <span class="k">"quantity"</span>: <span class="s">"This must be at least 1."</span>
-  }
-}</pre>
-    </div>
-    <div class="block">
-      <div class="label"><span>The last 20 lines of a long talk</span><span>answer</span></div>
-<pre>{
-  <span class="k">"version"</span>: <span class="s">"v31"</span>,
-  <span class="k">"tree"</span>: {
-    <span class="k">"desk"</span>: {
-      <span class="m">"$": "talk"</span>,
-      <span class="k">"lines"</span>: [ … ]
-    }
-  },
-  <span class="k">"part"</span>: [<span class="s">"desk"</span>],
-  <span class="k">"cut"</span>: [
-    {
-      <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"lines"</span>],
-      <span class="k">"count"</span>: 240
-    }
-  ]
-}</pre>
-    </div>
+    <p>A reply arriving word by word, and the desk opening again: four small changes.</p>
   </div></div>
 </section>
 
@@ -442,390 +292,83 @@ Prefer: wait=25
 <section class="row" id="doors">
   <div class="prose">
     <div class="kicker">5 · Every door</div>
-    <h2>One description, read through every door</h2>
-    <p>A <em>binding</em> says how the three requests travel over one transport. Each is a document of its own, and each is built in the reference library on the three functions of a server and on nothing else. <a href="showcase.html">The showcase</a> runs one app in the page and opens every door to it at once; what is done through one shows in all the others.</p>
-    <h3>A person, through a face</h3>
-    <p>A face draws any tree for a person from the tree alone: plain values as pairs, plain rows as a table with their actions, an action as a button or as a form drawn from its <code>input</code>, a talk as a conversation whose reply grows word by word. The same session drives a face in a terminal, where an action is typed as its path: <code>/items.remove 2</code>.</p>
-    <h3>A person, through the app's own presenter</h3>
-    <p>This separation draws on React's container and presentational component pattern. Here the scene supplies shared state and actions, and a presenter controls how people see and use them.</p>
-    <p>An app may draw some scenes its own way. A presenter is given the tree and the ways to act in it, and nothing else, so it can let a person do only what every other door can do. What it does not draw, it hands back to the face.</p>
-  </div>
-  <div class="side"><div class="stick">
-    <div class="block">
-      <div class="label"><span>A presenter</span><span>TypeScript</span></div>
-<pre><span class="fn">present</span>(<span class="s">'/orders/{number}'</span>, ({ node, act, draw }) =&gt;
-  <span class="fn">receipt</span>({
-    <span class="k">items</span>: node.items,
-    <span class="k">total</span>: node.order.total,
-    <span class="c">// the only way to change anything: an action of the tree</span>
-    <span class="k">onRemove</span>: item =&gt; <span class="fn">act</span>([<span class="s">'items'</span>, item.id, <span class="s">'remove'</span>]),
-    <span class="c">// what it does not draw, the face draws</span>
-    <span class="k">desk</span>: <span class="fn">draw</span>(<span class="s">'desk'</span>, node.desk, [<span class="s">'desk'</span>]),
-  }));</pre>
-    </div>
-    <div class="block">
-      <div class="label"><span>The terminal</span><span>session</span></div>
-<pre>&gt; /add Strainer
-Changed:
-order: number: 42 · status: open · total: 42.50 EUR
-&gt; /pay
-Pays for the order. It cannot be undone.
-This cannot be undone. Do it? (yes/no)</pre>
-    </div>
-  </div></div>
-</section>
-
-<section class="row">
-  <div class="prose">
-    <div class="kicker">5 · Every door</div>
-    <h2>A model, through the Model Context Protocol and WebMCP</h2>
-    <p>Over the <strong>Model Context Protocol</strong>, four tools that are the same in every app carry the three requests: <code>read</code>, <code>act</code>, <code>destroy</code> and <code>check</code>. The protocol's newest revision has no session, and a list of tools may not follow one caller, so fixed tools are what every host can take. A model that hands back the version it read gets only what changed; a read that waits is what gives it its next turn. A refusal is an answer, carrying the app's sentence.</p>
-    <p>A host that speaks <strong>MCP Apps</strong> can also draw the scene in the conversation. The model calls a fifth tool, <code>show</code>, and the host draws the face for that scene; what the person does there goes back through the host as calls of the same tools the model uses, so the two act on one tree. <a href="showcase.html#app">The showcase</a> plays such a host. No chat host has been tried yet.</p>
-    <p>Over <strong>WebMCP</strong>, a page that shows a scene offers it to an agent in the browser. There the page is one person's place, so each of the scene's actions is a tool of its own, registered and taken back as the scene changes.</p>
-    <p class="note">Tried once, in one host: a model read an order, added an item, asked the desk and waited for the reply, with no call refused.</p>
-  </div>
-  <div class="side"><div class="stick">
-    <div class="block">
-      <div class="label"><span>A model asks the desk, then waits for the reply</span><span>MCP tools/call</span></div>
-<pre>act
-{
-  <span class="k">"address"</span>: <span class="s">"/orders/42"</span>,
-  <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"say"</span>],
-  <span class="k">"input"</span>: {
-    <span class="k">"line"</span>: <span class="s">"When does it ship?"</span>
-  },
-  <span class="k">"at"</span>: <span class="s">"v19"</span>
-}
-→
-{
-  <span class="k">"taken"</span>: true,
-  <span class="k">"version"</span>: <span class="s">"v20"</span>,
-  <span class="k">"busy"</span>: true
-}
-
-read
-{
-  <span class="k">"address"</span>: <span class="s">"/orders/42"</span>,
-  <span class="k">"since"</span>: <span class="s">"v20"</span>,
-  <span class="k">"settled"</span>: true
-}
-→
-{
-  <span class="k">"version"</span>: <span class="s">"v27"</span>,
-  <span class="k">"changes"</span>: [ … the reply … ]
-}</pre>
-    </div>
-    <div class="block">
-      <div class="label"><span>The page offers its scene to an agent</span><span>WebMCP</span></div>
-<pre>document.modelContext.<span class="fn">registerTool</span>({
-  <span class="k">name</span>: <span class="s">'items.remove'</span>,
-  <span class="k">description</span>: <span class="s">'Takes this item out of the order.'</span>,
-  <span class="k">inputSchema</span>: {
-    <span class="k">properties</span>: {
-      <span class="k">_id</span>: {
-        <span class="kw">type</span>: <span class="s">'string'</span>
-      }
-    }
-  },
-  <span class="k">execute</span>: ({ _id }) =&gt; <span class="fn">act</span>([<span class="s">'items'</span>, _id, <span class="s">'remove'</span>]),
-}, {
-  signal   <span class="c">// aborted when the scene no longer has it</span>
-});</pre>
-    </div>
-  </div></div>
-</section>
-
-<section class="row">
-  <div class="prose">
-    <div class="kicker">5 · Every door</div>
-    <h2>A program, through HTTP and a plain API</h2>
-    <p>Over <strong>HTTP</strong>, a scene's address is the resource: a read is a <code>GET</code>, an act a <code>POST</code>, a refusal a problem document. The version is the entity tag, the version an act was chosen on is <code>Libretto-At</code>, an act's key is <code>Idempotency-Key</code>, and a scene's changes may be followed as an event stream. On the same computer, the same requests go over a Unix domain socket.</p>
-    <p>A program that knows nothing of the protocol wants an ordinary API. For it, an app may declare a <strong>map</strong>: every scene it can show, by its address's template, with its state's schema and its actions. From the map, the same addresses answer plain JSON, each action has a URL of its own, and an OpenAPI document describes it all. A tree is held to its map, so that the map cannot drift from the app: the drift this protocol exists to end.</p>
-  </div>
-  <div class="side"><div class="stick">
-    <div class="block">
-      <div class="label"><span>A program that knows nothing of Libretto</span><span>HTTP</span></div>
-<pre>GET /orders/42
-→ 200
-{
-  <span class="k">"order"</span>: {
-    <span class="k">"number"</span>: 42,
-    <span class="k">"status"</span>: <span class="s">"open"</span>
-  },
-  <span class="k">"customer"</span>: {
-    <span class="k">"href"</span>: <span class="s">"/customers/7"</span>,
-    <span class="k">"name"</span>: <span class="s">"A. Reader"</span>
-  },
-  <span class="k">"items"</span>: [
-    {
-      <span class="k">"id"</span>: <span class="s">"a1"</span>,
-      <span class="k">"name"</span>: <span class="s">"Tea, 250 g"</span>
-    }
-  ]
-}
-
-POST /orders/42/add
-{
-  <span class="k">"name"</span>: <span class="s">"Strainer"</span>
-}
-→ 200
-{
-  <span class="k">"id"</span>: <span class="s">"n1"</span>
-}
-
-POST /orders/42/items/a1/remove
-→ 204
-
-POST /orders/42/pay
-→ 409
-{
-  <span class="k">"sentence"</span>: <span class="s">"The order is already paid."</span>,
-  <span class="k">"code"</span>: <span class="s">"off"</span>
-}</pre>
-    </div>
-    <div class="block">
-      <div class="label"><span>The map it is made from</span><span>JSON</span></div>
-<pre>{
-  <span class="k">"scenes"</span>: {
-    <span class="k">"/orders/{number}"</span>: {
-      <span class="k">"params"</span>: {
-        <span class="k">"number"</span>: {
-          <span class="k">"type"</span>: <span class="s">"integer"</span>
-        }
-      },
-      <span class="k">"state"</span>: { … a JSON Schema … },
-      <span class="k">"actions"</span>: {
-        <span class="k">"add"</span>: {
-          <span class="k">"input"</span>: { … },
-          <span class="k">"output"</span>: { … }
-        },
-        <span class="k">"items[].remove"</span>: {},
-        <span class="k">"pay"</span>: {
-          <span class="k">"effect"</span>: <span class="s">"destroy"</span>
-        }
-      }
-    }
-  }
-}</pre>
-    </div>
-  </div></div>
-</section>
-
-<!-- Earlier work: filled with verified citations. -->
-<section class="row" id="earlier">
-  <div class="prose">
-    <div class="kicker">6 · Earlier work</div>
-    <h2>Standing on long shoulders</h2>
-    <p>None of the parts is new. A view's state apart from its drawing, one model drawn for people and served to machines, state that carries the actions available now: each has been proposed, and each taught something. What follows is what this proposal takes from each, and where it differs.</p>
-    <h3>A view's state, apart from its drawing</h3>
-    <p>Martin Fowler's <em>Presentation Model</em> (2004) moved a view's state and behaviour into a model of its own, independent of the controls that draw it, so that the logic could be tested without the screen. John Gossman's <em>Model-View-ViewModel</em> (2005) made the same model the thing a view binds to, with its commands. Both are the idea of a scene: what is so and what can be done, apart from how it looks. Both stopped inside one program: the model was a pattern, never a format another reader could fetch, and nothing held the drawing to it.</p>
-    <h3>One model, drawn for people and served to machines</h3>
-    <p>Richard Pawson's <em>Naked Objects</em> (with Robert Matthews, 2002; Pawson's thesis, 2004) went furthest: behaviourally complete objects exposed directly, the user interface generated from them, so one definition gave both the screens and the actions. It lives on as Apache Causeway, formerly Apache Isis.</p>
-    <p>Its form on the wire, <em>Restful Objects</em> (Dan Haywood, with Pawson and Stef Cascarini; introduced in 2012), is the nearest earlier work to this proposal. An object's answer lists its actions, leaves out those a reader may not see, keeps one that cannot be used now with a <code>disabledReason</code>, and can check arguments without acting. Libretto's <code>off</code> and its check are those, a decade on. What differs: its unit is one domain object, where Libretto's is the scene; it has nothing for following a change; it was not made for a model; and its specification has stood still since its repository was archived in 2021.</p>
-    <p>The pattern began with only a generated interface, which its own authors came to name as its limit. Custom interfaces were allowed later, and nothing held them to the description. Libretto keeps the one definition and lets an app keep its own face, held to the same tree.</p>
-    <h3>State that carries what can be done next</h3>
-    <p>Roy Fielding's dissertation (2000) named the constraint <em>hypermedia as the engine of application state</em>: a client learns what it can do next from the representation it was given, and in 2008 he insisted that an API driven otherwise is not REST. The formats that followed carry it in JSON: <em>Siren</em> lists an entity's actions with their fields; <em>HAL</em> carries links, and <em>HAL-FORMS</em> adds forms; <em>Hydra</em> (Lanthaler and Gütl, 2013, and a W3C community group) describes the operations a resource supports. <em>Mason</em> puts controls, each with a JSON Schema, anywhere in a JSON tree, and its shape and Siren's are close to a scene. <em>OData</em>, the one such standard in wide use, advertises inside an entity the actions available on it now.</p>
-    <p>Of these, only OData says that an action is not available now, and it gives no reason. Only OData can answer what changed since a reader last asked. None has a contract for drawing, and none was built for a model. Generic clients did come, as browsers for developers or inside one vendor's products, and none took the place of a designed interface. That a model may be the client hypermedia was waiting for has been argued in print since 2023, by Darrel Miller, Mike Amundsen and others who made the hypermedia case before.</p>
-    <h3>The same parts, one at a time</h3>
-    <p>Several of this proposal's parts are in everyday use, each on its own. GitHub's GraphQL API tells each viewer whether they can update a thing and, where they cannot, gives the reasons (<code>viewerCannotUpdateReasons</code>). Laravel Precognition runs a request's validation without running the request, which is a check. Refine, a toolkit for admin interfaces, answers a permission with <code>can</code> and a <code>reason</code>, and shows the reason on the disabled button. Phoenix LiveView follows a page by differences, its list items named by key. XState's adapter for WebMCP offers a state machine's events to a model as tools, and takes them back as the state changes. Each shows that the part is wanted. None puts them in one description for more than one kind of reader.</p>
-    <h3>Describing an interface once, for many contexts</h3>
-    <p>Model-based user interfaces took the same ambition to the interface itself: the CAMELEON reference framework (Calvary and others, 2003) refines tasks into an abstract, a concrete and a final interface for each context of use; UsiXML (Limbourg and Vanderdonckt, 2004) wrote the levels in XML; a W3C incubator group (2010) and working group (Note, 2014) sought to standardise them. Their reader was a generator of screens, at design time. Libretto's is any reader, at run time, and its tree is the live scene, not the design.</p>
-    <h3>The agent years</h3>
-    <p>The newest work comes from the other side, and most of it puts a person's interface into a model's conversation, or a model's output into a person's interface:</p>
+    <h2>One scene, read through every door</h2>
+    <p>A <em>binding</em> says how the requests travel over one transport. Each is built on the same few functions of a server and on nothing else, so every door sees the same scene and the same refusals (<a href="spec.html#8-bindings">spec 8</a>).</p>
     <ul>
-      <li><strong>MCP Apps</strong> (proposed as SEP-1865 in November 2025, a stable extension since January 2026) lets a Model Context Protocol server declare HTML interfaces that a host draws inside the chat: a person's face, carried to the model's side. Libretto offers its face that way, made from the same tree the model reads.</li>
-      <li><strong>A2UI</strong> (Google, December 2025; version 1.0 in November 2026) lets an agent send a declarative description of an interface, which the client draws from its own catalogue of components: a model making a face for a person.</li>
-      <li><strong>AG-UI</strong> (CopilotKit, May 2025) is a stream of events between an agent and a front end: messages, tool calls, deltas of state.</li>
-      <li><strong>WebMCP</strong> (first published August 2025; a W3C Web Machine Learning Community Group draft) lets a page register tools beside its interface. The author keeps the two in step by hand, the very drift this proposal removes; its declarative form, which makes tools from HTML forms, answers that the page is already the one description, and Libretto agrees, for a page. Libretto offers its scenes through WebMCP.</li>
-      <li><strong>Agent-Native</strong> (Builder.io, October 2026) is the nearest that is widely known: a capability defined once is exposed to the interface, the agent, an HTTP API, a command line and the Model Context Protocol. Its unit is the capability, the action; Libretto's is the scene the action sits in, with why it is not available now.</li>
-      <li><strong>Dialup</strong> (an Elixir framework, March to July 2026) is the nearest in design, and little known. One declaration of a page gives a person's HTML and a model's <code>read_scene</code>, which answers the page's state, its actions with a flag for whether each is available, and a version. It reached the scene, and the word, on its own. It gives no reason with the flag, no check and no differences to a model, and it is a framework for one language, where this is a protocol.</li>
-      <li><strong>CI4A</strong> (Qiu and others, January 2026) gives an agent each component's state and its actions together, in place of clicks, and measured what that is worth: 86.3% of tasks done in about 4.7 steps, against 70.3% in 10.4 for the best agent working from the interface. It works at the level of a widget, not of a scene.</li>
-      <li>And browser agents read the <strong>accessibility tree</strong>, as Playwright MCP does by default: a tree of what is on a screen and what can be done there, made for people with assistive technology and read by models because it was the nearest thing to a scene that existed.</li>
+      <li><strong>People</strong> use a web app drawn from the tree in the browser, server-rendered <a href="spec.html?doc=bindings/html.md">HTML</a> that works without JavaScript, or a keyboard terminal and a command line.</li>
+      <li><strong>Programs</strong> send JSON <a href="spec.html?doc=bindings/messages.md">messages</a>, use the scene as JavaScript objects, or call <a href="spec.html?doc=bindings/http.md">REST</a> with an OpenAPI document made from the scenes' shapes.</li>
+      <li><strong>Models</strong> use the <a href="spec.html?doc=bindings/mcp.md">Model Context Protocol</a>, through four tools that are the same in every app, or <a href="spec.html?doc=bindings/webmcp.md">WebMCP</a> in the browser, where each action of the open scene is a tool.</li>
     </ul>
+    <p>The <a href="showcase.html">showcase</a> runs three apps through every door at once, with each door's code beside it.</p>
   </div>
   <div class="side"><div class="stick">
     <div class="block">
-      <div class="label"><span>A line through the earlier work</span><span>timeline</span></div>
-<pre><span class="c">2000</span>  Fielding        hypermedia as the engine of
-                      application state
-<span class="c">2002</span>  Pawson, Matthews  Naked Objects
-<span class="c">2003</span>  Calvary et al.  CAMELEON reference framework
-<span class="c">2004</span>  Fowler          Presentation Model
-<span class="c">2005</span>  Gossman         Model-View-ViewModel
-<span class="c">2008</span>  Fielding        REST APIs must be hypertext-driven
-<span class="c">2012</span>  Haywood         Restful Objects
-<span class="c">2013</span>  Lanthaler, Gütl Hydra
-<span class="c">2014</span>  W3C             Model-Based UI, Working Group Note
-<span class="c">2025</span>  CopilotKit      AG-UI
-        WebMCP          tools registered by a page
-        MCP Apps        a person's face in a model's chat
-        Google          A2UI
-<span class="c">2026</span>  Qiu et al.      CI4A
-        Tsujimoto       Dialup
-        Builder.io      Agent-Native</pre>
-    </div>
-    <div class="block">
-      <div class="label"><span>What each carries</span><span>compared</span></div>
-<pre>                    state  actions  why not  changes
-Presentation Model    ✓       ✓        –        –
-Restful Objects       ✓       ✓        ✓        –
-Siren / Hydra         ✓       ✓        –        –
-OData                 ✓       ✓        ~        ~
-Accessibility tree    ✓       ✓        –        –
-Dialup                ✓       ✓        ~        ~
-Libretto              ✓       ✓        ✓        ✓</pre>
-    </div>
-    <p>"Why not": an action that is there but cannot be done now, with a sentence. "Changes": a reader follows the scene by small differences. "~": in part, as a flag with no reason, or changes for one kind of reader. No column is Libretto's alone. What is new is one tree with all four, read alike by a person, a model and a program.</p>
-    <div class="block refs-block">
-      <div class="label"><span>Sources</span><span>read 4 December 2026</span></div>
-<pre class="refs-pre">Fowler 2004      martinfowler.com/eaaDev/PresentationModel.html
-Gossman 2005     learn.microsoft.com/en-us/archive/blogs/johngossman/
-Fielding 2000    ics.uci.edu/~fielding/pubs/dissertation/
-Fielding 2008    roy.gbiv.com/untangled/2008/rest-apis-must-be-hypertext-driven
-Pawson 2004      edepositireland.ie/handle/2262/86687
-Restful Objects  github.com/restfulobjects/restfulobjects-spec
-Siren            github.com/kevinswiber/siren
-Mason            github.com/JornWildt/Mason
-OData 4.01       docs.oasis-open.org/odata/odata/v4.01/
-HAL              datatracker.ietf.org/doc/draft-kelly-json-hal/
-Hydra            hydra-cg.com/spec/latest/core/
-CAMELEON 2003    doi.org/10.1016/S0953-5438(03)00010-9
-W3C MBUI 2014    w3.org/TR/2014/NOTE-mbui-intro-20140107/
-MCP Apps         blog.modelcontextprotocol.io/posts/2025-11-21-mcp-apps/
-A2UI             developers.googleblog.com (Introducing A2UI)
-AG-UI            github.com/ag-ui-protocol/ag-ui
-WebMCP           webmachinelearning.github.io/webmcp/
-Agent-Native     builder.io/blog/introducing-agent-native
-Dialup           github.com/SouichiroTsujimoto/Dialup
-GitHub           docs.github.com/graphql (the schema)
-Precognition     laravel.com/docs/precognition
-Refine           refine.dev/docs/authorization/
-XState           stately.ai/docs/xstate/v6/webmcp
-CI4A             arxiv.org/abs/2601.14790
-Playwright MCP   github.com/microsoft/playwright-mcp</pre>
+      <div class="label"><span>The same order, three readers</span><span>shell</span></div>
+<pre><span class="c"># a person, in a terminal</span>
+libretto 8080
+
+<span class="c"># a program</span>
+curl http://127.0.0.1:8080/rest/orders/42
+
+<span class="c"># a model's host</span>
+libretto localhost:8080/mcp mcp</pre>
     </div>
   </div></div>
 </section>
 
-<!-- What seems new. -->
-<section class="row" id="new">
+<!-- Your own interface. -->
+<section class="row" id="own">
   <div class="prose">
-    <div class="kicker">7 · What seems new</div>
-    <h2>What this adds</h2>
-    <p>No one part of it is new. What seems new is their being one thing.</p>
-    <ol>
-      <li><strong>The unit is the scene,</strong> for every reader. Not a list of verbs for models, not resources for programs, not a page for people, but one scene with its state and its actions together, read by all of them.</li>
-      <li><strong>Every reader reads one tree.</strong> A person's face, a terminal, a model's host and a program each read the same tree and are given the same actions. No reader has a channel the others lack.</li>
-      <li><strong>The reason an action cannot be done now reaches every reader.</strong> Restful Objects gave a reason on an object's action in 2012. Here it is a sentence in the app's words, in the tree, where the action is, and the same sentence greys out a button, steers a model, and refuses a program.</li>
-      <li><strong>Every reader follows the same differences.</strong> Following a view by small changes is old: LiveView does it for a page, and the agent protocols for a model's run. Here one course of versions, small differences and text appended a word at a time serves a person's face, a model and a program alike, with one sign for "more is coming".</li>
-      <li><strong>What a person's own face can do is held to the tree.</strong> A custom presenter is given only the tree and its actions, so it can do nothing the other doors cannot. Earlier work either allowed only a generated interface, or allowed a custom one and held it to nothing. This is also the least proven part. The rule comes from the platform the design grew in, Vili, where its build enforces it. In the protocol it is a property of what a presenter is given: an app's own client outside the face is held by nothing, and a server still decides what each reader may see.</li>
-    </ol>
+    <div class="kicker">6 · Your own interface</div>
+    <h2>Any interface you like, on the same scene</h2>
+    <p>The interfaces Libretto draws by itself are a floor, not a limit. Nothing in it stands between an app and an interface entirely of its own.</p>
+    <ul>
+      <li><strong>Change one part.</strong> Every interface is drawn by a presenter the app names: a renderer for each kind of node. Replace the renderer for a card, a list or an action, and keep the rest.</li>
+      <li><strong>Draw a whole scene your way,</strong> or write the whole interface in React or any other framework. It reads the scene as objects and calls its actions.</li>
+      <li><strong>The rules stay in one place.</strong> However it is drawn, an interface is given only the scene's state and actions, so a person can do nothing through it that a model or a program cannot.</li>
+    </ul>
+    <p>The <a href="showcase.html?app=order">showcase</a>'s Custom React door draws the shop's order as a paper receipt, from the same scene the generated app and the model read.</p>
   </div>
   <div class="side"><div class="stick">
     <div class="block">
-      <div class="label"><span>One action, every door</span><span>the same path</span></div>
-<pre><span class="c">face</span>       a button "Remove", greyed with the sentence when off
-<span class="c">terminal</span>   /items.remove 2
-<span class="c">MCP</span>        act { "path": ["items", "b7", "remove"] }
-<span class="c">WebMCP</span>     items.remove { "_id": "b7" }
-<span class="c">HTTP</span>       POST /orders/42   { "path": ["items", "b7", "remove"] }
-<span class="c">plain API</span>  POST /orders/42/items/b7/remove</pre>
+      <div class="label"><span>One part of your own</span><span>JavaScript</span></div>
+<pre><span class="kw">await</span> <span class="fn">mount</span>(main, app, {}, {
+    <span class="k">presenter</span>: {...webPresenter, <span class="k">card</span>: myCard},
+})</pre>
     </div>
-  </div></div>
-</section>
-
-<!-- Alternatives. -->
-<section class="row" id="alternatives">
-  <div class="prose">
-    <div class="kicker">8 · Alternatives considered</div>
-    <h2>What was weighed, and set aside</h2>
-    <h3>JSON Patch for differences</h3>
-    <p>RFC 6902 does much of this and is not used, for three reasons. It names an item of a list by its position alone, where a row here is named by its <code>id</code>, which holds while other rows come and go. It has no way to add text to a string, so a reply being written would be sent whole at every word. And it names a node by a JSON Pointer, one string with its own escapes, where a path here is a list of steps that needs none.</p>
-    <h3>A text notation for models</h3>
-    <p>A notation more compact than JSON, written for models, was built and dropped the same day: it was no smaller once measured, nothing could parse it, and a standard would have had to define it. Every reader reads JSON.</p>
-    <h3>A binary encoding</h3>
-    <p>CBOR and MessagePack were measured on real views of a game: JSON was the fastest wherever it was timed, and binary's saving in size went away once compressed. The data model is the standard and JSON its one required encoding; another encoding may be added later as a binding.</p>
-    <h3>A list of tools that follows the open scene</h3>
-    <p>Over the Model Context Protocol, a tool for each action of the scene a model has open would be the most natural. The protocol's newest revision forbids a list of tools that varies by connection, and hosts fix the list for a conversation, so fixed tools are the binding, and tools per action come from an app's map, which is the same for every caller.</p>
-    <h3>Sessions in the protocol</h3>
-    <p>A protocol-level session was set aside. Who a reader is, is its seat; state that lasts belongs to the app, kept for a seat or at an address; a live stream belongs to a binding; who is here is to be a named part of the tree. A session a server keeps for a connection would make a door that only one connection can open, which is the drift again.</p>
-  </div>
-  <div class="side"><div class="stick">
     <div class="block">
-      <div class="label"><span>A reply being written, as JSON Patch</span><span>sent at every word</span></div>
-<pre>{
-  <span class="k">"op"</span>: <span class="s">"replace"</span>,
-  <span class="k">"path"</span>: <span class="s">"/desk/lines/1/text"</span>,
-  <span class="k">"value"</span>: <span class="s">"It ships on the next working"</span>
+      <div class="label"><span>Or all of it</span><span>React</span></div>
+<pre><span class="kw">function</span> <span class="fn">Pay</span>({scene}) {
+    <span class="kw">return</span> &lt;button disabled={!!scene.pay.off}
+        onClick={() =&gt; scene.<span class="fn">pay</span>()}&gt;
+        Pay {scene.order.total}
+    &lt;/button&gt;
 }</pre>
     </div>
-    <div class="block">
-      <div class="label"><span>The same, here</span><span>one word</span></div>
-<pre>{
-  <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"lines"</span>, <span class="s">"l2"</span>, <span class="s">"text"</span>],
-  <span class="k">"append"</span>: <span class="s">" day."</span>
-}</pre>
-    </div>
-    <p>The row is named by its <code>id</code>, so a line put in front of it does not move what the change names.</p>
+    <p>Either way, <code>pay</code> is the same action, off for the same reason, that every other door sees.</p>
   </div></div>
 </section>
 
-<!-- Limits and what readers will push on. -->
-<section class="row">
+<!-- Where it stops. -->
+<section class="row" id="limits">
   <div class="prose">
-    <div class="kicker">9 · Where it stops</div>
+    <div class="kicker">7 · Where it stops</div>
     <h2>What a reader will push on</h2>
     <ul>
-      <li><strong>An ordered map in JSON.</strong> JSON leaves the order of an object's members to the reader; this protocol does not, since a face draws a group in the app's order. Most parsers keep the order. One kind of key, a key that reads as a whole number, has no place to keep, so a reader that holds a group as its language's plain map still conforms.</li>
-      <li><strong>Rich interaction.</strong> Dragging, a canvas, a game's world in motion: a tree of state and actions does not describe them, and the protocol does not pretend to. Such a part can still offer its actions through the tree, so a model and a program can play where a person drags.</li>
-      <li><strong>One implementation, in one platform.</strong> The design was worked out in Vili's engine. That is why a reference library was written from the specification's text alone, by a builder who had not seen how it was designed, with an example app that is not Vili's; and why Vili is taking the library as a dependency in place of its own code.</li>
-      <li><strong>Everything looking alike.</strong> One model drawn for people once made every app look alike, and people did not like it. Here the default face is only the floor: an app draws the scenes it cares about its own way.</li>
+      <li><strong>An ordered map in JSON.</strong> JSON leaves the order of an object's members to the reader; this protocol does not, since an interface draws a group in the app's order. Most parsers keep it (<a href="spec.html#43-order">spec 4.3</a>).</li>
+      <li><strong>Rich interaction.</strong> Dragging, a canvas, a game's world in motion: a tree of state and actions does not describe them. Such a part can still offer its actions through the tree, so a model and a program take the same move a person makes.</li>
     </ul>
   </div>
-  <div class="side"><div class="stick">
-    <div class="block">
-      <div class="label"><span>Where the protocol stops, honestly</span><span>a game</span></div>
-<pre>{
-  <span class="k">"board"</span>: {
-    <span class="m">"$": "example.board"</span>,
-    <span class="k">"cells"</span>: [ … ]
-  },
-  <span class="k">"move"</span>: {
-    <span class="m">"$": "action"</span>,
-    <span class="k">"input"</span>: {
-      <span class="k">"properties"</span>: {
-        <span class="k">"from"</span>: { … },
-        <span class="k">"to"</span>: { … }
-      }
-    }
-  }
-}</pre>
-    </div>
-    <p>A person drags a piece on a canvas the app draws; a model and a program take the same <code>move</code>.</p>
-  </div></div>
 </section>
 
 <!-- Status. -->
 <section class="row" id="status">
   <div class="prose">
-    <div class="kicker">10 · Status</div>
+    <div class="kicker">8 · Status</div>
     <h2>Status</h2>
-    <p>A working draft, version 0, with three bindings written as drafts, a reference library with no dependency, written to run in a browser, in Node and in a bare JavaScript engine and so far tried in the first two, and two example apps. Nothing is stable.</p>
-    <p><a href="spec.html">The specification</a> · <a href="spec.html?doc=bindings/http.md">HTTP</a> · <a href="spec.html?doc=bindings/mcp.md">The Model Context Protocol</a> · <a href="spec.html?doc=bindings/webmcp.md">WebMCP</a> · <a href="showcase.html">The showcase</a></p>
+    <p>A working draft, version 0, with five bindings, a reference library in TypeScript that runs in a browser and in Node, and three example apps. Nothing is stable.</p>
+    <p><a href="spec.html">The specification</a> · <a href="library.html">The SDK</a> · <a href="showcase.html">The showcase</a></p>
   </div>
-  <div class="side"><div class="stick">
-    <div class="block">
-      <div class="label"><span>Try it</span><span>shell</span></div>
-<pre><span class="c"># every door, in one page</span>
-node node/site.ts
-
-<span class="c"># the shop in a terminal</span>
-node node/cli.ts examples/shop/app.ts engage tui
-
-<span class="c"># the shop over HTML, REST, MCP and messages</span>
-node examples/server.js examples/shop/app.ts</pre>
-    </div>
-  </div></div>
 </section>
 
 </body>
