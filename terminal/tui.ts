@@ -538,16 +538,21 @@ export class Tui<Context> {
     const talkLines = (tab: Tab, tabs: Tab[], size: number, paneHeight = pageSize): Line[] => {
       const clip = (text: string) => Array.from(clean(text)).slice(0, size).join('');
       const title = tabs.length === 1 ? tab.title : tabs.map(each => each === tab ? '[' + each.title + ']' : each.title).join(' · ');
-      const head = wrap(title, size).slice(0, Math.max(1, paneHeight - 3));
+      const focused = !this.confirming && this.location === undefined && this.selected === tab.composer;
+      const composer = tab.pane.composer(size, Math.max(1, Math.min(3, paneHeight - 3)), focused, this.active === tab && this.composing);
+      const rule = { text: '─'.repeat(size) };
+      if (paneHeight <= 2) return paneHeight === 1 ? composer : [rule, ...composer];
+      const available = paneHeight - composer.length - 1;
+      const head = wrap(title, size).slice(0, Math.max(1, available - 1));
       const extras = rows(tab.extras, size);
       const say = tab.node.say;
       const reason = tab.node.error ?? (tab.node.open === false ? 'This talk has ended.' :
         isObject(say) ? say.off : 'Read-only');
       if (typeof reason === 'string') extras.push(...wrap(reason, size));
-      const extraHeight = Math.min(extras.length, Math.max(0, Math.floor((paneHeight - head.length - 1) / 2)));
-      const transcript = tab.pane.transcript(tab, size, Math.max(1, paneHeight - head.length - extraHeight - 1));
-      const composer = tab.pane.composer(size, !this.confirming && this.location === undefined && this.selected === tab.composer, this.active === tab && this.composing);
-      return [...head, ...transcript.map(text => ({ text: clip(text) })), ...viewport(extras, extraHeight, 'extras:' + JSON.stringify(tab.path)), composer];
+      const extraHeight = Math.min(extras.length, Math.floor((available - head.length) / 2));
+      const transcriptHeight = available - head.length - extraHeight;
+      const transcript = transcriptHeight ? tab.pane.transcript(tab, size, transcriptHeight) : [];
+      return [...head, ...transcript.map(text => ({ text: clip(text) })), ...viewport(extras, extraHeight, 'extras:' + JSON.stringify(tab.path)), rule, ...composer];
     };
 
     const joinPanes = (left: Line[], right: Line[], leftWidth: number): Line[] => {
@@ -569,7 +574,7 @@ export class Tui<Context> {
       const active = !!this.active && tab.path.every((step, i) => step === this.active!.path[i]);
       if (!split.main.length || size < 52 && active) return talkLines(tab, split.tabs, size);
       if (size < 52) return rows(split.main, size);
-      const leftWidth = Math.round((size - 3) * 0.75);
+      const leftWidth = Math.round((size - 3) * 0.4);
       const right = talkLines(tab, split.tabs, size - leftWidth - 3);
       const left = viewport(rows(split.main, leftWidth), pageSize, 'main:' + split.group);
       return joinPanes(left, right, leftWidth);
@@ -600,7 +605,7 @@ export class Tui<Context> {
       '*                 Required field.',
       '[ Add an item ]   Enter runs the action. A disabled action shows its reason.',
       'Confirm? [y/N]    y confirms. n, Enter or Esc cancels.',
-      'Message [│]       Type a message and press Enter to send.',
+      'Below the rule    Type a message and press Enter to send.',
       '',
       'Editing',
       '← / →, Home / End    Move the cursor in text.',
@@ -650,13 +655,13 @@ export class Tui<Context> {
     const root = this.rows.length === 1 ? this.rows[0]?.split : undefined;
     let frame: Line[];
     if (root && columns >= 52) {
-      const leftWidth = Math.round((columns - 3) * 0.75);
+      const leftWidth = Math.round((columns - 3) * 0.4);
       const tab = root.tabs.find(each => each.key === this.visibleTabs.get(root.group)) ?? root.tabs[0]!;
       frame = joinPanes(scenePane(root.main, leftWidth, 'main:' + root.group),
         talkLines(tab, root.tabs, columns - leftWidth - 3, height), leftWidth);
     } else if (columns < 52 && this.active && !this.help && !this.confirming && this.location === undefined) {
-      frame = talkLines(this.active, this.tabs.filter(tab => tab.group === this.active!.group), columns, height);
-      if (this.message) frame[height - 2] = { text: Array.from(clean(this.message)).slice(0, columns).join('') };
+      frame = talkLines(this.active, this.tabs.filter(tab => tab.group === this.active!.group), columns, height - Number(!!this.message));
+      if (this.message) frame.unshift({ text: Array.from(clean(this.message)).slice(0, columns).join('') });
     } else frame = scenePane(this.rows, columns, '');
     return frame.map(line => {
       if (paint) return paint(line);

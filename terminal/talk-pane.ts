@@ -54,8 +54,11 @@ export class TalkPane {
       const speaker = line.own ? 'You' : typeof line.speaker === 'string' ? line.speaker : 'Notice';
       const suffix = line.status === 'writing' ? ' …' : line.status === 'cut' || line.status === 'failed'
         ? ' (' + line.status + (line.reason ? ': ' + line.reason : '') + ')' : '';
-      const label = speaker + (line.ai ? ' [AI]' : '') + (line.only ? ' (to ' + line.only + ')' : '') + '> ';
-      const paragraphs = (label + (typeof line.text === 'string' ? line.text : '') + suffix).split('\n');
+      const name = speaker + (line.ai ? ' [AI]' : '') + (line.only ? ' (to ' + line.only + ')' : '');
+      const label = line.own ? '< ' + name : name + ' >';
+      const body = (typeof line.text === 'string' ? line.text : '') + suffix;
+      const paragraphs = [label, ...body.split('\n')];
+      if (i) fragments.push({ id, column: -1, text: '' });
       let column = 0;
       for (const paragraph of paragraphs) {
         const chars = Array.from(clean(paragraph));
@@ -66,7 +69,9 @@ export class TalkPane {
             const space = chars.slice(start, end).lastIndexOf(' ');
             if (space > 0) end = start + space + 1;
           }
-          fragments.push({ id, column: column + start, text: chars.slice(start, end).join('') });
+          const text = chars.slice(start, end).join('').trimEnd();
+          const pad = line.own ? ' '.repeat(width - Array.from(text).length) : '';
+          fragments.push({ id, column: column + start, text: pad + text });
           start = end;
         }
         column += chars.length + 1;
@@ -108,13 +113,20 @@ export class TalkPane {
     this.cursor = next.cursor;
   }
 
-  composer(width: number, focused: boolean, editing: boolean): Line {
+  composer(width: number, maxRows: number, focused: boolean, editing: boolean): Line[] {
     const chars = Array.from(this.draft);
-    const prefix = width >= 16 ? 'Message  ' : '> ';
     if (editing) chars.splice(this.cursor, 0, '│');
-    const space = Math.max(1, width - prefix.length - 2);
-    const from = Math.max(0, this.cursor - space + 1);
-    const text = (prefix + '[' + chars.slice(from, from + space).join('') + ']').slice(0, width);
-    return focused ? { text, focused, selection: { start: 0, end: Array.from(text).length } } : { text };
+    const count = Math.max(1, Math.ceil(chars.length / width));
+    const cursorRow = Math.min(count - 1, Math.floor(this.cursor / width));
+    const first = Math.max(0, Math.min(count - maxRows, cursorRow - maxRows + 1));
+    const out: Line[] = [];
+    for (let row = first; row < Math.min(count, first + maxRows); row++) {
+      const text = chars.slice(row * width, (row + 1) * width).join('');
+      if (focused && row === cursorRow) {
+        const col = Math.min(this.cursor - row * width, Math.max(0, Array.from(text).length - 1));
+        out.push({ text: text || ' ', focused: true, selection: { start: col, end: col + 1 } });
+      } else out.push({ text });
+    }
+    return out;
   }
 }
