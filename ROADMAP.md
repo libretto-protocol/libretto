@@ -5,7 +5,6 @@ that is done leaves it; the history says when.
 
 ## Mail and a live game
 
-- Generalize `talk.say` and the composers for additional arguments, wrapping and multiline editing (decision 31).
 - Build the in-memory mail example (decision 33) with three seeded threads. Support read, reply, new mail,
   simulated send, save and resume draft, and archive. Walk through the workflows in the native TUI, default
   browser presenter and server-rendered HTML.

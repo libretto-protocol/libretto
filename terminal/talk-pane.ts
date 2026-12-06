@@ -23,6 +23,7 @@ type Fragment = { id: string; column: number; text: string };
 
 /** A draft and a reading position belong to one talk, across watch updates and tab changes. */
 export class TalkPane {
+  body: { text: string } | undefined;
   draft = '';
   cursor = 0;
   private anchor: Fragment | undefined;
@@ -116,14 +117,22 @@ export class TalkPane {
   composer(width: number, maxRows: number, focused: boolean, editing: boolean): Line[] {
     const chars = Array.from(this.draft);
     if (editing) chars.splice(this.cursor, 0, '│');
-    const count = Math.max(1, Math.ceil(chars.length / width));
-    const cursorRow = Math.min(count - 1, Math.floor(this.cursor / width));
+    const rows = [''];
+    let cursorRow = 0, cursorCol = 0, col = 0;
+    for (let i = 0; i <= chars.length; i++) {
+      const char = chars[i];
+      if (col === width && char !== '\n' && char !== undefined) { rows.push(''); col = 0; }
+      if (i === this.cursor) { cursorRow = rows.length - 1; cursorCol = col; }
+      if (char === '\n') { rows.push(''); col = 0; }
+      else if (char !== undefined) { rows[rows.length - 1] += char; col++; }
+    }
+    const count = rows.length;
     const first = Math.max(0, Math.min(count - maxRows, cursorRow - maxRows + 1));
     const out: Line[] = [];
     for (let row = first; row < Math.min(count, first + maxRows); row++) {
-      const text = chars.slice(row * width, (row + 1) * width).join('');
+      const text = rows[row]!;
       if (focused && row === cursorRow) {
-        const col = Math.min(this.cursor - row * width, Math.max(0, Array.from(text).length - 1));
+        const col = Math.min(cursorCol, Math.max(0, Array.from(text).length - 1));
         out.push({ text: text || ' ', focused: true, selection: { start: col, end: col + 1 } });
       } else out.push({ text });
     }

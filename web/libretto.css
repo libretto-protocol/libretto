@@ -80,3 +80,6 @@
 [data-kind="sidebar"] > ul > li { flex: none; }
 [data-kind="sidebar"][data-beside] > ul { flex-direction: column; }
 [data-kind="talk"] h3 { margin: 0 0 .5rem; }
+
+[data-kind="talk"] textarea[data-composer] { field-sizing: content; min-height: 2em; max-height: 7em; overflow-y: auto; }
+[data-kind="talk"] [data-kind="text"] { white-space: pre-wrap; }

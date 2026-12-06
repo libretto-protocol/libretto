@@ -36,7 +36,7 @@ export function formInput(action: JsonGroup, fields: URLSearchParams): JsonGroup
   for (const key of fields.keys()) {
     if (key !== 'action' && key !== 'at' && !allowed.has(key)) throw new Error('Unknown form field: ' + key);
   }
-  for (const { name, schema } of args) {
+  for (const { name, schema, required } of args) {
     const values = fields.getAll('arg.' + name);
     if (values.length > 1) throw new Error('Give ' + name + ' once.');
     const raw = values[0];
@@ -46,7 +46,7 @@ export function formInput(action: JsonGroup, fields: URLSearchParams): JsonGroup
       if (!Number.isInteger(index) || String(index) !== raw || choices[index] === undefined) throw new Error('Choose a listed value for ' + name + '.');
       input.push([name, choices[index]]);
     } else if (!choices && schema.type === 'boolean') input.push([name, raw === 'on']);
-    else if (raw !== undefined && raw !== '') {
+    else if (raw !== undefined && (raw !== '' || required && schema.type === 'string')) {
       let value: Json = raw;
       if (schema.type === 'number' || schema.type === 'integer') {
         if (raw.trim() === '' || !Number.isFinite(Number(raw))) throw new Error('Enter a number for ' + name + '.');
@@ -60,7 +60,7 @@ export function formInput(action: JsonGroup, fields: URLSearchParams): JsonGroup
   return Object.fromEntries(input);
 }
 
-function control(name: string, schema: Schema, required: boolean, value: Json | undefined, fields?: URLSearchParams): string {
+function control(name: string, schema: Schema, required: boolean, value: Json | undefined, fields?: URLSearchParams, multiline = false): string {
   const common = attr('name', 'arg.' + name);
   const raw = fields?.get('arg.' + name);
   const choices = choiceList(schema);
@@ -72,6 +72,7 @@ function control(name: string, schema: Schema, required: boolean, value: Json | 
   if (schema.type === 'boolean') return '<input type="checkbox"' + common + ((fields ? raw === 'on' : value === true) ? ' checked' : '') + '>';
   const shown = fields ? raw ?? '' : valueText(value);
   const attrs = common + (required ? ' required' : '');
+  if (multiline) return '<textarea rows="1" data-composer="multiline"' + attrs + '>' + escapeHTML(shown) + '</textarea>';
   if (complex(schema)) return '<textarea' + attrs + '>' + escapeHTML(shown) + '</textarea>';
   const numeric = schema.type === 'number' || schema.type === 'integer';
   return '<input' + attrs + attr('type', numeric ? 'number' : 'text') + attr('value', shown) +
@@ -84,7 +85,9 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
   recall?: (path: Path, schema: Json | undefined) => JsonGroup | undefined): HTMLPage {
   const note = (kind: string, text?: string) => text === undefined ? '' : '<small data-kind="' + kind + '">' + escapeHTML(text) + '</small>';
   function form(action: JsonGroup, path: Path, liveValue?: Json): string {
-    const label = escapeHTML(stringOf(action.title) ?? String(path.at(-1) ?? ''));
+    const parent = path.at(-1) === 'say' ? at(scene.tree, path.slice(0, -1)) : undefined;
+    const composer = isObject(parent) && parent.$ === 'talk';
+    const label = escapeHTML(stringOf(action.title) ?? (composer ? 'Send' : String(path.at(-1) ?? '')));
     const named = JSON.stringify(path);
     const feedback = sent && JSON.stringify(sent.path) === named ? sent : undefined;
     const args = argumentsOf(action.input);
@@ -95,7 +98,7 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
       return Object.hasOwn(saved, name) ? saved[name] : undefined;
     }
     const controls = args.map(({ name, schema, required }) => '<label><span>' + escapeHTML(stringOf(schema.title) ?? name) + '</span>' +
-      control(name, schema, required, initial(name, schema), feedback?.fields) +
+      control(name, schema, required, initial(name, schema), feedback?.fields, composer && parent.multiline === true && name === 'line') +
       note('issue', stringOf(feedback?.refusal.issues && Object.hasOwn(feedback.refusal.issues, name) ? feedback.refusal.issues[name] : undefined)) + '</label>').join('');
     return '<form method="post"' + attr('action', href(address)) + ' data-kind="action"' + attr('title', stringOf(action.description)) + '>' +
       '<input type="hidden" name="action"' + attr('value', named) + '><input type="hidden" name="at"' + attr('value', scene.version) + '>' +
@@ -154,7 +157,7 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
           '><span data-kind="speaker">' + escapeHTML(stringOf(line.speaker) ?? '') + '</span>' + note('only', stringOf(line.only)) +
           '<span data-kind="text">' + escapeHTML(stringOf(line.text) ?? '') + '</span>' + note('reason', stringOf(line.reason)) + '</li>').join('') +
         '</ol>' + note('error', stringOf(node.error)) + (node.open === false ? note('ended', 'The talk has ended.') : '') +
-        keysOf(node).filter(k => !['title', 'lines', 'open', 'error'].includes(k)).map(k => draw(get(node, k)!, [...path, k])).join('') + '</section>';
+        keysOf(node).filter(k => !['title', 'lines', 'open', 'error', 'multiline'].includes(k)).map(k => draw(get(node, k)!, [...path, k])).join('') + '</section>';
     }
     const sidebars: { key: string; node: JsonGroup }[] = [];
     let content = '<dl data-kind="group">' + keysOf(node).map(k => {

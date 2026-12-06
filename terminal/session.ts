@@ -243,6 +243,12 @@ export class Session<Context> {
       if (this.focused.node.open === false || !isObject(say) || say.$ !== 'action' || typeof say.off === 'string') {
         return this.edges.say(isObject(say) && typeof say.off === 'string' ? say.off : 'This talk is read-only.');
       }
+      const properties = isObject(say.input) && isObject(say.input.properties) ? say.input.properties : {};
+      if (Object.keys(properties).some(name => name !== 'line')) {
+        const parsed = ask('/say ' + line, { say });
+        if ('problem' in parsed) return this.edges.say(parsed.problem);
+        if ('act' in parsed) return this.act([...this.focused.path, 'say'], parsed.input, say.effect === 'destroy');
+      }
       return this.act([...this.focused.path, 'say'], { line }, say.effect === 'destroy');
     }
     if ('say' in asked) return this.edges.say(this.style('refusal', 'A line here starts with / for a command or : for the terminal. :help lists them.'));

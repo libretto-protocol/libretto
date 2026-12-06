@@ -29,6 +29,7 @@ export async function runTui<Context>(app: SessionApp<Context>, context: Context
     stdout.write('\x1b[?7h\x1b[?25h\x1b[?1049l');
   };
   const press = (text: string | undefined, key: Key) => {
+    if (key.sequence === '\x1b[13;5u' || key.sequence === '\x1b[27;5;13~') { void tui.key({ name: 'send' }); return; }
     if (tui.editing) {
       // Some terminals encode modified Backspace with CSI-u. Readline leaves its name unset.
       const backspace = /^\x1b\[(?:127|8);([56])u$/.exec(key.sequence ?? '');

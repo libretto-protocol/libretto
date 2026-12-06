@@ -12,6 +12,7 @@ export function deletionKey(name: string, shift: boolean): string | undefined {
 export function editLine(text: string, cursor: number, key: TuiKey, replace = false): { text: string; cursor: number } {
   const chars = Array.from(text);
   switch (key.name) {
+    case 'newline': chars.splice(cursor++, 0, '\n'); break;
     case 'left': cursor = Math.max(0, cursor - 1); break;
     case 'right': cursor = Math.min(chars.length, cursor + 1); break;
     case 'home': cursor = 0; break;

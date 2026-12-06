@@ -593,7 +593,8 @@ A conversation: lines said, and the actions by which a seat takes part.
 | --- | --- |
 | `lines` | A list of rows, each a line (below). Always there. |
 | `open` | `false` once the talk has ended: no line can be said in it and none is coming. Absent or `true` otherwise. |
-| `say` | An action that says a line. Its `input` has one argument, `line`, a string. Absent where this seat cannot speak here at all. |
+| `multiline` | Optional boolean. When true, Enter starts a paragraph and a Send control submits the composer. Ordinary chat sends on Enter. |
+| `say` | An action that says a line. Its `input` requires a string named `line` and MAY declare additional arguments. Absent where this seat cannot speak here at all. |
 | `cards` | A list of `card` parts waiting for this seat's answer. |
 | `error` | Why the talk has stopped, as a sentence, where it stopped on a failure that left no line. Absent otherwise. |
 

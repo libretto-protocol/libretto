@@ -36,10 +36,24 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
     } else if (isObject(node) && node.$ === 'talk') {
       const extras: Row[] = [];
       for (const key of keysOf(node)) {
-        if (!['title', 'lines', 'open', 'say', 'error'].includes(key)) visit(extras, get(node, key)!, [...path, key], key, 0);
+        if (!['title', 'lines', 'open', 'say', 'error', 'multiline'].includes(key)) visit(extras, get(node, key)!, [...path, key], key, 0);
       }
       const composer: Control = { path: [...path, 'say'], node: isObject(node.say) ? node.say : {}, label: 'Message', indent: '', fields: [] };
-      const talk = { key: label, path, node, title: typeof node.title === 'string' ? node.title : linkLabel(label), extras, composer, pane: paneFor(path) };
+      const pane = paneFor(path);
+      if (isObject(node.say)) {
+        const fields = fieldsFor(node.say, composer.path);
+        const body = fields.find(field => field.name === 'line');
+        if (body && pane.body !== body) {
+          pane.body = body;
+          pane.draft = body.text;
+          pane.cursor = Array.from(body.text).length;
+        }
+        if (node.multiline === true || fields.some(field => field.name !== 'line')) {
+          const label = typeof node.say.title === 'string' ? node.say.title : 'Send';
+          extras.push({ text: '[ ' + label + ' ]', control: { ...composer, label, fields: fields.filter(field => field !== body) } });
+        }
+      }
+      const talk = { key: label, path, node, title: typeof node.title === 'string' ? node.title : linkLabel(label), extras, composer, pane };
       tabs.push(talk);
       rows.push({ path, text: '', talk });
     } else if (isList(node) || isObject(node)) {
@@ -236,7 +250,7 @@ export class Tui<Context> {
       if (!this.active) this.leaveTalk();
     }
     const controls = this.controls();
-    const current = controls.find(item => id(item) === id(this.selected));
+    const current = controls.find(item => id(item) === id(this.selected) && item.label === previous?.label);
     if (!current || !previous || !same(previous.node, current.node)) {
       if (this.edit || this.confirming) this.message = 'This action changed. Choose it again.';
       this.edit = undefined;
@@ -296,11 +310,17 @@ export class Tui<Context> {
       this.message = isObject(say) && typeof say.off === 'string' ? say.off : 'This talk is read-only.';
       return;
     }
-    if (!tab.pane.draft.trim()) return;
+    if (!tab.pane.body) return;
     if (say.effect === 'destroy' && !confirmed) { this.composing = false; this.confirming = true; return; }
-    const field: Field = { name: 'line', label: 'Message', schema: { type: 'string' }, required: true, choices: [], text: tab.pane.draft };
-    if (await this.submit({ ...tab.composer, fields: [field] })) {
-      tab.pane.draft = ''; tab.pane.cursor = 0; tab.pane.follow(); this.message = '';
+    const field = tab.pane.body;
+    field.text = tab.pane.draft;
+    const fields = this.fieldsFor(say, tab.composer.path);
+    if (await this.submit({ ...tab.composer, fields })) {
+      for (const initial of fieldsOf(say)) {
+        const field = fields.find(item => item.name === initial.name);
+        if (field) field.text = initial.text;
+      }
+      tab.pane.draft = field.text; tab.pane.cursor = 0; tab.pane.follow(); this.message = '';
     }
   }
 
@@ -325,7 +345,7 @@ export class Tui<Context> {
   }
 
   private async submit(control: Control): Promise<boolean> {
-    const input = Object.fromEntries(control.fields.filter(f => f.text !== '').map(f => {
+    const input = Object.fromEntries(control.fields.filter(f => f.text !== '' || f.required && f.schema.type === 'string').map(f => {
       const choice = f.choices.find(item => display(item) === f.text);
       if (choice !== undefined) return [f.name, choice];
       if (f.schema.type === 'object' || f.schema.type === 'array') {
@@ -370,6 +390,7 @@ export class Tui<Context> {
       this.edit = { field, before: field.text, cursor: field.checklist ? 0 : Array.from(field.text).length, replace: true };
       return;
     }
+    if (this.active && id(control) === id(this.active.composer)) return this.sendMessage(this.active);
     if (control.node.effect === 'destroy') {
       this.confirming = true;
       return;
@@ -452,7 +473,8 @@ export class Tui<Context> {
         this.active.pane.scroll(key.name.endsWith('up') ? -1 : 1, key.name.startsWith('page'));
       } else if (this.active && this.composing) {
         if (key.name === 'escape') this.composing = false;
-        else if (key.name === 'enter') await this.sendMessage(this.active);
+        else if (key.name === 'enter' && this.active.node.multiline === true) this.active.pane.edit({ name: 'newline' });
+        else if (key.name === 'enter' || key.name === 'send') await this.sendMessage(this.active);
         else if (key.name === 'tab') { this.composing = false; this.moveAcross(key.shift ? -1 : 1, true); }
         else this.active.pane.edit(key);
       } else if (this.edit) {
@@ -471,7 +493,7 @@ export class Tui<Context> {
       } else if (this.confirming) {
         if (key.text?.toLowerCase() === 'y' && this.selected) {
           this.confirming = false;
-          if (this.active && this.selected === this.active.composer) {
+          if (this.active && id(this.selected) === id(this.active.composer)) {
             this.composing = true;
             await this.sendMessage(this.active, true);
           } else await this.submit(this.selected);
@@ -685,7 +707,7 @@ export class Tui<Context> {
       '*                 Required field.',
       '[ Add an item ]   Enter runs the action. A disabled action shows its reason.',
       'Confirm? [y/N]    y confirms. n, Enter or Esc cancels.',
-      'Below the rule    Type a message and press Enter to send.',
+      'Below the rule    Enter sends chat or adds a paragraph in multiline talks.',
       '',
       'Editing',
       '← / →, Home / End    Move the cursor in text.',
@@ -698,7 +720,7 @@ export class Tui<Context> {
       '← h / → l         Move between fields and the action button',
       't / T             Cycle forward / back through talks and the scene',
       'Ctrl+T            Cycle while typing, where the terminal forwards it',
-      'In a talk         Enter sends. Esc keeps the draft and ends typing.',
+      'In a talk         Tab visits the fields and Send. Esc leaves the draft.',
       '↑ / ↓, Ctrl+K/J   Scroll one transcript line while typing',
       'Page Up / Down    Scroll one page',
       'Esc               Cancel a field edit or go back',

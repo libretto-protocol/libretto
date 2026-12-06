@@ -22,7 +22,7 @@
  * the input's arguments) takes the action at that path, `data-set` sets a field, and `data-to` opens a link. A
  * renderer that draws its own controls uses the same attributes.
  */
-import { at } from '../src/path.ts';
+import { at as nodeAt } from '../src/path.ts';
 import { apply } from '../src/apply.ts';
 import { argumentsOf, linkLabel, schemaOf, type Schema } from '../src/presenter.ts';
 import { get, isList, isObject, keysOf, kindOf, partName } from '../src/json.ts';
@@ -164,7 +164,7 @@ function controlOf(name: string, schema: Schema, required: boolean, liveValue?: 
 function valueOf(control: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement): Json | undefined {
   const type = control.getAttribute('data-type');
   if (type === 'boolean') return (control as HTMLInputElement).checked;
-  if (control.value === '') return undefined;
+  if (control.value === '' && !(control.required && type === 'string') && !(control instanceof HTMLTextAreaElement && control.required)) return undefined;
   return type === 'number' || type === 'integer' ? Number(control.value) : control.value;
 }
 
@@ -251,7 +251,9 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
     action: (node, at) => {
       const action = node as JsonGroup;
       const path = pathText(at.path);
-      const label = labelOf(action, at.key);
+      const parent = at.path.at(-1) === 'say' ? nodeAt(tree, at.path.slice(0, -1)) : undefined;
+      const composer = isObject(parent) && parent.$ === 'talk';
+      const label = labelOf(action, composer ? 'Send' : at.key);
       const off = typeof action.off === 'string' || !at.acts || pending.has(path);
       const common = { 'data-act': path, 'data-effect': typeof action.effect === 'string' ? action.effect : undefined, title: typeof action.description === 'string' ? action.description : undefined };
       const args = argumentsOf(action.input);
@@ -264,7 +266,9 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
         const issue = issueOf(at.path, name);
         fields.append(h('label', { 'data-key': name },
           h('span', {}, typeof schema.title === 'string' ? schema.title : name),
-          controlOf(name, schema, required),
+          composer && name === 'line' && schema.type === 'string'
+            ? h('textarea', { name, required, rows: '1', 'data-composer': parent.multiline === true ? 'multiline' : 'chat' }, typeof schema.default === 'string' ? schema.default : '')
+            : controlOf(name, schema, required),
           issue === undefined ? undefined : h('small', kindAttribute('issue'), issue)));
       }
       fields.append(h('button', { type: 'submit' }, label));
@@ -320,7 +324,7 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
       if (isList(talk.cards)) section.append(at.draw(talk.cards, 'cards', 'cards'));
       const say = get(talk, 'say');
       if (say !== undefined) section.append(at.draw(say, 'say', 'say'));
-      const rest = keysOf(talk).filter(key => !['title', 'lines', 'open', 'say', 'cards', 'error'].includes(key));
+      const rest = keysOf(talk).filter(key => !['title', 'lines', 'open', 'say', 'cards', 'error', 'multiline'].includes(key));
       for (const key of rest) section.append(h('div', { 'data-key': key }, h('span', {}, key), at.draw(get(talk, key) as Json, key, key)));
       return section;
     },
@@ -396,7 +400,7 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
   const take = async (path: Path, input?: JsonGroup, form?: HTMLFormElement): Promise<void> => {
     if (options.act === undefined) return;
     const key = pathText(path);
-    const isComposer = form !== undefined && path.at(-1) === 'say' && partName(at(tree, path.slice(0, -1)) ?? null) === 'talk';
+    const isComposer = form !== undefined && path.at(-1) === 'say' && partName(nodeAt(tree, path.slice(0, -1)) ?? null) === 'talk';
     pending.add(key);
     redraw();
     try {
@@ -454,6 +458,14 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
     if (control === null || path === undefined || !isControl(control)) return;
     void take(path, { value: valueOf(control) ?? null });
   };
+  const composerKey = (event: KeyboardEvent): void => {
+    const field = event.target;
+    if (!(field instanceof HTMLTextAreaElement) || !field.dataset.composer || event.isComposing || event.key !== 'Enter') return;
+    if (field.dataset.composer === 'multiline' && !event.ctrlKey) return;
+    event.preventDefault();
+    field.form?.requestSubmit();
+  };
+  element.addEventListener('keydown', composerKey);
   element.addEventListener('click', onClick);
   element.addEventListener('submit', onSubmit);
   element.addEventListener('change', onChange);
@@ -471,6 +483,7 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
       redraw();
     },
     destroy() {
+      element.removeEventListener('keydown', composerKey);
       element.removeEventListener('click', onClick);
       element.removeEventListener('submit', onSubmit);
       element.removeEventListener('change', onChange);

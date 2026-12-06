@@ -495,7 +495,7 @@ export const talkControls: TerminalPresenter = p => {
   const say = get(node, 'say');
   if (get(node, 'open') === false) out.push(`  ${p.style('dim', 'The talk has ended.')}`);
   else if (isAction(say)) out.push(...p.draw('say', say, [...p.path, 'say']).map(line => `  ${line}`));
-  for (const name of keysOf(node).filter(each => ['lines', 'say', 'cards', 'open', 'error', 'title'].indexOf(each) < 0)) out.push(...p.draw(name, get(node, name), [...p.path, name]).map(line => `  ${line}`));
+  for (const name of keysOf(node).filter(each => ['lines', 'say', 'cards', 'open', 'error', 'title', 'multiline'].indexOf(each) < 0)) out.push(...p.draw(name, get(node, name), [...p.path, name]).map(line => `  ${line}`));
   const error = get(node, 'error');
   if (typeof error === 'string') out.push(`  ${p.style('refusal', error)}`);
   return out;
