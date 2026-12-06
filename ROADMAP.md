@@ -32,4 +32,13 @@ that is done leaves it; the history says when.
   notices; until then a page rereads on focus, or as often as it chooses.
 - **An integer type for TypeScript inputs:** `number` lets `1.5` pass.
 - **The generator on TypeScript 7's own API,** once one exists.
+- **The benchmark:** does a model do better with a scene's state, actions and reasons for an action being off, than
+  with a tool for each endpoint, or than through a browser? Nobody has measured it, and the answer is to be published
+  either way. A plan in the old API's terms is at `git show 6496db3:measure/benchmark.md`.
+- **WebMCP:** the draft's own sentences for its hints, asking before a `destroy` action in a browser that has WebMCP,
+  and the browser's own agent using the page.
+- **The MCP binding over HTTP:** authorization, and trials in more hosts than the one tried once.
+- **The terminal** (noted 4 December 2026, not rechecked since): an argument left out is not asked for, and a choice
+  is not listed when its command is typed bare.
+- **A public name, and a media type** once the name is settled.
 - **Choosing HTTP methods per action** (`DELETE` for `effect: 'destroy'`), which only the app could make REST.

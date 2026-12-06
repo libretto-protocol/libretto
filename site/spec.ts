@@ -11,7 +11,6 @@ const DOCUMENTS: ReadonlyArray<readonly [string, string]> = [
   ['bindings/mcp.md', 'Over the Model Context Protocol'],
   ['bindings/webmcp.md', 'Over WebMCP'],
   ['open-questions.md', 'Decisions and open questions'],
-  ['findings.md', 'Findings from the library'],
 ];
 const SHOWN = new Set(DOCUMENTS.map(([path]) => path));
 

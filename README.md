@@ -9,9 +9,8 @@ The design comes from Vili, a platform of apps, in whose engine it was worked ou
 **Status: working draft, version 0.** Nothing is stable. A reference library, version 0.1.0, is written from the spec's text, with three example apps: a to-do list, a shop, and the shop drawn by a React client.
 
 - [spec.md](spec.md): the data model, its JSON encoding, differences, the requests, and the parts that mean the same in every app.
-- [open-questions.md](open-questions.md): what is decided, what was adopted, what is left for a later version, and the work still to do.
-- [findings.md](findings.md): every place where the spec's text was not enough to build from, and what the library does meanwhile.
-- [library-requirements.md](library-requirements.md): what the first adopter needs of the library.
+- [open-questions.md](open-questions.md): what is decided, what was adopted, and what is left for a later version.
+- [ROADMAP.md](ROADMAP.md): the work still to do, in order, and what waits.
 
 - [bindings/http.md](bindings/http.md): how the requests travel over HTTP, over a port or a Unix domain socket, with a live stream of a scene's changes.
 - [bindings/webmcp.md](bindings/webmcp.md): how a page that shows a scene offers its actions as tools to an agent in the browser.
@@ -130,6 +129,24 @@ It needs no build and no framework. The face (`web/face.ts`, `web/face.css`) and
 **Presenters.** An app may draw some scenes or parts its own way, as Vili's custom presenters do over its default one. A presenter is a function given a scene, by its address's template (`/orders/{number}`), or a named part, by its name, and it answers an element. It is given only the tree and `act`, `check`, `open` and `draw`, so whatever it lets a person do is an action of the tree, which every other door has too; `draw` hands any part back to the face. The shop draws an order as a receipt ([site/order-custom.jsx](site/order-custom.jsx)); `node examples/shop/http.ts --plain` shows the face's own drawing instead. The face is a function, `mount(element, options)` in `web/face.ts`, so a page may hold several.
 
 In a browser that has WebMCP, a presenter mounted with `{webmcp: true}` offers its scene to an agent as tools (bindings/webmcp.md): `read`, `open`, `act`, and one for each action, registered and taken back as the scene changes.
+
+## Constraints
+
+Vili takes the library as a dependency, and these hold for every part of it:
+
+- **It runs anywhere JavaScript does:** in a browser and in Node, in a sealed page whose policy allows no code made
+  at run time, and in a bare engine such as QuickJS with no `TextEncoder` and no timer. So `src/` uses nothing from
+  Node's built-ins or the DOM, never makes code at run time (`eval`, `new Function`), and has no dependency.
+- **Parts import apart:** each entry imports only what it uses, and applying a difference imports nothing else of the
+  library, so a page can take that alone.
+- **Plain JSON values:** reading a tree and applying a difference work on values as `JSON.parse` gives them, without
+  wrapping each node. Applying a difference copies only the objects and arrays on a change's path and shares the
+  rest, and its caller can cap a path's steps, a string step's length and the number of changes.
+- **Hot paths:** applying a difference, reading and writing JSON, and comparing by position are written to be fast
+  and stable, since Vili runs them at every tick of a game. `raw()` hands over a value known to hold no key
+  starting with `$`, which is then written without a walk.
+- **Checking arguments is the server's:** the library's check is plain code a server may use, and nothing runs it
+  unasked.
 
 ## Working on it
 

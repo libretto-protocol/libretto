@@ -2,7 +2,7 @@
 
 For [spec.md](spec.md), working draft, version 0. 4 December 2026.
 
-Five lists: what the author decided, what was adopted on the author's instruction, what is left for a later version, what waits for the author, and the work still to do. Vili is the platform of apps in whose engine the design was worked out. The letters and numbers (A6, B4) are kept from the first list of questions, so earlier notes that cite them still find them.
+Three lists: what the author decided, what was adopted on the author's instruction, and what is left for a later version. The work still to do is in [ROADMAP.md](ROADMAP.md). Vili is the platform of apps in whose engine the design was worked out. The letters and numbers (A6, B4) are kept from the first list of questions, so earlier notes that cite them still find them.
 
 The draft was reviewed once against Vili, on 4 December 2026. The five kinds of change were found to say every change that engine makes. Three rules broke and were rewritten (A16, A17, A18), and the meaning of `busy` and the members of a talk changed (A6, A10).
 
@@ -154,7 +154,7 @@ Each was a choice of the draft's writer, adopted under decision 11. Any of them 
 
 **From building the library**
 
-The reference library was built from the spec's text alone, and [findings.md](findings.md) lists where the text was not enough. Each finding is answered in the spec, nearly always with what the library had done meanwhile. The numbers are the findings' own.
+The reference library was built from the spec's text alone, and its findings (`git show 6496db3:findings.md`) list where the text was not enough. Each finding is answered in the spec, nearly always with what the library had done meanwhile. The numbers are the findings' own.
 
 - **1.1** A key that reads as a whole number is never moved, never named in `before`, and added with no `before` (spec 5.2). Two trees are the same but for the place of such keys (spec 9).
 - **1.2** What a node in a change is depends on what its path names then, so a reader with nodes of its own reads each change as it applies it (spec 5.2).
@@ -233,23 +233,3 @@ Each is out of version 0 on purpose. What would settle it is said.
 - **B14. Who is here.** What a tree says of the seat itself and of the others. An app shows it as its own state for now. Agreed in direction with the author on 4 December 2026: who is here is to be shown as a named part, a list of the people in a scene, with no new request; and noticing that someone has gone is the server's and its transport's, never the protocol's, since how long unheard counts as away differs from app to app and a model's seat holds no connection between its turns. Set aside: a lease in the protocol, by which a reader says it is here and the server times it out. The part's shape is to come with the floor in a talk (B6) from Vili's shared topics, when they take the library.
 - **Sessions.** The protocol has none, by decision 8, and gets none. Whatever a server keeps for one reader is a cache or a lease, and losing it costs at most one whole read. What a session is wanted for is met elsewhere: who the reader is, by the seat; state that lasts, by the app, kept for a seat or at an address; a live stream, by a binding, as a read that does not end; who is here, as above. The key on an act is in the spec since 4 December 2026 (list 2, From the first binding).
   - **What Vili holds that is more than a cache** (its report of 4 December 2026, read in its code and not run; its shared topics and its game worlds were not read). For a client with no page of its own (a terminal, a simulated person, a test) its engine keeps one memory in which the open scene's own code stays alive. It holds a form's draft, whatever state that code made for itself, and the scenes behind the open one. None of it can be rebuilt from the seat, the address and a version, and when it is lost the scene opens afresh and a press that met the loss is not done. The spec already gives two of the three to the reader: a draft is the face's (6.5), and the way back is the reader's (decision 8). The third is the open one: a scene whose tree depends on memory kept for one client. Over a binding with no session, a request has to reach that memory by something it says, so the memory is kept for a seat at an address and never for a connection; a tree that came back afresh is then only another version, and a press chosen on the lost one is what `stale` refuses (6.2). Not decided, and Vili's to propose for its own engine.
-
-## 4. Waiting for the author
-
-Nothing is waiting now.
-
-## 5. Work to do
-
-- **The plain web API, for Vili.** It is built in the library from an app's map (bindings/http.md section 8). What Vili knows before a scene opens, as its session read it in its code on 4 December 2026:
-  - *Routes:* all of them. Each scene declares a route as a template, a schema of each parameter, and the query it takes, and one request reads them all. A scene opened from code with parameters its route does not name has no address.
-  - *A scene's state:* only at run time. A scene's code returns it, and the build has no schema of it. What is declared is the schema of the data that code reads, which is not what a scene shows.
-  - *Actions:* mostly only at run time: what an action is, whether it is off, and a row's actions. An action's arguments' schema is made when the scene is described; whether the build keeps an action's whole signature is a lead not yet read. Nothing says that an action cannot be undone. The app's own server-side operations, by contrast, are declared whole.
-  - *Words:* a scene's title is declared; every other word is made at run time and per language. No value's format is declared.
-  So routes can be taken as they are, and a state's schema and the actions' signatures would have to be made by the build or declared by the app, before Vili can give its apps a map.
-- **HTTP, still to do:** CORS for a face on another origin, calling off a held read, and the Model Context Protocol over HTTP.
-- **Faces.** Of the browser face: it draws the whole page again on each change, keeping focus and what is typed, which is plain and will be slow on a large scene; a scene's schema (B1) would let it draw words and formats it now guesses from keys; a few of Vili's components could be shown beside it as an example of a kit that fits, Vili's own kit being built on Solid. Of the terminal face: an argument left out is not asked for, a choice is not listed when its command is typed bare, and a line being written is shown only once it is said.
-- **WebMCP, still to do:** the draft's own sentences for its hints, a `destroy` action's question to the person in a browser that has WebMCP, an agent of the browser's own using the page, and tests of the page's side, which needs a browser. Tried in Chrome 158 on 5 December 2026 by calling the tools as an agent would: every path that was tried worked (bindings/webmcp.md section 6).
-- **Of the binding for the Model Context Protocol, still to do:** the protocol over HTTP with its headers and authorization, and trials in more hosts than the one that was tried once (its section 10).
-- **A reference library,** written from the spec's text alone, with one small app that is not Vili's, and then Vili's two example games. Vili means to take it as a dependency in place of its own code, and what that asks of the library is in [library-requirements.md](library-requirements.md).
-- **The explainer** is written ([site/index.html](site/index.html)), its earlier work checked at the sources on 4 December 2026; it waits for the author's reading, the public name, and a place to publish.
-- **A media type,** once the name is settled.
