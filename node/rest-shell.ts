@@ -87,7 +87,7 @@ async function shell(request: Request, endpoint: string): Promise<void> {
       }
       prompt();
     }
-    await send();
+    if (!tty && (method === 'GET' || body)) await send();
   } finally { lines.close(); }
 }
 
