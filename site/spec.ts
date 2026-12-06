@@ -10,7 +10,6 @@ const DOCUMENTS: ReadonlyArray<readonly [string, string]> = [
   ['bindings/http.md', 'Over HTTP'],
   ['bindings/mcp.md', 'Over the Model Context Protocol'],
   ['bindings/webmcp.md', 'Over WebMCP'],
-  ['prior-art.md', 'Earlier and nearer work'],
   ['open-questions.md', 'Decisions and open questions'],
   ['findings.md', 'Findings from the library'],
 ];
@@ -26,12 +25,6 @@ function link(target: string): string {
   const resolved = new URL(target, `https://repository/${folder}`);
   const path = resolved.pathname.slice(1);
   return SHOWN.has(path) ? `spec.html?doc=${path}${resolved.hash}` : `../${path}${resolved.hash}`;
-}
-
-// The review has a link of its own in the site's header, which is then the current one, and Spec is not.
-if (doc === 'prior-art.md') {
-  document.querySelector('.site-bar nav a[href="spec.html"]')?.removeAttribute('aria-current');
-  document.querySelector('.site-bar nav a[href="spec.html?doc=prior-art.md"]')?.setAttribute('aria-current', 'page');
 }
 
 const text = document.getElementById('text') as HTMLElement;

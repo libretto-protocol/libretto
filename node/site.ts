@@ -42,7 +42,7 @@ async function showcase(name: string, app: Libretto<Seat>): Promise<HTTPHandler<
   });
   const handle = observed.handler(messages(), http({ path: base + '/messages' }));
   const resources = observed.handler(rest({ swagger: true, info: {
-    title: { counter: 'Counter', order: 'Order', mail: 'Mail' }[name] ?? name,
+    title: { counter: 'Counter', order: 'Simple Shop', mail: 'Email Client' }[name] ?? name,
   } }), http({ path: base + '/rest' }));
   const tools = observed.handler(mcp<Seat>({ name, version: '0', origins: pageOrigins }), http({ path: base + '/mcp' }));
   const pages = observed.handler(html(), http({ path: base + '/html' }));
@@ -144,7 +144,7 @@ const server = httpServerOf(() => handlers, request => {
       : door === 'presenter' ? 'Humans · Generated web app'
       : door === 'webmcp' ? 'Models · WebMCP'
       : door === 'protocol' ? 'Programs · Protocol' : door === 'objects' ? 'Programs · Objects'
-      : door === 'tui' ? 'Sys Admins · TUI' : door === 'cli' ? 'Sys Admins · CLI' : 'Messages',
+      : door === 'tui' ? 'SysAdmins · TUI' : door === 'cli' ? 'SysAdmins · CLI' : 'Messages',
     userName: 'Reader', seat: 'reader',
   };
 }).listen(port, '127.0.0.1', () => {

@@ -12,22 +12,29 @@
 <header class="site-bar">
   <a class="home" href="index.html">Libretto</a>
   <nav>
-    <a href="library.html">Library</a>
     <a href="showcase.html" aria-current="page">Showcase</a>
-    <a href="compare.html">Compare</a>
-    <a href="spec.html?doc=prior-art.md">Review</a>
+    <a href="library.html">SDK</a>
     <a href="spec.html">Spec</a>
-    <a href="https://github.com/viliai/libretto">Code</a>
   </nav>
   <span class="status">Working draft · version 0</span>
 </header>
 
 <div class="intro">
-  <label class="app-picker">App
-    <select id="app"><option value="counter">Counter</option><option value="order">Order</option><option value="mail">Mail</option></select>
-  </label>
-  <button type="button" class="show-app" aria-expanded="false" aria-controls="app-code">Show the app’s code</button>
-  <div id="app-code" class="app-code" hidden>
+  <fieldset id="app" class="app-picker">
+    <legend>App</legend>
+    <div class="tabs switch">
+      <label><input type="radio" name="app" value="counter" checked>Counter</label>
+      <label><input type="radio" name="app" value="order">Simple Shop</label>
+      <label><input type="radio" name="app" value="mail">Email Client</label>
+    </div>
+  </fieldset>
+  <hr>
+  <button type="button" class="control show-app" aria-haspopup="dialog" aria-controls="app-code">Show app's code</button>
+  <dialog id="app-code" aria-labelledby="code-heading">
+    <header>
+      <h2 id="code-heading">App code</h2>
+      <form method="dialog"><button class="control">Close</button></form>
+    </header>
     <p>Save the two files together and run <code>node server.js</code> once. The examples connect to port <code>8080</code>.</p>
     <div class="tabs switch" role="tablist" aria-label="Server files">
       <button type="button" id="app-tab" role="tab" aria-selected="true" aria-controls="app-source">app.ts</button>
@@ -35,20 +42,20 @@
     </div>
     <pre class="code" id="app-source" role="tabpanel" aria-labelledby="app-tab" tabindex="0"></pre>
     <pre class="code" id="server-source" role="tabpanel" aria-labelledby="server-tab" tabindex="0" hidden></pre>
-  </div>
+  </dialog>
 </div>
 
 <main class="doors">
   <div class="tabs" role="tablist" aria-label="Audience">
     <button role="tab" id="humans-tab" aria-selected="true" aria-controls="humans">Humans</button>
-    <button role="tab" id="admins-tab" aria-selected="false" aria-controls="admins" tabindex="-1">Sys Admins</button>
+    <button role="tab" id="admins-tab" aria-selected="false" aria-controls="admins" tabindex="-1">SysAdmins</button>
     <button role="tab" id="programs-tab" aria-selected="false" aria-controls="programs" tabindex="-1">Programs</button>
     <button role="tab" id="models-tab" aria-selected="false" aria-controls="models" tabindex="-1">Models</button>
   </div>
   <section class="door web" id="humans" role="tabpanel" aria-labelledby="humans-tab">
     <div class="tabs switch" role="tablist" aria-label="Web presenter">
-      <button role="tab" id="html-tab" aria-selected="false" aria-controls="presenter-panel" tabindex="-1">Server-rendered HTML</button>
       <button role="tab" id="default-tab" aria-selected="true" aria-controls="presenter-panel">Generated web app</button>
+      <button role="tab" id="html-tab" aria-selected="false" aria-controls="presenter-panel" tabindex="-1">Server-rendered HTML</button>
       <button role="tab" id="custom-tab" aria-selected="false" aria-controls="presenter-panel" tabindex="-1">Custom React app</button>
     </div>
     <div class="door-pair" id="presenter-panel" role="tabpanel" aria-labelledby="default-tab">
@@ -78,7 +85,7 @@
         <h2 id="terminal-heading">Keyboard terminal</h2>
         <p id="terminal-hint">Click the terminal or tab into it to use the keyboard.</p>
         <iframe id="terminal-preview" title="Keyboard terminal"></iframe>
-        <button type="button" id="restart-terminal">Restart session</button>
+        <button type="button" class="control" id="restart-terminal">Restart session</button>
       </div>
       <div class="door-code">
         <div class="code-label">Run in your terminal</div>
@@ -130,7 +137,7 @@
           </form>
           <p id="calls-hint">Enter runs a command. Shift+Enter adds a line.</p>
         </div>
-        <button type="button" id="calls-restart">Restart shell</button>
+        <button type="button" class="control" id="calls-restart">Restart shell</button>
       </div>
       <div class="door-code">
         <div class="code-label">Run in your terminal</div>
@@ -152,7 +159,7 @@
             <textarea id="rest-body" rows="4" spellcheck="false"></textarea>
             <label><input id="rest-check" type="checkbox"> Check without taking the action</label>
           </div>
-          <button id="rest-send" disabled>Send request</button>
+          <button class="control" id="rest-send" disabled>Send request</button>
         </form>
         <p id="rest-status" role="status"></p>
         <div id="rest-exchange" hidden>
@@ -186,7 +193,7 @@
           <p id="mcp-description"></p>
           <label for="mcp-arguments">JSON arguments</label>
           <textarea id="mcp-arguments" rows="6" spellcheck="false" required></textarea>
-          <button id="mcp-call" disabled>Call tool</button>
+          <button class="control" id="mcp-call" disabled>Call tool</button>
         </form>
         <p id="mcp-status" role="status"></p>
         <details><summary>Tool schema</summary><pre class="code" id="mcp-schema" tabindex="0"></pre></details>

@@ -11,9 +11,10 @@ const apps = {
 type AppName = keyof typeof apps;
 type Entry = { door: string; address: string; action: string; taken: boolean; outcome: string };
 
-const picker = document.querySelector<HTMLSelectElement>('#app')!;
+const choices = document.querySelectorAll<HTMLInputElement>('#app input');
+let selectedApp: AppName = 'counter';
 const disclosure = document.querySelector<HTMLButtonElement>('.show-app')!;
-const sources = document.querySelector<HTMLElement>('#app-code')!;
+const sources = document.querySelector<HTMLDialogElement>('#app-code')!;
 const appTab = document.querySelector<HTMLButtonElement>('#app-tab')!;
 const serverTab = document.querySelector<HTMLButtonElement>('#server-tab')!;
 const preview = document.querySelector<HTMLIFrameElement>('#preview')!;
@@ -35,10 +36,10 @@ preview.onload = () => {
 };
 
 disclosure.onclick = () => {
-  sources.hidden = !sources.hidden;
-  disclosure.setAttribute('aria-expanded', String(!sources.hidden));
-  disclosure.textContent = sources.hidden ? 'Show the app’s code' : 'Hide the app’s code';
+  sources.showModal();
+  sources.querySelector<HTMLElement>('[aria-selected="true"]')!.focus();
 };
+sources.onclose = () => disclosure.focus();
 
 function tabGroup(tabs: HTMLElement[], select: (tab: HTMLElement) => void): void {
   for (const tab of tabs) {
@@ -120,7 +121,13 @@ function followLog(base: string, signal: AbortSignal): void {
   void read();
 }
 
+function appLabel(name: AppName): string {
+  return Array.from(choices).find(choice => choice.value === name)!.labels![0]!.textContent.trim();
+}
+
 function showPresenter(name: AppName): void {
+  size?.disconnect();
+  preview.style.removeProperty('height');
   const base = '/showcase/' + name;
   const html = presenter === 'html';
   const custom = presenter === 'custom';
@@ -131,7 +138,7 @@ function showPresenter(name: AppName): void {
     : 'Libretto renders the scene in the browser.';
   byId('presenter-terminal').hidden = !html;
   byId('presenter-code-label').textContent = html ? 'Use JavaScript' : 'Use the Libretto library';
-  preview.title = picker.selectedOptions[0]!.text + ' · ' + label;
+  preview.title = appLabel(name) + ' · ' + label;
   if (html) {
     const path = '/html' + (apps[name].address === '/' ? '' : apps[name].address);
     show(byId('presenter-command'), 'libretto localhost:8080' + path + ' html');
@@ -183,7 +190,7 @@ await mountTerminal(document.querySelector('main'), await libretto(8080), {}, {
     mode: '${mode}',
     address: '${apps[name].address}',
 })`);
-  terminal.title = picker.selectedOptions[0]!.text + ' · ' + mode.toUpperCase();
+  terminal.title = appLabel(name) + ' · ' + mode.toUpperCase();
   terminal.src = 'terminal-preview.html?app=' + name + '&mode=' + mode + '#' + apps[name].address;
 }
 
@@ -388,26 +395,26 @@ function showDoor(name: AppName): void {
 tabGroup(audiences.map(id => byId(id + '-tab')), tab => {
   audience = audiences.find(id => id + '-tab' === tab.id)!;
   for (const id of audiences) byId(id).hidden = id !== audience;
-  showDoor(picker.value as AppName);
+  showDoor(selectedApp);
 });
 tabGroup(['mcp-tab', 'webmcp-tab'].map(byId), tab => {
   webmcp = tab.id === 'webmcp-tab';
-  showDoor(picker.value as AppName);
+  showDoor(selectedApp);
 });
 const programTabs = ['messages', 'protocol', 'objects', 'rest'] as const;
 tabGroup(programTabs.map(id => byId(id + '-tab')), tab => {
   program = programTabs.find(id => id + '-tab' === tab.id)!;
-  showProgram(picker.value as AppName);
+  showProgram(selectedApp);
 });
-tabGroup(['html-tab', 'default-tab', 'custom-tab'].map(byId), tab => {
+tabGroup(['default-tab', 'html-tab', 'custom-tab'].map(byId), tab => {
   presenter = tab.id === 'html-tab' ? 'html' : tab.id === 'custom-tab' ? 'custom' : 'generated';
   byId('presenter-panel').setAttribute('aria-labelledby', tab.id);
-  showPresenter(picker.value as AppName);
+  showPresenter(selectedApp);
 });
 tabGroup(['tui-tab', 'cli-tab'].map(byId), tab => {
   mode = tab.id === 'tui-tab' ? 'tui' : 'cli';
   byId('terminal-panel').setAttribute('aria-labelledby', tab.id);
-  showTerminal(picker.value as AppName);
+  showTerminal(selectedApp);
 });
 byId('restart-terminal').onclick = () => terminal.contentWindow?.location.reload();
 
@@ -428,7 +435,9 @@ function selectApp(name: AppName): void {
   }
   const base = '/showcase/' + name;
   byId('messages-endpoint').textContent = location.origin + base + '/messages';
-  picker.value = name;
+  selectedApp = name;
+  for (const choice of choices) choice.checked = choice.value === name;
+  byId('code-heading').textContent = appLabel(name) + ' code';
   appTab.textContent = app.source;
   void source('app-source', '../examples/' + app.folder + '/' + app.source, signal);
   show(byId('server-source'), serverSource(app.source));
@@ -438,11 +447,12 @@ function selectApp(name: AppName): void {
   followLog(base, signal);
 }
 
-picker.onchange = () => {
+for (const choice of choices) choice.onchange = () => {
+  const name = choice.value as AppName;
   const url = new URL(location.href);
-  url.searchParams.set('app', picker.value);
+  url.searchParams.set('app', name);
   history.replaceState(null, '', url);
-  selectApp(picker.value as AppName);
+  selectApp(name);
 };
 const query = new URLSearchParams(location.search);
 const requested = query.get('app');

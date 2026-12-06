@@ -66,7 +66,7 @@ table.compare th { color: var(--soft); font-weight: 600; }
 .n { color: #f78c6c; }
 .fn { color: #82aaff; }
 
-.hero .prose { padding-top: 72px; padding-bottom: 64px; }
+.hero .prose { padding-bottom: 64px; }
 .cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; font: 17px system-ui, sans-serif; }
 .cta a { padding: 9px 16px; border-radius: 8px; border: 1px solid var(--accent); text-decoration: none; }
 .cta a.primary { background: var(--accent); color: var(--page); }

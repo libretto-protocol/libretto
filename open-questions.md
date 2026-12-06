@@ -191,7 +191,7 @@ Adopted on 4 December 2026 under decision 11, when the author left to the writer
 
 **From the review of earlier work**
 
-On 4 December 2026 the field was read at its sources for what Libretto repeats, misses or gets wrong ([prior-art.md](prior-art.md)). What it changed so far:
+On 4 December 2026 the field was read at its sources for what Libretto repeats, misses or gets wrong (`git show d679e0e:prior-art.md`). What it changed so far:
 
 - **What Libretto claims as new.** No one part is: Restful Objects (2012) listed an unusable action with a reason and checked arguments without acting, OData advertises an entity's available actions, LiveView follows a page by differences, and Dialup (2026) reached the scene on its own. The explainer said that earlier work never said why an action is unavailable, and that the generic client hypermedia waited for never came; both were wrong and are corrected. The claim now is the whole: one tree for each scene, read alike by a person's interface, a model and a program, with the reason, the check and the differences reaching every reader.
 - **`at` is not `If-Match`** (bindings/http.md section 3; the author left the fix to the writer). HTTP says a server that finds an `If-Match` does not hold MUST NOT perform the method, and `at` leaves that to the server's judgment, so `at` travels as `Libretto-At`. `If-Match` now means what HTTP says: the binding, and the plain API, refuse with `412` where the scene is not at that version. The rest of that review's list was settled on the same day, each by the writer, as follows.

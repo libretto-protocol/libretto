@@ -28,3 +28,8 @@
 .receipt-desk input { box-sizing: border-box; max-width: 100%; }
 .receipt nav { display: flex; flex-wrap: wrap; gap: 12px; }
 .receipt-next { flex-wrap: wrap; }
+
+@media (max-width: 480px) {
+  .receipt, .receipt[data-narrow] { grid-template-columns: minmax(0, 1fr); }
+  .receipt-desk { border-inline-start: 0; border-top: 2px dashed var(--rule); padding: 12px 0 0; }
+}

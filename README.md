@@ -10,7 +10,6 @@ The design comes from Vili, a platform of apps, in whose engine it was worked ou
 
 - [spec.md](spec.md): the data model, its JSON encoding, differences, the requests, and the parts that mean the same in every app.
 - [open-questions.md](open-questions.md): what is decided, what was adopted, what is left for a later version, and the work still to do.
-- [prior-art.md](prior-art.md): a review of earlier and nearer work, read at its sources: whether an existing technology would have done, every one side by side, why the earlier attempts stayed small, and what Libretto takes from them.
 - [findings.md](findings.md): every place where the spec's text was not enough to build from, and what the library does meanwhile.
 - [library-requirements.md](library-requirements.md): what the first adopter needs of the library.
 
@@ -22,7 +21,7 @@ The library is to be published as `@viliai/libretto` on npm, from [github.com/vi
 
 ## The showcase
 
-Choose Counter, Order, or Mail to read its source and try its live clients. Each app keeps its state and activity log
+Choose Counter, Simple Shop, or Email Client to read its source and try its live clients. Each app keeps its state and activity log
 until the site server stops. When hosting the showcase behind a proxy, set `SHOWCASE_ORIGIN` to its public origin
 so the MCP explorer can reach the MCP binding from that page.
 [Open the showcase on the local server](http://127.0.0.1:8788/site/showcase.html).
@@ -35,7 +34,7 @@ In the local showcase, **Open MCP Inspector** starts the official Inspector on a
 opens a new tab connected to the selected app. The first launch may download the Inspector through npm.
 The showcase stops its Inspector when it shuts down.
 
-Then open http://127.0.0.1:8788: the library's documentation is [site/library.html](site/library.html), server side and client side, each function beside an example; and the explainer ([site/index.html](site/index.html)), written for people who work on standards, its prose beside its code, with the showcase a link away. The specification and its bindings are drawn from their Markdown at [site/spec.html](site/spec.html). Beside it, [site/compare.html](site/compare.html) sets Libretto against REST, GraphQL and the habits of today: what a scene adds, how much of a change it is, where it is the wrong tool, and how an app moves to it from where it is.
+Then open http://127.0.0.1:8788: the library's documentation is [site/library.html](site/library.html), server side and client side, each function beside an example; and the explainer ([site/index.html](site/index.html)), written for people who work on standards, its prose beside its code, with the showcase a link away. The specification and its bindings are drawn from their Markdown at [site/spec.html](site/spec.html).
 
 ## The library
 
@@ -87,23 +86,21 @@ const server = serve(() => ({
 
 ## Talking to the Order desk
 
-Open the Order showcase and choose **Sys Admins**. In the TUI, press `t` to focus the Desk, press Enter to edit, type your message and press Enter to send. The order puts its Desk in a right-hand sidebar. The scene takes 60% of the split and the Desk takes 40%. Your messages align right and replies align left, with speakers above their messages. The composer below the horizontal rule grows to three visible rows and keeps the caret in view. It stays at the bottom while you scroll with the arrows or Page Up and Page Down. If a reply arrives while you are reading older lines, a new-message indicator appears. Esc keeps your draft and leaves typing mode. Then `t` or `T` cycles forward or backward through the panes. Ctrl+T and Ctrl+R also work while editing when the terminal forwards them. Press a digit from 1 to 9 outside editing to focus that pane, or Ctrl+digit where available.
+Open Simple Shop in the showcase and choose **SysAdmins**. In the TUI, press `t` to focus the Desk, press Enter to edit, type your message and press Enter to send. The order puts its Desk in a right-hand sidebar. The scene takes 60% of the split and the Desk takes 40%. Your messages align right and replies align left, with speakers above their messages. The composer below the horizontal rule grows to three visible rows and keeps the caret in view. It stays at the bottom while you scroll with the arrows or Page Up and Page Down. If a reply arrives while you are reading older lines, a new-message indicator appears. Esc keeps your draft and leaves typing mode. Then `t` or `T` cycles forward or backward through the panes. Ctrl+T and Ctrl+R also work while editing when the terminal forwards them. Press a digit from 1 to 9 outside editing to focus that pane, or Ctrl+digit where available.
 
 In the CLI, `:t` lists the talks. Enter `:t desk.value` to see the conversation and send plain text at the talk prompt. Each finished reply appears once above your current input. `:back` returns to the order. The default web presenter also shows the Desk beside the order. The HTML binding can finish a reply with JavaScript disabled.
 
 ## Examples, end to end
 
-Each example is an app and every way to use it, with a README that says what runs where.
+- [Counter](examples/counter/app.js) has two scenes that change the same count.
+- [Simple Shop](examples/shop/app.js) has orders, customers and an order desk.
+- [Email Client](examples/mail/app.js) has folders, threads and drafts.
 
-- [examples/todo](examples/todo/README.md): the smallest app worth the name, a to-do list. One file for the app, one to serve it.
-- [examples/shop](examples/shop/README.md): a small shop, with several scenes and links, two seats, a talk whose reply is written word by word, a map of its scenes for a plain web API with an OpenAPI document, and a face of its own.
-- [examples/react](examples/react/README.md): the shop again, with a client written in React: a `useScene` hook over the reader, and the common jobs of a client (loading, mutations, disabled buttons, forms, live changes) done from the scene.
+Run Counter locally and open the address it prints.
 
 ```bash
-node examples/todo/server.ts
+node examples/counter/browser.js
 ```
-
-Then open http://127.0.0.1:8789.
 
 ## The terminal presenters
 
@@ -130,7 +127,7 @@ The HTTP server on Node gives a browser that asks for a page the browser face, a
 
 It needs no build and no framework. The face (`web/face.ts`, `web/face.css`) and the library's source it imports are served under `/.libretto/`, their types stripped by Node as they are served. That prefix is the face's while it is served, and `handler(server, { face: false })` serves no face. The face asks for a token where the server asks who the person is, and keeps it in the browser.
 
-**Presenters.** An app may draw some scenes or parts its own way, as Vili's custom presenters do over its default one. A presenter is a function given a scene, by its address's template (`/orders/{number}`), or a named part, by its name, and it answers an element. It is given only the tree and `act`, `check`, `open` and `draw`, so whatever it lets a person do is an action of the tree, which every other door has too; `draw` hands any part back to the face. The shop draws an order as a receipt ([examples/shop/presenters.ts](examples/shop/presenters.ts)); `node examples/shop/http.ts --plain` shows the face's own drawing instead. The face is a function, `mount(element, options)` in `web/face.ts`, so a page may hold several.
+**Presenters.** An app may draw some scenes or parts its own way, as Vili's custom presenters do over its default one. A presenter is a function given a scene, by its address's template (`/orders/{number}`), or a named part, by its name, and it answers an element. It is given only the tree and `act`, `check`, `open` and `draw`, so whatever it lets a person do is an action of the tree, which every other door has too; `draw` hands any part back to the face. The shop draws an order as a receipt ([site/order-custom.jsx](site/order-custom.jsx)); `node examples/shop/http.ts --plain` shows the face's own drawing instead. The face is a function, `mount(element, options)` in `web/face.ts`, so a page may hold several.
 
 In a browser that has WebMCP, a presenter mounted with `{webmcp: true}` offers its scene to an agent as tools (bindings/webmcp.md): `read`, `open`, `act`, and one for each action, registered and taken back as the scene changes.
 

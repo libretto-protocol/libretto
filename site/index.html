@@ -13,12 +13,9 @@
 <header class="site-bar">
   <a class="home" href="index.html" aria-current="page">Libretto</a>
   <nav>
-    <a href="library.html">Library</a>
     <a href="showcase.html">Showcase</a>
-    <a href="compare.html">Compare</a>
-    <a href="spec.html?doc=prior-art.md">Review</a>
+    <a href="library.html">SDK</a>
     <a href="spec.html">Spec</a>
-    <a href="https://github.com/viliai/libretto">Code</a>
   </nav>
   <span class="status">Working draft · version 0</span>
 </header>
@@ -160,7 +157,7 @@
       <li><strong>One model, not two.</strong> Today a back end serves data, and each client builds a second model from it: which buttons there are, when each is enabled, what a form takes. In a scene that model is written once, where the rules are known.</li>
       <li><strong>So one source serves every reader.</strong> A person's face, a model's tools and a program's API are three readings of that one model, which is why they cannot drift.</li>
     </ul>
-    <p>This asks something of an app's authors: a scene is written where it can be served, and not composed again in each client. Much of the field is already moving that way, and a model, a reader that arrives knowing nothing of the app, is a new reason to. <a href="compare.html">Libretto beside REST and GraphQL</a> sets it against what is used today: where it differs, how an app moves to it from where it is, a page at a time, and where it is the wrong tool.</p>
+    <p>This asks something of an app's authors: a scene is written where it can be served, and not composed again in each client. Much of the field is already moving that way, and a model, a reader that arrives knowing nothing of the app, is a new reason to.</p>
   </div>
   <div class="side"><div class="stick">
     <div class="block">
@@ -629,7 +626,6 @@ POST /orders/42/pay
     <p>Of these, only OData says that an action is not available now, and it gives no reason. Only OData can answer what changed since a reader last asked. None has a contract for drawing, and none was built for a model. Generic clients did come, as browsers for developers or inside one vendor's products, and none took the place of a designed interface. That a model may be the client hypermedia was waiting for has been argued in print since 2023, by Darrel Miller, Mike Amundsen and others who made the hypermedia case before.</p>
     <h3>The same parts, one at a time</h3>
     <p>Several of this proposal's parts are in everyday use, each on its own. GitHub's GraphQL API tells each viewer whether they can update a thing and, where they cannot, gives the reasons (<code>viewerCannotUpdateReasons</code>). Laravel Precognition runs a request's validation without running the request, which is a check. Refine, a toolkit for admin interfaces, answers a permission with <code>can</code> and a <code>reason</code>, and shows the reason on the disabled button. Phoenix LiveView follows a page by differences, its list items named by key. XState's adapter for WebMCP offers a state machine's events to a model as tools, and takes them back as the state changes. Each shows that the part is wanted. None puts them in one description for more than one kind of reader.</p>
-    <p class="note">Every technology found, side by side, with what each lacks and what this proposal took from it: <a href="spec.html?doc=prior-art.md">Earlier and nearer work</a>.</p>
     <h3>Describing an interface once, for many contexts</h3>
     <p>Model-based user interfaces took the same ambition to the interface itself: the CAMELEON reference framework (Calvary and others, 2003) refines tasks into an abstract, a concrete and a final interface for each context of use; UsiXML (Limbourg and Vanderdonckt, 2004) wrote the levels in XML; a W3C incubator group (2010) and working group (Note, 2014) sought to standardise them. Their reader was a generator of screens, at design time. Libretto's is any reader, at run time, and its tree is the live scene, not the design.</p>
     <h3>The agent years</h3>
@@ -714,7 +710,7 @@ Playwright MCP   github.com/microsoft/playwright-mcp</pre>
   <div class="prose">
     <div class="kicker">7 · What seems new</div>
     <h2>What this adds</h2>
-    <p>No one part of it is new, and <a href="spec.html?doc=prior-art.md">the review of earlier and nearer work</a> says who did each first. What seems new is their being one thing.</p>
+    <p>No one part of it is new. What seems new is their being one thing.</p>
     <ol>
       <li><strong>The unit is the scene,</strong> for every reader. Not a list of verbs for models, not resources for programs, not a page for people, but one scene with its state and its actions together, read by all of them.</li>
       <li><strong>Every reader reads one tree.</strong> A person's face, a terminal, a model's host and a program each read the same tree and are given the same actions. No reader has a channel the others lack.</li>
