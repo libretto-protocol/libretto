@@ -69,7 +69,7 @@
     <p>A scene's tree is plain objects and arrays, with two kinds of marked object made by the builders.</p>
     <ul>
       <li><code>action(fields, does)</code> is something a seat can do. Its fields are those of spec 3.4: <code>title</code>, <code>description</code>, <code>input</code> (a JSON Schema of its arguments), <code>output</code>, <code>effect</code> (<code>'read'</code> or <code>'destroy'</code>) and <code>off</code>, the sentence that says why it cannot be done now. <code>does</code> is what doing it does.</li>
-      <li><code>talk</code>, <code>card</code>, <code>field</code>, <code>image</code> and <code>link</code> make the named parts of spec section 7. <code>part(name, members)</code> makes one of an app's own, its name holding a dot.</li>
+      <li><code>talk</code>, <code>card</code>, <code>field</code>, <code>image</code>, <code>link</code> and <code>menu</code> make the named parts of spec section 7. <code>part(name, members)</code> makes one of an app's own, its name holding a dot.</li>
     </ul>
     <p>A list whose items hold actions is a list of rows: give each item an <code>id</code> that does not change while it is there. A key whose value is <code>undefined</code> is left out, so an action a seat may not do at all is simply not built.</p>
     <p>Leave <code>off</code> as <code>undefined</code> where the action can be done; give it a sentence where it cannot. The action stays in the tree either way.</p>
@@ -424,7 +424,7 @@ server.<span class="fn">changed</span>();</pre>
     <p>Each part is an entry of its own and imports only what it uses: a page that only follows a scene takes <code>@viliai/libretto/apply</code> and nothing more.</p>
     <table class="compare">
       <tr><th>Entry</th><th>Holds</th></tr>
-      <tr><td><code>@viliai/libretto/build</code></td><td><code>action</code>, <code>talk</code>, <code>card</code>, <code>field</code>, <code>image</code>, <code>link</code>, <code>part</code>, <code>raw</code>, <code>toJson</code></td></tr>
+      <tr><td><code>@viliai/libretto/build</code></td><td><code>action</code>, <code>talk</code>, <code>card</code>, <code>field</code>, <code>image</code>, <code>link</code>, <code>menu</code>, <code>part</code>, <code>raw</code>, <code>toJson</code></td></tr>
       <tr><td><code>@viliai/libretto/server</code></td><td><code>serve</code>: a server for an app with nothing of its own</td></tr>
       <tr><td><code>@viliai/libretto/map</code></td><td><code>AppMap</code>, <code>LINK</code>, <code>plainOf</code>, <code>fitsMap</code></td></tr>
       <tr><td><code>@viliai/libretto/http</code></td><td><code>handler</code> (for Node's <code>createServer</code>), <code>http</code> (the binding as plain values) and <code>httpSeated</code> (a reader's half)</td></tr>

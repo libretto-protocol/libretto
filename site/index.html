@@ -240,7 +240,7 @@
     <p>A scene is one tree. Its nodes are what JSON has, plus two marked objects:</p>
     <ul>
       <li><strong>An action</strong>, marked <code>"$": "action"</code>, with an optional <code>title</code>, a <code>description</code> in the app's words, its arguments as a JSON Schema in <code>input</code>, what it returns in <code>output</code>, an <code>effect</code> (<code>read</code>, or <code>destroy</code> where it cannot be undone), and <code>off</code> where it cannot be done now.</li>
-      <li><strong>A named part</strong>, marked with a name, that means the same in every app: a <code>talk</code>, a <code>card</code> waiting for an answer, a <code>field</code>, an <code>image</code>, a <code>link</code> to another scene. A name adds no new way of reading or acting: a reader that ignores it loses nothing it could do.</li>
+      <li><strong>A named part</strong>, marked with a name, that means the same in every app: a <code>talk</code>, a <code>card</code> waiting for an answer, a <code>field</code>, an <code>image</code>, a <code>link</code> to another scene, or a <code>menu</code> that keeps content in view. A name adds no new way of reading or acting: a reader that ignores it loses nothing it could do.</li>
     </ul>
     <p>A group is an ordered map: its order is the app's, and a face draws it in that order. A list whose items hold actions is a list of <em>rows</em>, each with an <code>id</code> that does not change while it is there.</p>
     <h3>An action is named by its path</h3>

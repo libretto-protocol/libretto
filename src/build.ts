@@ -118,11 +118,21 @@ export const raw = (json: Json): Raw => new Raw(json);
 /** A value of the state, with its title, description and schema. */
 export const state = (value: Built, schema: JsonGroup = {}): State => new State(value, schema);
 
-/** The five parts this version defines (spec section 7), each with the members it always has. */
+/** The parts this version defines (spec section 7), each with the members it always has. */
 export const talk = (members: BuiltObject & { readonly lines: readonly Built[] }): Named => new Named('talk', members);
 export const card = (members: BuiltObject & { readonly id: string; readonly summary: string }): Named => new Named('card', members);
 export const field = (members: BuiltObject & { readonly value: Built; readonly set: Action }): Named => new Named('field', members);
 export const image = (members: BuiltObject & { readonly description: string }): Named => new Named('image', members);
+
+/** A menu keeps its value in view on one edge of the scene (spec 7.6). */
+export const menu = (members: BuiltObject & { readonly value: Built; readonly beside?: boolean; readonly after?: boolean }): Named => {
+  if (members.value === undefined) throw new Error('A menu needs a value.');
+  for (const flag of ['beside', 'after'] as const) {
+    if (members[flag] !== undefined && typeof members[flag] !== 'boolean') throw new Error(`A menu's ${flag} is a boolean.`);
+  }
+  return new Named('menu', members);
+};
+
 /** What a link says of itself (spec 7.5): its words as a face shows them, and where it leads, as a sentence. */
 export type LinkFields = { readonly title?: string; readonly description?: string; readonly params?: AddressParams };
 

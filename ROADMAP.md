@@ -3,11 +3,14 @@
 Libretto keeps no issue tracker. This file is the list of what comes next, in order, and what waits. A piece of work
 that is done leaves it; the history says when.
 
-## Opening design discussion
+## Mail and a live game
 
-- Start with a simple mail client. Which workflows would show a richer interface in both the terminal and browser?
-- Explore a simple live game, with poker as one candidate. What should each player see update when another player acts?
-- Consider a persistent `menu` named part, analogous to `talk`, that can contain arbitrary scene content. The proposed placement combines orientation with position relative to the page. Horizontal before/after gives a top/bottom bar. Vertical before/after gives a left/right sidebar. Discuss the mail client as a concrete use case before settling the protocol or presenter behavior.
+- Draw menus and talks in the web presenter and TUI as described in decision 30. Replace automatic talk sidebars
+  with explicit placement and migrate callers of any action whose path changes.
+- Generalize `talk.say` and the composers for additional arguments, wrapping and multiline editing (decision 31).
+- Build the mail example around reading and replying. Keep folders across the top, threads on the left and the
+  conversation in the main area. New mail asks for To, Subject and a body together.
+- Discuss a simple live game, with poker as one candidate. What should each player see update when another player acts?
 
 ## Next, in this order
 

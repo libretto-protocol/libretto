@@ -1,6 +1,6 @@
 # Libretto: a scene as state and actions
 
-Working draft, version 0. 4 December 2026.
+Working draft, version 0. 6 December 2026.
 
 Nothing here is stable. The choices behind this draft, and what it leaves for a later version, are listed in [open-questions.md](open-questions.md).
 
@@ -17,7 +17,7 @@ This document defines:
 - a data model (section 3) and its one required encoding, JSON (section 4);
 - versions and differences (section 5);
 - the requests: read, act and check (section 6);
-- the parts that mean the same in every app: a talk, a card, a field, an image, a link (section 7).
+- the parts that mean the same in every app: a talk, a card, a field, an image, a link and a menu (section 7).
 
 It does not define how an app is written, how a face draws a tree, how a seat proves who it is, or how a request travels. A binding defines how a request is written, and so which transports can carry it (section 8).
 
@@ -119,7 +119,7 @@ The list is the one the Model Context Protocol allows in the forms a server asks
 
 A named part is a group with a name. **The name says what the part is and adds no way of reading or acting.** Whatever a named part offers is state and actions inside it, so a reader that ignores the name loses nothing it could do.
 
-This document defines five names: `talk`, `card`, `field`, `image` and `link` (section 7). A name defined anywhere else MUST contain a `.` (`example.gauge`). `action` is never a name.
+Section 7 defines six names, `talk`, `card`, `field`, `image`, `link` and `menu`. A name defined anywhere else MUST contain a `.` (`example.gauge`). `action` is never a name.
 
 A reader MUST treat a named part whose name it does not know as a group.
 
@@ -661,6 +661,32 @@ Another scene that the seat can open.
 | `description` | Where it leads, as one sentence in the app's words. |
 
 A link is state. Opening it is a read of its address (6.1) and changes nothing. What changes something is an action.
+
+### 7.6 `menu`
+
+A region that keeps its content in view while the rest of the scene scrolls.
+
+| Member | |
+| --- | --- |
+| `value` | The content of the menu. Required. Any node (3.1). |
+| `beside` | A boolean. Absent or `false` places the menu above or below the main area. `true` places it to the left or right. |
+| `after` | A boolean. Absent or `false` places the menu before the main area (above or left). `true` places it after (below or right). |
+
+A face that draws regions lays out a list of menu items in order, across a top or bottom bar or down a left or right sidebar.
+A single node, such as a talk, occupies the region itself. Paths into the content pass through `value` (3.6).
+
+When a group has several menus, the face places them in group order, each in the space left by the preceding menus.
+For example, a mail scene can give the folder menu first, the thread menu second and the conversation third.
+
+```json
+{
+  "folders": { "$": "menu", "value": [{ "$": "link", "to": "/inbox", "title": "Inbox" }] },
+  "threads": { "$": "menu", "beside": true, "value": [{ "$": "link", "to": "/threads/1", "title": "Friday rehearsal" }] },
+  "conversation": { "$": "talk", "lines": [] }
+}
+```
+
+The folder bar spans the top. The thread list sits on the left beneath it, beside the conversation.
 
 ## 8. Bindings
 

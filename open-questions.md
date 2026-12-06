@@ -62,6 +62,18 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
 
 29. **Presenter input memory.** The TUI shows action fields inline. Each action remembers its own arguments at its concrete scene address for the terminal session, or for the browser session when served as HTML. Increment and Decrement can therefore use different steps. The TUI keeps its button focused after a successful action. Tab visits all controls in order, arrows or `hjkl` move by row and column, and uppercase `H` opens help.
 
+30. **Menus and talk placement** (6 December 2026). A `menu` keeps any scene node in view. Its `beside` and `after`
+    flags both default to false. Lists run across a top or bottom bar and down a sidebar. The web presenter and TUI
+    should draw a talk where the app places it. An app that wants its talk on the right puts it in a menu with both
+    flags true. Wrapping an existing talk puts `value` in the paths to its actions.
+
+31. **Composing a message** (6 December 2026). Keep the string argument `line` in `say` and allow the action's
+    input schema to declare additional arguments. In the mail example, New mail asks for To, Subject and the body in
+    any entry order. Sending opens the thread, whose Reply action asks only for the body. A talk can opt into
+    `multiline: true` for paragraphs. Ordinary chat keeps Enter to send. In multiline editing Enter inserts a
+    newline, a focusable Send button submits, and Ctrl+Enter also sends where distinguishable. In either mode a draft
+    wraps and the field grows to a bounded height, then scrolls.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.
