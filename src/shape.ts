@@ -12,12 +12,13 @@
  * A value passed from the context as it is takes the schema the context gives it, its title and description too: each
  * leaf of the example has a value of its own (a string such as "order.items[].name#3", a number no other leaf has), so
  * a value in the tree that is one of them is known for which. Another value has its type from what it is, or the
- * schema a `state(value, schema)` gives it.
+ * words a `state(value, {title, description, format})` gives it.
  *
  * Every tree a scene builds is then held to its shape (`fitsSkeleton`): a member of another kind, or one missing, is
  * the scene breaking the first rule, and is said as an error.
  */
 import { pathParamsOf, routesOf, type SceneAddress } from './addresses.ts';
+import { nameOf } from './apply.ts';
 import { Action, Named, Raw, State, type Built, type BuiltGroup } from './build.ts';
 import type { Json, JsonGroup } from './types.ts';
 
@@ -29,6 +30,8 @@ export type ActionShape = {
   readonly input?: JsonGroup;
   readonly output?: JsonGroup | boolean;
   readonly effect?: string;
+  /** Fields of a later version of the protocol, kept as the action gave them (spec 3.4). */
+  readonly [field: string]: Json | readonly (string | null)[] | undefined;
 };
 
 /** A scene's shape: its tree's schema and its actions by key (`items[].remove`), or why it has none. */
@@ -79,7 +82,7 @@ export function exampleOf(schema: JsonGroup, traced: Traced = new Map(), path = 
 }
 
 const inferred = (value: Json): JsonGroup =>
-  value === null ? { type: 'null' }
+  value === null ? {}
   : typeof value === 'number' ? { type: Number.isInteger(value) ? 'integer' : 'number' }
   : typeof value === 'boolean' ? { type: 'boolean' }
   : typeof value === 'string' ? { type: 'string' }
@@ -109,17 +112,18 @@ export function shapeOfTree(tree: BuiltGroup, traced: Traced): { tree: JsonGroup
         ...(node.input === undefined ? {} : { input: node.input }),
         ...(node.output === undefined ? {} : { output: node.output }),
         ...(node.effect === undefined ? {} : { effect: node.effect }),
+        ...node.more,
       };
       actions[key] = shape;
+      // An action's words may change from tree to tree ("Pay 2 items"), so the schema says their type only.
       return {
         type: 'object',
-        ...(node.description === undefined ? {} : { description: node.description }),
         properties: {
           $: { const: 'action' },
-          ...(node.title === undefined ? {} : { title: { const: node.title } }),
-          ...(node.description === undefined ? {} : { description: { const: node.description } }),
+          ...(node.title === undefined ? {} : { title: { type: 'string' } }),
+          ...(node.description === undefined ? {} : { description: { type: 'string' } }),
           ...(node.input === undefined ? {} : { input: { type: 'object', description: 'The schema of its arguments.' } }),
-          ...(node.effect === undefined ? {} : { effect: { const: node.effect } }),
+          ...(node.effect === undefined ? {} : { effect: { type: 'string' } }),
           off: { type: 'string', description: 'Why it cannot be done now, where it cannot.' },
         },
         required: ['$'],
@@ -153,7 +157,7 @@ export function shapeOfTree(tree: BuiltGroup, traced: Traced): { tree: JsonGroup
       const properties: { [key: string]: JsonGroup } = {};
       for (const name of Object.keys(node)) {
         const member = (node as BuiltGroup)[name];
-        if (member !== undefined) properties[name] = schemaOf(member, key === '' ? name : `${key}.${name}`, [...path, name]);
+        if (member !== undefined) properties[nameOf(name)] = schemaOf(member, key === '' ? name : `${key}.${name}`, [...path, name]);
       }
       return { type: 'object', properties, required: Object.keys(properties) };
     }
