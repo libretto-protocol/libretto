@@ -19,7 +19,7 @@ import type { Json, JsonGroup, Path, Step } from '../src/types.ts';
 export const COLUMNS = 66;
 
 /** What a part of the page is, for a terminal that draws in colour. */
-export type StyleKind = 'heading' | 'command' | 'dim' | 'speaker' | 'refusal';
+export type StyleKind = 'heading' | 'label' | 'link' | 'command' | 'dim' | 'speaker' | 'refusal';
 export type Style = (kind: StyleKind, text: string) => string;
 const plain: Style = (_kind, text) => text;
 
@@ -101,7 +101,7 @@ export function wrap(text: string, indent = '', columns = COLUMNS): string {
 
 /** A compact member, with its label when given. A link's command uses its full path even inside a list row. */
 function inline(p: TerminalPresented, node: Json | undefined, path: Path, key?: string): string | undefined {
-  const lead = key === undefined ? '' : key + ': ';
+  const lead = key === undefined ? '' : p.style(isList(node) || isObject(node) && !partName(node) ? 'heading' : 'label', key) + ': ';
   if (node === null || node === undefined || typeof node !== 'object') return lead + textOf(node);
   if (isList(node)) {
     if (!node.every(item => item === null || typeof item !== 'object')) return undefined;
@@ -112,7 +112,7 @@ function inline(p: TerminalPresented, node: Json | undefined, path: Path, key?: 
   if (name === 'link') {
     const title = get(node, 'title');
     const label = typeof title === 'string' ? title : linkLabel(key ?? String(path[path.length - 1]));
-    return '→ ' + label + ': ' + p.style('command', p.typed(path).replace(/ /g, ' '));
+    return p.style('link', '→ ' + label + ': ' + p.typed(path).replace(/ /g, ' '));
   }
   if (name === 'image') return lead + '[picture: ' + textOf(get(node, 'description')) + ']';
   if (name === 'field') return inline(p, get(node, 'value'), [...path, 'value'], key);
@@ -147,7 +147,7 @@ export function typedOf(tree: JsonGroup, path: Path): string {
 }
 
 /** An action as the line that takes it: how it is typed, with its arguments, what it does, and why it cannot be done now. */
-function commandLine(p: TerminalPresented, action: JsonGroup, path: Path, own?: { readonly typed: string; readonly why: string }): string {
+function commandLine(p: TerminalPresented, action: JsonGroup, path: Path, own?: { readonly typed: string; readonly why: string; readonly disabled: boolean }): string {
   const typed = [own?.typed ?? p.typed(path), argumentsOf(action)].filter(part => part !== '').join(' ');
   const description = get(action, 'description');
   const title = get(action, 'title');
@@ -157,7 +157,7 @@ function commandLine(p: TerminalPresented, action: JsonGroup, path: Path, own?: 
   const why = own !== undefined ? own.why : typeof off === 'string' ? ` ${p.style('dim', `(not now: ${off})`)}` : '';
   // A command with its arguments is never broken across lines: its spaces are held together while the line is wrapped.
   const rest = [what, why.trim()].filter(part => part !== '').join(' ');
-  return wrap(`${p.style('command', typed.replace(/ /g, ' '))}${rest === '' ? '' : `  ${rest}`}`, '    ').replace(/ /g, ' ');
+  return wrap(`${p.style((own?.disabled ?? (typeof off === 'string')) ? 'dim' : 'command', typed.replace(/ /g, ' '))}${rest === '' ? '' : `  ${rest}`}`, '    ').replace(/ /g, ' ');
 }
 
 const indented = (lines: readonly string[], by = '  '): string[] => lines.map(line => line === '' ? '' : line.split('\n').map(each => `${by}${each}`).join('\n'));
@@ -195,15 +195,18 @@ export const terminalPresenter: TerminalPresenter = p => {
       if (partName(item) === 'talk') return out.push(...indented(p.draw(String(id), item, here)));
       if (partName(item) === 'link') return out.push(wrap('  ' + number + inline(p, item, here, key), '     ').replace(/ /g, ' '));
       const names = keysOf(item).filter(name => !(rows && name === 'id'));
-      const values = names.filter(name => !isAction(get(item, name)));
-      for (const name of names.filter(each => isAction(get(item, each)))) {
-        const action = get(item, name) as JsonGroup;
-        const said = offered.get(name) ?? { action, typed: p.typed([...here, name]).replace(/ \S+$/, ' <row>'), rows: [], off: new Map<string, number[]>() };
+      const values: string[] = [];
+      for (const name of names) {
+        const action = get(item, name);
+        if (!isObject(action) || (action.$ !== 'action' && action.$ !== 'link')) { values.push(name); continue; }
+        const offerKey = action.$ + ':' + name;
+        const said = offered.get(offerKey) ?? { action, typed: p.typed([...here, name]).replace(/ \S+$/, ' <row>'), rows: [], off: new Map<string, number[]>() };
         said.rows.push(index + 1);
         const off = get(action, 'off');
         if (typeof off === 'string') said.off.set(off, [...(said.off.get(off) ?? []), index + 1]);
-        offered.set(name, said);
+        offered.set(offerKey, said);
       }
+      if (!values.length && names.length) return out.push(rows ? '  ' + number + String(id) : '  ' + number.trimEnd());
       const line = inline(p, Object.fromEntries(values.map(name => [name, get(item, name) as Json])), here);
       if (line !== undefined) return out.push(wrap(`  ${number}${line}`, '     ').replace(/ /g, ' '));
       out.push(`  ${number.trimEnd()}`);
@@ -217,7 +220,10 @@ export const terminalPresenter: TerminalPresenter = p => {
         const notes: string[] = [];
         if (having.length < node.length) notes.push(`only ${having.length === 1 ? 'row' : 'rows'} ${having.join(', ')}`);
         for (const [reason, numbers] of off) notes.push(numbers.length === having.length ? `not now: ${reason}` : `not now for ${numbers.join(', ')}: ${reason}`);
-        out.push(...indented([commandLine(p, action, path, { typed, why: notes.length === 0 ? '' : ` ${p.style('dim', `(${notes.join('; ')})`)}` })], '    '));
+        const why = notes.length ? ' ' + p.style('dim', '(' + notes.join('; ') + ')') : '';
+        const disabled = [...off.values()].reduce((n, group) => n + group.length, 0) === having.length;
+        const line = action.$ === 'link' ? p.style('link', '→ ' + typed) + why : commandLine(p, action, path, { typed, why, disabled });
+        out.push(...indented([line], '    '));
       }
     }
     return out;
@@ -303,7 +309,7 @@ export function commandLines(tree: JsonGroup, style: Style = plain): string[] {
       what = `${typeof description === 'string' ? description : ''}${destroy ? ' It cannot be undone.' : ''}`.trim();
     }
     const off = command.off === undefined ? '' : ` ${style('dim', `(not now: ${command.off})`)}`;
-    return wrap(`  ${style('command', typed.replace(/ /g, ' '))}  ${what}${off}`, '      ').replace(/ /g, ' ');
+    return wrap(`  ${style(command.off !== undefined ? 'dim' : command.kind === 'open' ? 'link' : 'command', typed.replace(/ /g, ' '))}  ${what}${off}`, '      ').replace(/ /g, ' ');
   });
 }
 

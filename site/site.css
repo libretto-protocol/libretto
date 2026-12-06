@@ -42,10 +42,12 @@ body.showcase { background: var(--bg); }
 .libretto-terminal .screen { margin: 0; padding: 12px; overflow: auto; font: 12px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre; }
 .terminal-preview { margin: 0; background: #111; color: #e6e6e6; }
 .terminal-preview .libretto-terminal { height: 100vh; grid-template-rows: minmax(0, 1fr) auto auto; }
-.libretto-terminal .tui-heading { font-weight: bold; }
-.libretto-terminal .tui-label, .libretto-terminal .tui-disabled { color: #a7acb5; }
-.libretto-terminal .tui-link { color: #a5caff; text-decoration: underline; }
-.libretto-terminal .tui-button { color: #8dd8dd; }
+.libretto-terminal .cli-speaker { color: #dda7dc; }
+.libretto-terminal .cli-refusal { color: #ffaaa1; }
+.libretto-terminal .cli-heading, .libretto-terminal .tui-heading { font-weight: bold; }
+.libretto-terminal .cli-label, .libretto-terminal .cli-dim, .libretto-terminal .tui-label, .libretto-terminal .tui-disabled { color: #a7acb5; }
+.libretto-terminal .cli-link, .libretto-terminal .tui-link { color: #a5caff; }
+.libretto-terminal .cli-command, .libretto-terminal .tui-button { color: #8dd8dd; }
 .libretto-terminal .screen mark { background: #384350; color: inherit; }
 .libretto-terminal .screen:focus-visible { outline: 2px solid #92b9ed; outline-offset: -3px; }
 .libretto-terminal .typed { flex: 1; min-width: 0; }

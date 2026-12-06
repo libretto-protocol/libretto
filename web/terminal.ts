@@ -1,4 +1,5 @@
 import { styledRuns, type Line } from '../terminal/talk-pane.ts';
+import { ansiStyle, tones } from '../terminal/ansi.ts';
 import { deletionKey } from '../terminal/edit-line.ts';
 import type { Protocol } from '../src/scenes.ts';
 import { Session, Tui } from '../terminal/index.ts';
@@ -77,10 +78,27 @@ function commands<Context>(element: HTMLElement, app: SessionApp<Context>, conte
   const prompt = document.createTextNode('> ');
   form.append(prompt, input);
   element.append(screen, form);
+  const classes = new Map(Object.entries(tones).map(([name, code]) => [String(code), 'cli-' + name]));
   function say(text: string, kind = 'out'): void {
     const line = document.createElement('div');
     line.className = kind;
-    line.textContent = text;
+    if (kind === 'out') {
+      let tone: string | undefined;
+      let offset = 0;
+      const append = (chunk: string) => {
+        if (!tone) { line.append(chunk); return; }
+        const span = document.createElement('span');
+        span.className = tone;
+        span.textContent = chunk;
+        line.append(span);
+      };
+      for (const match of text.matchAll(/\x1b\[(\d+)m/g)) {
+        append(text.slice(offset, match.index));
+        tone = classes.get(match[1]!);
+        offset = match.index! + match[0].length;
+      }
+      append(text.slice(offset));
+    } else line.textContent = text;
     const atBottom = screen.scrollHeight - screen.scrollTop - screen.clientHeight <= 1;
     screen.append(line);
     if (atBottom) screen.scrollTop = screen.scrollHeight;
@@ -88,7 +106,7 @@ function commands<Context>(element: HTMLElement, app: SessionApp<Context>, conte
   let answer: ((accepted: boolean) => void) | undefined;
   let handling = false;
   const session = new Session(app, context, address, {
-    prompt: value => { prompt.data = value; }, say, confirm: question => new Promise(resolve => { say(question, 'ask'); answer = resolve; }),
+    style: ansiStyle, prompt: value => { prompt.data = value; }, say, confirm: question => new Promise(resolve => { say(question, 'ask'); answer = resolve; }),
   });
   form.onsubmit = async event => {
     event.preventDefault();

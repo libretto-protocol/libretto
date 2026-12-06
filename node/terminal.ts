@@ -8,18 +8,12 @@ import { clearScreenDown, createInterface, cursorTo, moveCursor } from 'node:rea
 import { Session, type SessionApp, type TerminalLook } from '../terminal/session.ts';
 import type { Style } from '../terminal/text.ts';
 
-const CODES: { readonly [kind: string]: readonly [string, string] } = {
-  heading: ['\x1b[1m', '\x1b[22m'],
-  command: ['\x1b[33m', '\x1b[39m'],
-  dim: ['\x1b[2m', '\x1b[22m'],
-  speaker: ['\x1b[1;35m', '\x1b[22;39m'],
-  refusal: ['\x1b[31m', '\x1b[39m'],
-};
+import { ansiStyle } from '../terminal/ansi.ts';
 
 /** Runs the terminal on this process's input and output, at `address`, until `:quit` or the input's end. */
 export async function runTerminal<Context>(app: SessionApp<Context>, context: Context, address: string | undefined, look: TerminalLook = {}, refresh?: () => Promise<void>): Promise<void> {
   const screen = process.stdout.isTTY === true && process.stdin.isTTY === true;
-  const style: Style = screen && process.env.NO_COLOR === undefined ? (kind, text) => `${CODES[kind]?.[0] ?? ''}${text}${CODES[kind]?.[1] ?? ''}` : (_kind, text) => text;
+  const style: Style = screen && process.env.NO_COLOR === undefined ? ansiStyle : (_kind, text) => text;
 
   const lines = createInterface({ input: process.stdin, output: process.stdout, terminal: screen });
   // Lines are taken from now on, so that none piped in is lost while the first page is read.

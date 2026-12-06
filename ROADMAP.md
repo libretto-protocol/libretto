@@ -21,6 +21,8 @@ that is done leaves it; the history says when.
 
 ## Waiting
 
+- **Terminal choice fields:** make CLI option numbers visible and support picking multiple listed values in the TUI. The interaction design is under discussion.
+
 - **Reads of one part** (`part`) and of a long list's last rows (`last`), which the spec has and the scene protocol
   does not honour. The MCP binding's `read` tool still describes them.
 - **What the `rest` binding lacks:** `since` and held reads, `Idempotency-Key`, `HEAD` and `304`, CORS, and

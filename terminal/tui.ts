@@ -574,7 +574,7 @@ export class Tui<Context> {
       const active = !!this.active && tab.path.every((step, i) => step === this.active!.path[i]);
       if (!split.main.length || size < 52 && active) return talkLines(tab, split.tabs, size);
       if (size < 52) return rows(split.main, size);
-      const leftWidth = Math.round((size - 3) * 0.4);
+      const leftWidth = Math.round((size - 3) * 0.6);
       const right = talkLines(tab, split.tabs, size - leftWidth - 3);
       const left = viewport(rows(split.main, leftWidth), pageSize, 'main:' + split.group);
       return joinPanes(left, right, leftWidth);
@@ -655,7 +655,7 @@ export class Tui<Context> {
     const root = this.rows.length === 1 ? this.rows[0]?.split : undefined;
     let frame: Line[];
     if (root && columns >= 52) {
-      const leftWidth = Math.round((columns - 3) * 0.4);
+      const leftWidth = Math.round((columns - 3) * 0.6);
       const tab = root.tabs.find(each => each.key === this.visibleTabs.get(root.group)) ?? root.tabs[0]!;
       frame = joinPanes(scenePane(root.main, leftWidth, 'main:' + root.group),
         talkLines(tab, root.tabs, columns - leftWidth - 3, height), leftWidth);
