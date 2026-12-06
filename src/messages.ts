@@ -84,8 +84,9 @@ export function messagesHandler<Context>(protocol: Protocol<Context>): MessageHa
       if (first !== undefined && typeof first.version === 'string') watches.set(key, stop);
       return first;
     }
-    if (!Array.isArray(request.path) || !request.path.every(step => typeof step === 'string')) {
-      return said({ error: `"${kind}" names its action by "path", a list of strings such as ["increment"].` });
+    // A path with a position is well formed but names no action: the protocol refuses it (spec 3.6).
+    if (!Array.isArray(request.path) || !request.path.every(step => typeof step === 'string' || typeof step === 'number')) {
+      return said({ error: `"${kind}" names its action by "path", a list of steps such as ["increment"].` });
     }
     return said(kind === 'act' ? await protocol.act(context, request as ActRequest) : await protocol.check(context, request as CheckRequest));
   };
