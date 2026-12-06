@@ -3,6 +3,12 @@
 Libretto keeps no issue tracker. This file is the list of what comes next, in order, and what waits. A piece of work
 that is done leaves it; the history says when.
 
+## Opening design discussion
+
+- Start with a simple mail client. Which workflows would show a richer interface in both the terminal and browser?
+- Explore a simple live game, with poker as one candidate. What should each player see update when another player acts?
+- Consider a persistent `menu` named part, analogous to `talk`, that can contain arbitrary scene content. The proposed placement combines orientation with position relative to the page. Horizontal before/after gives a top/bottom bar. Vertical before/after gives a left/right sidebar. Discuss the mail client as a concrete use case before settling the protocol or presenter behavior.
+
 ## Next, in this order
 
 1. **The showcase:** connect Messages, Protocol, Objects and HTTP under Programs, and MCP tools under Models. MCP App and WebMCP

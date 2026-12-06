@@ -19,7 +19,7 @@ sessions before it and cannot message the other agent sessions on this machine: 
   gave), commit it, and wait. Where the author weighs a decision, bring a pick, a runner-up and a short trade-off, and
   do not decide for them. Build when asked, or when the author has said to go ahead on that topic.
 - **What is next:** Counter and Order run over HTTP messages in both web presenters. The custom views use React and `useObjectScene` from `@viliai/libretto/react`.
-  Run `pnpm site` and open `/site/showcase.html`. Sys Admins runs the keyboard TUI and the slash-command CLI against the same app. The next showcase door is Messages under Programs. The remaining work is in `ROADMAP.md`.
+  Run `pnpm site` and open `/site/showcase.html`. Sys Admins runs the keyboard TUI and the slash-command CLI against the same app. At checkpoint `bfb51f5`, the scene takes 60% of the TUI split and the talk 40%. CLI choices are numbered and distinct array choices use an inline TUI checklist. All five non-test type checks passed. Start the next chat with the design conversation at the top of `ROADMAP.md`. Messages under Programs remains the next unfinished showcase door. The remaining work is in `ROADMAP.md`.
 
 ## 2. The author's rules
 
