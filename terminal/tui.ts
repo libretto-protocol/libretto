@@ -44,13 +44,17 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
         return { ...talk, group, extras, composer, pane: paneFor(talk.path) };
       });
       tabs.push(...local);
+      const firstMember = main.length;
       if (isList(node)) node.forEach((item, index) => {
         if (isObject(item) && item.$ === 'talk') return;
         const step = isObject(item) && typeof item.id === 'string' ? item.id : index;
+        if (main.length > firstMember) main.push({ text: '' });
         visit(main, item, [...path, step], String(step), depth + 1);
       });
       else for (const key of keysOf(node)) {
-        if (!talks.some(talk => talk.key === key)) visit(main, get(node, key)!, [...path, key], key, depth + Number(!!label));
+        if (talks.some(talk => talk.key === key)) continue;
+        if (!path.length && main.length > firstMember) main.push({ text: '' });
+        visit(main, get(node, key)!, [...path, key], key, depth + Number(!!label));
       }
       if (local.length) rows.push({ text: '', split: { group, tabs: local, main } });
     } else rows.push({ text: pad + label + '  ' + display(node) });
@@ -525,10 +529,9 @@ export class Tui<Context> {
     const rows = (group: Row[], size: number): Line[] => {
       const out: Line[] = [];
       for (const row of group) {
-        if (out.length) out.push({ text: '' });
         if (row.split) out.push(...splitLines(row.split, size));
         else if (row.control) out.push(...controlLines(row, row.control, size));
-        else out.push(...wrap('  ' + row.text, size));
+        else out.push(...wrap(row.text ? '  ' + row.text : '', size));
       }
       return out;
     };
