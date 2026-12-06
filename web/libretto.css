@@ -77,6 +77,16 @@
 [data-kind="sidebar-layout"][data-beside] > :is(dl, [data-kind="sidebar-layout"]) { flex: 3 1 0; }
 [data-kind="sidebar-layout"][data-beside][data-narrow] > [data-kind="sidebar-region"] { flex: 1 1 0; }
 [data-kind="sidebar-layout"][data-beside][data-narrow] > :is(dl, [data-kind="sidebar-layout"]) { flex: 4 1 0; }
+/* Where the scene itself is narrow, as on a phone, a sidebar beside it goes above or below it instead. */
+[data-kind="scene"] { container-type: inline-size; }
+@container (max-width: 480px) {
+  [data-kind="sidebar-layout"][data-beside] { flex-direction: column; max-height: none; }
+  [data-kind="sidebar-layout"][data-beside] > :is(dl, [data-kind="sidebar-layout"], [data-kind="sidebar-region"]),
+  [data-kind="sidebar-layout"][data-beside][data-narrow] > :is(dl, [data-kind="sidebar-layout"], [data-kind="sidebar-region"]) {
+    flex: none; overflow: visible;
+  }
+  [data-kind="sidebar-layout"][data-beside] > [data-kind="sidebar-region"] { max-height: 45vh; overflow: auto; }
+}
 [data-kind="sidebar"] { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; }
 [data-kind="sidebar"] > * { min-width: 0; max-width: 100%; }
 [data-kind="sidebar"] > ul { display: flex; justify-content: center; flex-wrap: wrap; gap: .75rem; margin: 0; padding: 0; list-style: none; }
