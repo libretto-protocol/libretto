@@ -205,6 +205,8 @@ export function restHandler<Context>(protocol: Protocol<Context>, options: RestO
     // `If-Match` as HTTP means it (RFC 9110, 13.1.1): an act is taken only where the scene is at that version now, whatever
     // a server would let through by its own judgment of `at`. The scene is read first, then acted on.
     const matched = header(request, 'if-match')?.trim();
+    // A weak tag never matches under the strong comparison that `If-Match` uses.
+    if (matched?.startsWith('W/')) return refusal({ taken: false, sentence: 'A weak entity tag cannot name the version acted on.', code: 'stale' });
     const at = matched === undefined || matched === '*' ? undefined : versionOfTag(matched) ?? matched;
     if (at !== undefined) {
       const now = await protocol.read(context, { address }) as ReadAnswer & JsonGroup;

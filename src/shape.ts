@@ -337,6 +337,7 @@ export function toOpenAPI(shapes: readonly SceneShape[], options: OpenAPIOptions
           operationId: `${shape.name}.${key}`,
           summary: action.title ?? key,
           ...(action.description === undefined ? {} : { description: action.description }),
+          ...(action.effect === undefined ? {} : { 'x-effect': action.effect }),
           parameters: [
             ...params,
             ...ids.map(name => ({ name, in: 'path', required: true, description: 'The row\'s id.', schema: { type: 'string' } })),
@@ -352,7 +353,7 @@ export function toOpenAPI(shapes: readonly SceneShape[], options: OpenAPIOptions
           responses: {
             200: {
               description: 'Taken, or for a check, it would be.',
-              content: { 'application/json': { schema: { type: 'object', properties: { taken: { type: 'boolean' }, ok: { type: 'boolean' }, version: { type: 'string' }, value: {} } } } },
+              content: { 'application/json': { schema: { type: 'object', properties: { taken: { type: 'boolean' }, ok: { type: 'boolean' }, version: { type: 'string' }, value: action.output === undefined || action.output === true ? {} : action.output === false ? { not: {} } : action.output } } } },
             },
             403: problemOf('This seat may not use the scene.'),
             404: problemOf('There is no such scene or action now.'),
