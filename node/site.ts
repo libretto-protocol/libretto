@@ -9,11 +9,13 @@ import { stripTypeScriptTypes } from 'node:module';
 import mailScenes from '../examples/mail/app.js';
 import counterScenes from '../examples/counter/app.ts';
 import { app as order } from '../examples/shop/server.ts';
-import { html, http, libretto, messages, rest, type HTTPHandler, type HTTPResponse, type Libretto } from './index.ts';
+import { html, http, libretto, mcp, messages, rest, type HTTPHandler, type HTTPResponse, type Libretto } from './index.ts';
 import { httpServerOf } from './http-server.ts';
 
 const PACKAGE = new URL('../', import.meta.url);
 const port = Number(process.argv[2] ?? process.env.PORT ?? '8788');
+const pageOrigins = [`http://127.0.0.1:${port}`, `http://localhost:${port}`];
+if (process.env.SHOWCASE_ORIGIN) pageOrigins.push(new URL(process.env.SHOWCASE_ORIGIN).origin);
 const TYPES: Record<string, string> = { md: 'text/plain; charset=utf-8', html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', ts: 'text/javascript; charset=utf-8', js: 'text/javascript; charset=utf-8', jsx: 'text/plain; charset=utf-8', json: 'application/json', svg: 'image/svg+xml' };
 type Seat = { door: string; userName: string; seat: string };
 type Entry = { door: string; address: string; action: string; taken: boolean; outcome: string };
@@ -37,6 +39,7 @@ async function showcase(name: string, app: Libretto<Seat>): Promise<HTTPHandler<
   const resources = observed.handler(rest({ swagger: true, info: {
     title: { counter: 'Counter', order: 'Order', mail: 'Mail' }[name] ?? name,
   } }), http({ path: base + '/rest' }));
+  const tools = observed.handler(mcp<Seat>({ name, version: '0', origins: pageOrigins }), http({ path: base + '/mcp' }));
   const pages = observed.handler(html(), http({ path: base + '/html' }));
   return async (seat, request) => {
     if (request.method === 'GET' && request.path === base + '/activity') {
@@ -55,6 +58,7 @@ async function showcase(name: string, app: Libretto<Seat>): Promise<HTTPHandler<
     if (request.method === 'GET' && request.path === base + '/presenter') return file('site/presenter.html', false);
     return await pages({ ...seat, door: 'Humans · Server-rendered HTML' }, request)
       ?? await resources({ ...seat, door: 'Programs · REST' }, request)
+      ?? await tools({ ...seat, door: 'Models · MCP' }, request)
       ?? handle(seat, request);
   };
 }

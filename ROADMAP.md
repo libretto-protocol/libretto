@@ -5,7 +5,7 @@ that is done leaves it; the history says when.
 
 ## Next, in this order
 
-1. **The showcase:** connect MCP tools under Models. MCP App and WebMCP
+1. **The showcase:** MCP Apps and WebMCP
    await library support. Live source editing follows the working clients.
 2. **The website:** update the public pages to match the working showcase, current library and supported bindings.
 3. **A fetch adapter:** a Web `Request` in and a `Response` out around `app.handler`, the shape Next.js route handlers,

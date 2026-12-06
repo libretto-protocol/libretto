@@ -43,7 +43,7 @@
     <button role="tab" id="humans-tab" aria-selected="true" aria-controls="humans">Humans</button>
     <button role="tab" id="admins-tab" aria-selected="false" aria-controls="admins" tabindex="-1">Sys Admins</button>
     <button role="tab" id="programs-tab" aria-selected="false" aria-controls="programs" tabindex="-1">Programs</button>
-    <button role="tab" aria-selected="false" disabled>Models</button>
+    <button role="tab" id="models-tab" aria-selected="false" aria-controls="models" tabindex="-1">Models</button>
   </div>
   <section class="door web" id="humans" role="tabpanel" aria-labelledby="humans-tab">
     <div class="tabs switch" role="tablist" aria-label="Web presenter">
@@ -158,6 +158,39 @@
         <pre class="code" id="rest-command" tabindex="0"></pre>
         <div class="code-label">Use the Libretto library</div>
         <pre class="code" id="rest-source" tabindex="0"></pre>
+      </div>
+    </div>
+  </section>
+  <section class="door messages-door" id="models" role="tabpanel" aria-labelledby="models-tab" hidden>
+    <div class="tabs switch" role="tablist" aria-label="Model clients">
+      <button role="tab" id="mcp-tab" aria-selected="true" aria-controls="mcp-panel">MCP</button>
+    </div>
+    <div id="mcp-panel" class="door-pair" role="tabpanel" aria-labelledby="mcp-tab">
+      <div class="door-main">
+        <p>MCP endpoint <code id="mcp-endpoint"></code></p>
+        <form id="mcp-form" class="request">
+          <label for="mcp-tool">Tool</label>
+          <select id="mcp-tool" required></select>
+          <p id="mcp-description"></p>
+          <label for="mcp-arguments">JSON arguments</label>
+          <textarea id="mcp-arguments" rows="6" spellcheck="false" required></textarea>
+          <button id="mcp-call" disabled>Call tool</button>
+        </form>
+        <p id="mcp-status" role="status"></p>
+        <details><summary>Tool schema</summary><pre class="code" id="mcp-schema" tabindex="0"></pre></details>
+      </div>
+      <div class="door-main">
+        <div id="mcp-exchange" class="door-main" hidden>
+          <div class="code-label">Request</div>
+          <pre class="code rest-output" id="mcp-sent" aria-label="Request" tabindex="0"></pre>
+          <div class="code-label">Response</div>
+          <pre class="code rest-output" id="mcp-received" aria-label="Response" tabindex="0"></pre>
+        </div>
+        <div class="code-label">Run in your terminal</div>
+        <pre class="code" id="mcp-command" tabindex="0"></pre>
+        <p>This command opens the official <a href="https://github.com/modelcontextprotocol/inspector" target="_blank" rel="noopener">MCP Inspector</a> locally and connects to this app.</p>
+        <div class="code-label">Use the Libretto library</div>
+        <pre class="code" id="mcp-source" tabindex="0"></pre>
       </div>
     </div>
   </section>

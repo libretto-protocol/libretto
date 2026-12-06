@@ -138,3 +138,5 @@ pre.code { margin: 0; padding: 14px; background: #15171c; color: #dfe3ea; border
 #rest-post[hidden], #rest-exchange[hidden] { display: none; }
 #rest-post label:last-child { display: flex; align-items: center; }
 pre.rest-output { max-height: 290px; }
+
+#mcp-exchange[hidden] { display: none; }

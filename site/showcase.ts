@@ -1,4 +1,5 @@
 import { show } from './highlight.ts';
+import { showMcp } from './showcase-mcp.ts';
 import { showRest } from './showcase-rest.ts';
 
 const apps = {
@@ -20,7 +21,7 @@ const status = document.querySelector<HTMLElement>('#activity-error')!;
 let selection = new AbortController();
 let size: ResizeObserver | undefined;
 let presenter: 'html' | 'generated' | 'custom' = 'generated';
-const audiences = ['humans', 'admins', 'programs'] as const;
+const audiences = ['humans', 'admins', 'programs', 'models'] as const;
 let audience: typeof audiences[number] = 'humans';
 let mode: 'tui' | 'cli' = 'tui';
 const terminal = document.querySelector<HTMLIFrameElement>('#terminal-preview')!;
@@ -351,7 +352,18 @@ function showDoor(name: AppName): void {
   } else {
     preview.removeAttribute('src');
     terminal.removeAttribute('src');
-    showProgram(name);
+    if (audience === 'models') {
+      const endpoint = location.origin + '/showcase/' + name + '/mcp';
+      show(byId('mcp-command'), 'libretto ' + endpoint + ' engage mcp');
+      show(byId('mcp-source'), localApp(name) + `
+
+await app.serve('stdio', 'mcp', {
+    context: {},
+    name: '${name}',
+    version: '0',
+})`);
+      closeShell = showMcp(endpoint, entryAddress(name));
+    } else showProgram(name);
   }
 }
 
