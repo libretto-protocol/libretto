@@ -48,6 +48,10 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     Sys Admins the terminal, Programs the programming interfaces, and Models the model tools. The client source sits
     beside its output and one log records actions across the doors. Source editing follows the working clients.
 
+26. **The custom React presenters** use live Objects. Opening a scene selects it inside the preview. React follows
+    the object's version and calls actions and links as methods. The example uses opt-in refresh over HTTP messages.
+    Action and link methods expose the current metadata needed to draw the controls.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.

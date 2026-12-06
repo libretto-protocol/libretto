@@ -3,7 +3,8 @@
  * context; `$open(address, context)`, which opens any address; and the protocol itself as `$protocol`. An open scene
  * holds its state as plain values, each action a function that takes it, with `check` to ask whether it would be
  * taken, each link to another of the app's scenes a function that opens that scene. Every action goes through the
- * protocol, so through the same checks as one sent over HTTP.
+ * protocol, so through the same checks as one sent over HTTP. Methods expose their title and description, and actions
+ * also expose input and off. These properties follow the current tree.
  *
  * An open scene watches itself: whenever its version moves, by its own action, another's, or `changed()`, the object is
  * brought up to date in place, its groups and rows too, a row matched by its `id`, so a reference to any of them still
@@ -38,6 +39,8 @@ export type Live = { readonly [key: string]: unknown };
 
 type Group = { [key: string]: unknown };
 
+export type LiveScene = Live & Own;
+
 /** An open scene's own members beside its tree. A member's name starts with a letter, so none is called so. */
 type Own = { readonly $version: string; $subscribe(callback: () => void): () => void; $close(): void };
 
@@ -54,10 +57,10 @@ const stepOf = (item: unknown, index: number): string =>
   isObject(item as Json) && typeof (item as Group).id === 'string' ? (item as Group).id as string : String(index);
 
 /** What opens a scene, shared by every scene of one set of objects: the open ones, by address and context. */
-type Opener<Context> = { readonly protocol: Protocol<Context>; readonly open: (address: string, context: Context) => Promise<Live> };
+type Opener<Context> = { readonly protocol: Protocol<Context>; readonly open: (address: string, context: Context) => Promise<LiveScene> };
 
 /** Opens the scene at `address` as live objects, watching it. A refused read throws `Refused`; a scene that moved is followed. */
-async function live<Context>(opener: Opener<Context>, context: Context, address: string, close: () => void, forget: () => void): Promise<Live & Own> {
+async function live<Context>(opener: Opener<Context>, context: Context, address: string, close: () => void, forget: () => void): Promise<LiveScene> {
   const { protocol } = opener;
   const root: Group = {};
   const callbacks = new Set<() => void>();
@@ -77,11 +80,24 @@ async function live<Context>(opener: Opener<Context>, context: Context, address:
   });
   const answer = first as ReadAnswer & JsonGroup;
   // Where the scene moved, or is not there, nothing is open at this address.
-  if (typeof answer.moved === 'string') { stop(); forget(); return opener.open(answer.moved, context) as Promise<Live & Own>; }
+  if (typeof answer.moved === 'string') { stop(); forget(); return opener.open(answer.moved, context); }
   if (typeof answer.version !== 'string') { stop(); forget(); throw new Refused(answer.sentence as string, answer.code as string | undefined); }
 
   const act = (path: Path, input?: JsonGroup): Promise<ActAnswer> =>
     protocol.act(context, { address, path, ...(input === undefined ? {} : { input }) });
+
+  // Methods keep their identity while their metadata and link destination follow the scene.
+  const methods = new WeakMap<object, { kind: 'action' | 'link'; node: JsonGroup }>();
+  const method = (kind: 'action' | 'link', node: JsonGroup, call: object): object => {
+    const current = { kind, node };
+    methods.set(call, current);
+    const fields = kind === 'action'
+      ? ['title', 'description', 'input', 'off'] : ['title', 'description'];
+    for (const field of fields) {
+      Object.defineProperty(call, field, { get: () => current.node[field] });
+    }
+    return call;
+  };
 
   /** A node as live: a value as it is, an action or a link as a function, a group or a list as a new object. */
   const fresh = (node: Json, path: Path): unknown => {
@@ -91,9 +107,12 @@ async function live<Context>(opener: Opener<Context>, context: Context, address:
       const take = (input?: JsonGroup): Promise<ActAnswer> => act(path, input);
       // `check` says whether the action would be taken with these arguments, and does nothing.
       take.check = (input?: JsonGroup): Promise<CheckAnswer> => protocol.check(context, { address, path, ...(input === undefined ? {} : { input }) });
-      return take;
+      return method(kind, node as JsonGroup, take);
     }
-    if (kind === 'link') return () => opener.open((node as JsonGroup).to as string, context);
+    if (kind === 'link') {
+      const open = () => opener.open(methods.get(open)!.node.to as string, context);
+      return method(kind, node as JsonGroup, open);
+    }
     const made = kind === 'list' ? [] : {};
     update(made, node, path);
     return made;
@@ -102,7 +121,13 @@ async function live<Context>(opener: Opener<Context>, context: Context, address:
   /** What `node` is at `path` as live, reusing `kept` where it is the same kind: an object updated, a function as it is. */
   const into = (kept: unknown, node: Json, path: Path): unknown => {
     const kind = kindOf(node);
-    if ((kind === 'action' || kind === 'link') && typeof kept === 'function') return kept;
+    if ((kind === 'action' || kind === 'link') && typeof kept === 'function') {
+      const current = methods.get(kept);
+      if (current?.kind === kind) {
+        current.node = node as JsonGroup;
+        return kept;
+      }
+    }
     if ((kind === 'group' || kind === 'list') && typeof kept === 'object' && kept !== null && Array.isArray(kept) === (kind === 'list')) {
       update(kept, node, path);
       return kept;
@@ -134,7 +159,7 @@ async function live<Context>(opener: Opener<Context>, context: Context, address:
     $close: { value: () => close() },
   });
   stopOf.set(root, stop);
-  return root as Live & Own;
+  return root as LiveScene;
 }
 
 /** Each open scene's watch, stopped by its last user. */
@@ -160,8 +185,8 @@ function keyOf(context: unknown, others: WeakMap<object, number>): string {
  * The objects of an app: a function for each scene, by its name, which opens it; `$open`, which opens any address; and
  * `$protocol`, which they use.
  */
-export type Objects<Context> = { readonly [name: string]: (context: Context, params?: AddressParams) => Promise<Live> } & {
-  readonly $open: (address: string, context: Context) => Promise<Live & Own>;
+export type Objects<Context> = { readonly [name: string]: (context: Context, params?: AddressParams) => Promise<LiveScene> } & {
+  readonly $open: (address: string, context: Context) => Promise<LiveScene>;
   readonly $protocol: Protocol<Context>;
 };
 
@@ -171,7 +196,7 @@ export type Objects<Context> = { readonly [name: string]: (context: Context, par
  * scene's name starts with a letter, and neither is enumerable, so the app prints as its scenes.
  */
 export function toObjects<Context>(protocol: Protocol<Context>): Objects<Context> {
-  const open = new Map<string, { opened: Promise<Live & Own>; users: number }>();
+  const open = new Map<string, { opened: Promise<LiveScene>; users: number }>();
   const others = new WeakMap<object, number>();
   const opener: Opener<Context> = {
     protocol,
@@ -190,7 +215,7 @@ export function toObjects<Context>(protocol: Protocol<Context>): Objects<Context
       return opened;
     },
   };
-  const opens: { [name: string]: (context: Context, params?: AddressParams) => Promise<Live> } = {};
+  const opens: { [name: string]: (context: Context, params?: AddressParams) => Promise<LiveScene> } = {};
   for (const scene of protocol.scenes) {
     opens[scene.name] = async (context, params) => opener.open(addressOf(scene, params), context);
   }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { followRefresh } from './refresh.ts';
+import { useSceneRefresh } from './refresh.ts';
 import { apply } from '../src/apply.ts';
 import type { Libretto } from '../src/libretto.ts';
 import type { ActAnswer, Json, JsonGroup, Path, ReadAnswer, Whole } from '../src/types.ts';
@@ -32,18 +32,7 @@ export function useScene<Context>(
     app: SceneApp<Context>; context: Context; address: string; state: SceneState;
   }>();
 
-  const [refreshError, setRefreshError] = useState<string>();
-  const { refreshInterval } = options;
-  useEffect(() => {
-    setRefreshError(undefined);
-    if (refreshInterval === undefined || !Number.isFinite(refreshInterval) || refreshInterval <= 0) return;
-    const changed = app.changed?.bind(app);
-    if (changed === undefined) {
-      setRefreshError('Refreshing scenes requires app.changed().');
-      return;
-    }
-    return followRefresh(app, changed, refreshInterval, setRefreshError);
-  }, [app, refreshInterval]);
+  const refreshError = useSceneRefresh(app, options.refreshInterval);
 
   useEffect(() => {
     let active = true;
@@ -101,3 +90,5 @@ export function useScene<Context>(
     act: (path, input) => app.act(context, { address, path, ...(input === undefined ? {} : { input }) }),
   };
 }
+
+export { useObjectScene, type OpenScene } from './objects.ts';

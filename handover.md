@@ -18,7 +18,7 @@ sessions before it and cannot message the other agent sessions on this machine: 
 - **How the author works:** one step at a time. Do one step, show it (the code that matters, what you tried and what it
   gave), commit it, and wait. Where the author weighs a decision, bring a pick, a runner-up and a short trade-off, and
   do not decide for them. Build when asked, or when the author has said to go ahead on that topic.
-- **What is next:** the showcase comes first. Counter and Order run over HTTP messages in both web presenters. The custom views use React and `@viliai/libretto/react`.
+- **What is next:** the showcase comes first. Counter and Order run over HTTP messages in both web presenters. The custom views use React and `useObjectScene` from `@viliai/libretto/react`.
   Run `pnpm site` and open `/site/showcase.html`. The next step is the terminal under Sys Admins. The remaining work is in `ROADMAP.md`.
 
 ## 2. The author's rules
@@ -46,7 +46,7 @@ These come from the author's own instructions, which a fresh agent does not see 
 - **Verify before claiming;** say plainly what was not verified. Stop every server you start, by its process ID; never
   `pkill` a pattern that can match the author's processes or your own shell.
 - **Commit after each piece of work.** Never commit the author's own uncommitted files or experiments.
-- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 25). A decision the author makes that
+- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 26). A decision the author makes that
   reverses or settles one goes there.
 
 ## 3. Vili
@@ -135,7 +135,8 @@ await app.serve(binding, http({port | socket, host, path, limit, context: reques
   annotations or defaults; `libretto types app.ts --out app.types.json [--check]`.
 - **Objects** (`src/objects.ts`): a function per scene, `$open(address, context)`, `$protocol`. An open scene watches
   itself and updates in place (rows by `id`); `$version`, `$subscribe(callback) → off`, `$close()`; one address and
-  context share one counted object.
+  context share one counted object. Actions expose current `input`, `off`, `title` and `description`; links expose
+  `title` and `description`.
 
 ### Bindings
 

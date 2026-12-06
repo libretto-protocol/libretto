@@ -104,7 +104,7 @@ function followLog(base: string, signal: AbortSignal): void {
   void read();
 }
 
-function showPresenter(name: AppName, address: string): void {
+function showPresenter(name: AppName): void {
   presenterSource.abort();
   presenterSource = new AbortController();
   const custom = presenterTab.id === 'custom-tab';
@@ -115,7 +115,7 @@ function showPresenter(name: AppName, address: string): void {
   stylesheet.hidden = !custom;
   stylesheet.href = file + '.css';
   preview.title = picker.selectedOptions[0]!.text + ' · ' + presenterTab.textContent;
-  preview.src = '/showcase/' + name + (custom ? '/custom-presenter#' : '/presenter#') + address;
+  preview.src = '/showcase/' + name + (custom ? '/custom-presenter' : '/presenter#' + apps[name].address);
 }
 
 for (const tab of presenterTabs) {
@@ -127,11 +127,7 @@ for (const tab of presenterTabs) {
       each.tabIndex = each === tab ? 0 : -1;
     }
     document.getElementById('presenter-panel')!.setAttribute('aria-labelledby', tab.id);
-    const name = picker.value as AppName;
-    const current = preview.contentWindow?.location;
-    const address = current?.pathname.startsWith('/showcase/' + name + '/')
-      ? current.hash.slice(1) : '';
-    showPresenter(name, address || apps[name].address);
+    showPresenter(picker.value as AppName);
   };
   tab.onkeydown = event => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
@@ -154,7 +150,7 @@ function selectApp(name: AppName): void {
   appTab.textContent = app.source;
   void source('app-source', '../examples/' + app.folder + '/' + app.source, signal);
   void source('server-source', '../examples/' + app.folder + '/server.ts', signal);
-  showPresenter(name, app.address);
+  showPresenter(name);
   log.replaceChildren();
   status.hidden = true;
   followLog(base, signal);
