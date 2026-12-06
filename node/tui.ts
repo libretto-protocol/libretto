@@ -15,9 +15,10 @@ export async function runTui<Context>(app: SessionApp<Context>, context: Context
   const keyboardOff = '\x1b[<u' + (xtermModifiers ? '\x1b[>4m' : '');
   const color = process.env.NO_COLOR === undefined && stdout.hasColors();
   const on = color ? (stdout.hasColors(256) ? '\x1b[48;5;237;38;5;255m' : '\x1b[100;97m') : '\x1b[4m';
-  const styles = { heading: '\x1b[1m', label: '\x1b[90m', link: '\x1b[94m', button: '\x1b[36m', disabled: '\x1b[2m', focus: on };
+  const current = color ? '\x1b[44;97m' : '\x1b[7m';
+  const styles = { heading: '\x1b[1m', label: '\x1b[90m', link: '\x1b[94m', button: '\x1b[36m', disabled: '\x1b[2m', focus: on, current, 'current-focus': current + '\x1b[4m' };
   const paint = (line: Line) => styledRuns(line).map(({ text, tone }) =>
-    tone && (color || tone === 'focus') ? styles[tone] + text + '\x1b[0m' : text).join('');
+    tone && (color || tone === 'focus' || tone === 'current' || tone === 'current-focus') ? styles[tone] + text + '\x1b[0m' : text).join('');
   let timer: ReturnType<typeof setTimeout> | undefined;
   let finished!: () => void;
   const done = new Promise<void>(resolve => { finished = resolve; });

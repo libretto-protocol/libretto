@@ -4,15 +4,16 @@ import { linesOf, type Talk } from '../src/talks.ts';
 import type { TuiKey } from './tui.ts';
 
 import { clean, editLine } from './edit-line.ts';
-export type Tone = 'heading' | 'link' | 'label' | 'button' | 'disabled';
+export type Tone = 'heading' | 'link' | 'label' | 'button' | 'disabled' | 'current';
 export type Span = { start: number; end: number; tone: Tone };
 export type Line = { spans?: Span[]; text: string; anchor?: string; selection?: { start: number; end: number }; focused?: boolean };
 /** Split the measured line only after layout, so styling never changes its width. */
-export function styledRuns(line: Line): { text: string; tone: Tone | 'focus' | undefined }[] {
-  const runs: { text: string; tone: Tone | 'focus' | undefined }[] = [];
+export function styledRuns(line: Line): { text: string; tone: Tone | 'focus' | 'current-focus' | undefined }[] {
+  const runs: { text: string; tone: Tone | 'focus' | 'current-focus' | undefined }[] = [];
   Array.from(line.text).forEach((char, i) => {
     const focus = line.selection && i >= line.selection.start && i < line.selection.end;
-    const tone = focus ? 'focus' : line.spans?.find(span => i >= span.start && i < span.end)?.tone;
+    const base = line.spans?.find(span => i >= span.start && i < span.end)?.tone;
+    const tone = focus ? (base === 'current' ? 'current-focus' : 'focus') : base;
     const last = runs[runs.length - 1];
     if (last && last.tone === tone) last.text += char;
     else runs.push({ text: char, tone });

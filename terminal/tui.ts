@@ -10,7 +10,7 @@ import { valueOf } from './text.ts';
 
 export type CollapseMode = 'groups' | 'lists' | 'all';
 type Control = { folded?: boolean; path: Path; node: JsonGroup; label: string; indent: string; fields: Field[] };
-type Row = { tone?: Tone; styledLength?: number; text: string; path?: Path; control?: Control; talk?: Tab; sidebar?: Sidebar; across?: Row[][] };
+type Row = { current?: boolean; tone?: Tone; styledLength?: number; text: string; path?: Path; control?: Control; talk?: Tab; sidebar?: Sidebar; across?: Row[][] };
 type Tab = Talk & { extras: Row[]; composer: Control; pane: TalkPane };
 type Sidebar = { narrow: boolean; beside: boolean; after: boolean; content: Row[]; main: Row[] };
 type Field = { checklist?: Choice[]; name: string; label: string; schema: JsonGroup; required: boolean; choices: readonly Json[]; text: string };
@@ -37,12 +37,7 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
         const action = sidebarAction(item);
         if (action) visit(lines, action.node, [...path, action.key], action.key, 0);
         else visit(lines, item, path, String(itemStep), 0);
-        if (currentSidebarRow(child.current, item)) {
-          const first = lines[0];
-          if (first?.talk) first.talk.title = '● ' + first.talk.title;
-          else if (first && !first.sidebar) first.text = '● ' + first.text;
-          else lines.unshift({ text: '● Current' });
-        }
+        if (lines[0] && currentSidebarRow(child.current, item)) lines[0].current = true;
         return lines;
       });
       if (child.beside === true) content.push(...items.flat());
@@ -643,9 +638,9 @@ export class Tui<Context> {
       return lines.slice(offset, offset + size);
     };
 
-    const controlLines = (row: Row, control: Control, size: number): Line[] => {
+    const controlLines = (row: Row, control: Control, size: number, inset: string): Line[] => {
       const out: Line[] = [];
-      const indent = '  ' + control.indent;
+      const indent = inset + control.indent;
       let text = indent, start = -1, length = 0, caret = -1;
       let spans: Span[] = [];
       const flush = () => { out.push(...wrap(text, size, start, length, caret, spans)); spans = []; text = indent; start = -1; length = 0; };
@@ -726,13 +721,24 @@ export class Tui<Context> {
       });
     };
 
+    const blockWidth = (lines: Line[]) => lines.reduce((max, line) => Math.max(max, Array.from(line.text).length), 0);
+    const center = (lines: Line[], width: number): Line[] => {
+      const offset = Math.floor((width - blockWidth(lines)) / 2);
+      if (offset <= 0) return lines;
+      return lines.map(line => ({
+        ...line, text: ' '.repeat(offset) + line.text,
+        ...(line.spans && { spans: line.spans.map(span => ({ ...span, start: span.start + offset, end: span.end + offset })) }),
+        ...(line.selection && { selection: { start: line.selection.start + offset, end: line.selection.end + offset } }),
+      }));
+    };
     const appendHelp = (lines: Line[], height: number, width: number) => {
       while (lines.length < height - 1) lines.push({ text: '' });
       lines.push({ text: 'H Help'.slice(0, width) });
     };
 
-    const rows = (group: Row[], size: number, height = pageSize, fill = false): Line[] => {
+    const rows = (group: Row[], size: number, height = pageSize, fill = false, align: 'left' | 'center' | 'inline' = 'left'): Line[] => {
       const out: Line[] = [];
+      const inset = align === 'left' ? '  ' : '';
       for (const row of group) {
         const start = out.length;
         const remaining = Math.max(1, height - start);
@@ -744,7 +750,7 @@ export class Tui<Context> {
           const limit = side ? remaining : Math.max(1, Math.floor(remaining / 2));
           const hasHelp = content === helpBar;
           const contentHeight = Math.max(0, limit - Number(hasHelp));
-          const sidebarLines = contentHeight ? rows(content, sidebarWidth, contentHeight, fillsEnd && side) : [];
+          const sidebarLines = contentHeight ? rows(content, sidebarWidth, contentHeight, fillsEnd && side, 'center') : [];
           const key = JSON.stringify(row.path);
           const sidebar = viewport(sidebarLines, contentHeight, 'main:sidebar:' + key);
           if (hasHelp) appendHelp(sidebar, side ? limit : sidebar.length + 1, sidebarWidth);
@@ -762,19 +768,28 @@ export class Tui<Context> {
           let band: Line[] = [];
           let used = 0;
           for (const item of row.across) {
-            const lines = rows(item, size, height);
-            const width = lines.reduce((max, line) => Math.max(max, Array.from(line.text).length), 0);
-            if (used && used + 1 + width > size) { out.push(...band); band = []; used = 0; }
+            const lines = rows(item, size, height, false, 'inline');
+            const width = blockWidth(lines);
+            if (used && used + 1 + width > size) { out.push(...center(band, size)); band = []; used = 0; }
             band = used ? joinPanes(band, lines, used, ' ') : lines;
             used += (used ? 1 : 0) + width;
           }
-          out.push(...band);
+          out.push(...center(band, size));
         } else if (row.talk) out.push(...talkLines(row.talk, size, fillsEnd ? remaining : Math.min(height, 8)));
-        else if (row.control) out.push(...controlLines(row, row.control, size));
+        else if (row.control) out.push(...controlLines(row, row.control, size, inset));
         else {
-          const text = row.text ? '  ' + row.text : '';
+          const text = row.text ? inset + row.text : '';
           const spans = row.tone ? [{ start: 0, end: row.styledLength ?? Array.from(text).length, tone: row.tone }] : [];
           out.push(...wrap(text, size, -1, 0, -1, spans));
+        }
+        if (row.current) {
+          for (const line of out.slice(start)) {
+            line.spans = [{ tone: 'current', start: line.text.length - line.text.trimStart().length, end: Array.from(line.text.trimEnd()).length }];
+          }
+        }
+        if (align === 'center' && !row.across && !row.sidebar && !row.talk) {
+          const block = out.splice(start);
+          out.push(...center(block, size));
         }
         const path = row.path ?? row.control?.path;
         if (path) for (let i = start; i < out.length; i++) out[i]!.anchor ??= JSON.stringify([path, i - start]);

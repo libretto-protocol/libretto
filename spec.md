@@ -675,7 +675,7 @@ A region that keeps its content in view while the rest of the scene scrolls.
 | `current` | Optional string. The ID of the current row in `value`. A face marks the matching row, independently of keyboard focus. With no match or no current ID, it marks none. Selection leaves the row’s actions and links available according to their usual rules. |
 | `narrow` | An optional boolean. With `beside: true`, `true` requests a narrower sidebar. Absent or `false` requests the usual width. Top and bottom bars size to their content with either value. |
 
-A face that draws regions lays out a list of sidebar items in order, across a top or bottom bar or down a left or right sidebar.
+A face that draws regions lays out a list of sidebar items in order, across a top or bottom bar or down a left or right sidebar. Default presenters center the sidebar content horizontally within its region.
 A single node, such as a talk, occupies the region itself. Paths into the content pass through `value` (3.6).
 
 When a group has several sidebars, the face places them in group order, each in the space left by the preceding sidebars.
