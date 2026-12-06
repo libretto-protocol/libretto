@@ -17,7 +17,7 @@
  * Every tree a scene builds is then held to its shape (`fitsSkeleton`): a member of another kind, or one missing, is
  * the scene breaking the first rule, and is said as an error.
  */
-import { pathParamsOf, routesOf, type SceneAddress } from './addresses.ts';
+import { pathParamsOf, queryParamsOf, routesOf, type SceneAddress } from './addresses.ts';
 import { nameOf } from './apply.ts';
 import { Action, Named, Raw, State, type Built, type BuiltGroup } from './build.ts';
 import type { Json, JsonGroup } from './types.ts';
@@ -302,7 +302,7 @@ export function toOpenAPI(shapes: readonly SceneShape[], options: OpenAPIOptions
       get: {
         operationId: shape.name,
         summary: `Reads ${shape.name}.`,
-        ...(params.length === 0 ? {} : { parameters: params }),
+        ...(params.length + queryParamsOf(shape).length === 0 ? {} : { parameters: [...params, ...queryParamsOf(shape)] }),
         responses: {
           200: {
             description: 'The scene, and its version.',

@@ -107,7 +107,7 @@ Follow it with `GET /counterOne` and a blank line to read the new count. Type `:
 
 ## 7. Not yet
 
-- **Queries.** Scene matching uses the request path. The binding does not read query parameters.
+- **Queries.** Scene matching uses the request path. The query is carried with the scene's address, where it gives the scene's query parameters (spec 6.9); the OpenAPI document lists them.
 - **Differences and held reads.** `since`, `wait`, `settled`, `part` and `last` have no place yet; a reader that needs them uses the messages binding.
 - **A key,** by `Idempotency-Key`, for an act sent again.
 - **`HEAD`,** and `304` for a read whose `If-None-Match` names the version now.

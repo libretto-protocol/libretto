@@ -557,7 +557,7 @@ address template:
 ```
 
 In a template, each parameter occupies a whole path segment and each name appears once. A name starts with a letter
-or underscore and uses ASCII letters, digits and underscores. `params` maps these names to JSON Schemas. A parameter
+or underscore and uses ASCII letters, digits and underscores. `params` maps these names to JSON Schemas. A name in `params` that the template does not hold is a **query parameter**: optional, given in the address's query as `name=value` (`/orders?status=open`), and never what chooses the scene. A query that names anything else, names a parameter twice, or gives a value that does not fit addresses no scene. A parameter
 with no schema is a string. Every parameter supplies a value in the concrete address, such as `/orders/42`. The
 server MAY list other addresses only by links. A seat uses concrete addresses in requests and receives concrete
 addresses in links. A listed scene may still be absent or refused to the seat.

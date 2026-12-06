@@ -24,8 +24,7 @@ that is done leaves it; the history says when.
 
 - **Reads of one part** (`part`) and of a long list's last rows (`last`), which the spec has and the scene protocol
   does not honour. The MCP binding's `read` tool still describes them.
-- **What the `rest` binding lacks:** `since` and held reads, `Idempotency-Key`, `HEAD` and `304`, CORS, and
-  addresses with queries.
+- **What the `rest` binding lacks:** `since` and held reads, `Idempotency-Key`, `HEAD` and `304`, and CORS.
 - **Value types in shapes:** a number and a string are the same kind to the skeleton.
 - **Asking before an action that cannot be undone** in the web presenter, as the terminal does.
 - **Live updates in browsers** (Vili needs none): a WebSocket or an event stream beside `POST` would carry a watch's

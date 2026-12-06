@@ -175,7 +175,10 @@ export function restHandler<Context>(protocol: Protocol<Context>, options: RestO
     if (steps === undefined || steps.includes('')) return undefined;
     const found = routes.match(steps, false);
     if (found === undefined) return undefined;
-    const { address, rest } = found;
+    const { rest } = found;
+    // The query is the scene's own (its query parameters), carried with its address.
+    const query = request.path.includes('?') ? request.path.slice(request.path.indexOf('?')) : '';
+    const address = found.address + query;
     // A scene itself takes GET; below it only action requests belong to the binding.
     if (rest.length > 0 && method !== 'POST') return undefined;
     if (found.params === undefined) return refusal({ sentence: `There is no scene at ${address}.`, code: 'gone' });

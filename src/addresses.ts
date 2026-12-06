@@ -54,9 +54,10 @@ export function schemasOf(address: string, given: ParamSchemas = {}): ParamSchem
     throw new Error(`Invalid scene address ${JSON.stringify(address)}. Use letters, digits and hyphens, or whole segments like "{number}".`);
   }
   if (!isObject(given)) throw new Error('Scene address parameter schemas must be an object.');
-  const names = paramNames(route);
-  for (const name of Object.keys(given)) {
-    if (!names.includes(name)) throw new Error(`The scene address ${address} has no parameter named ${name}.`);
+  // A name the template does not hold is a query parameter: optional, and never what chooses the scene.
+  const names = [...paramNames(route), ...Object.keys(given).filter(name => !paramNames(route).includes(name))];
+  for (const name of names) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new Error(`The parameter name ${JSON.stringify(name)} at ${address} is not a name.`);
   }
   return Object.fromEntries(names.map(name => {
     const schema = memberOf(given, name);
@@ -86,8 +87,9 @@ export function addressOf(scene: SceneAddress, params?: AddressParams): string {
   if (params !== undefined && !isObject(params)) throw new Error('Scene address parameters must be an object.');
   const route = routeOf(scene.address);
   const names = paramNames(route);
+  const query = queryNamesOf(scene);
   for (const name of Object.keys(params ?? {})) {
-    if (!names.includes(name)) throw new Error(`The scene address ${scene.address} has no parameter named ${name}.`);
+    if (!names.includes(name) && !query.includes(name)) throw new Error(`The scene address ${scene.address} has no parameter named ${name}.`);
   }
   const steps = route.map(step => {
     if (typeof step === 'string') return step;
@@ -97,7 +99,51 @@ export function addressOf(scene: SceneAddress, params?: AddressParams): string {
     }
     return String(value);
   });
-  return '/' + steps.map(encodeURIComponent).join('/');
+  const pairs = query.flatMap(name => {
+    const value = params === undefined ? undefined : memberOf(params, name);
+    if (value === undefined) return [];
+    if (!valueFits(schemaFor(scene, name), value)) throw new Error(`Give a value that fits the parameter ${name} of ${scene.address}.`);
+    return [`${encodeURIComponent(name)}=${encodeURIComponent(String(value))}`];
+  });
+  return '/' + steps.map(encodeURIComponent).join('/') + (pairs.length === 0 ? '' : '?' + pairs.join('&'));
+}
+
+/** The names of a scene's query parameters: those of its `params` that its template does not hold. */
+export function queryNamesOf(scene: SceneAddress): string[] {
+  const path = paramNames(routeOf(scene.address));
+  return Object.keys(scene.params ?? {}).filter(name => !path.includes(name));
+}
+
+/** An address's path and its query's pairs, decoded, or undefined where it is not an address (spec 2). */
+export function splitAddress(address: string): { readonly path: string; readonly query: readonly (readonly [string, string])[] } | undefined {
+  const at = address.indexOf('?');
+  if (at < 0) return { path: address, query: [] };
+  const text = address.slice(at + 1);
+  if (text.includes('#')) return undefined;
+  try {
+    const decode = (part: string): string => decodeURIComponent(part.replace(/\+/g, ' '));
+    const query = text.split('&').filter(pair => pair !== '').map(pair => {
+      const equals = pair.indexOf('=');
+      return equals < 0 ? [decode(pair), ''] as const : [decode(pair.slice(0, equals)), decode(pair.slice(equals + 1))] as const;
+    });
+    return { path: address.slice(0, at), query };
+  } catch {
+    return undefined;
+  }
+}
+
+/** The values of a scene's query parameters in a query, or undefined where one is not its own, repeated, or does not fit. */
+export function queryParamsAt(scene: SceneAddress, query: readonly (readonly [string, string])[]): AddressParams | undefined {
+  const names = queryNamesOf(scene);
+  const given: { [name: string]: string | number } = {};
+  for (const [name, text] of query) {
+    if (!names.includes(name) || Object.prototype.hasOwnProperty.call(given, name)) return undefined;
+    const schema = schemaFor(scene, name);
+    const value = schema.type === 'integer' && INTEGER.test(text) ? Number(text) : text;
+    if (!valueFits(schema, value)) return undefined;
+    given[name] = value;
+  }
+  return given;
 }
 
 /** Read typed values from an already matched address. A mismatch never selects a different route. */
@@ -164,3 +210,7 @@ export function routesOf<Scene extends SceneAddress>(scenes: readonly Scene[]) {
 /** Each template expression needs a corresponding required OpenAPI path parameter. */
 export const pathParamsOf = (scene: SceneAddress) =>
   paramNames(routeOf(scene.address)).map(name => ({ name, in: 'path', required: true, schema: schemaFor(scene, name) }));
+
+/** A scene's query parameters as OpenAPI's, each optional. */
+export const queryParamsOf = (scene: SceneAddress) =>
+  queryNamesOf(scene).map(name => ({ name, in: 'query', required: false, schema: schemaFor(scene, name) }));

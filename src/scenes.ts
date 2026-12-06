@@ -13,7 +13,7 @@
  * between calls. A version is made from the tree's content, so an action on a version that is no longer the scene's
  * is still refused; a read is answered whole, or held with `wait` until the scene changes.
  */
-import { addressOf, addressSteps, isTemplate, routesOf, schemasOf, type AddressParams, type ParamSchemas, type SceneAddress } from './addresses.ts';
+import { addressOf, addressSteps, isTemplate, queryNamesOf, queryParamsAt, routesOf, splitAddress, schemasOf, type AddressParams, type ParamSchemas, type SceneAddress } from './addresses.ts';
 import { Action, Named, Raw, State, actionAt, link, toJson, type Built, type BuiltGroup } from './build.ts';
 import { check } from './check.ts';
 import { fits } from './arguments.ts';
@@ -187,7 +187,7 @@ export type ActionTools = { readonly changed: () => Promise<void> };
 export type SceneOf = SceneAddress & { readonly name: string };
 
 const listed = ({ name, address, params }: Scene): SceneOf =>
-  ({ name, address, ...(isTemplate(address) ? { params } : {}) });
+  ({ name, address, ...(isTemplate(address) || queryNamesOf({ address, params }).length > 0 ? { params } : {}) });
 
 /** What a watch is told: the scene as a read answers it, at once and each time its version moves. */
 export type Watcher = (answer: ReadAnswer) => void;
@@ -303,12 +303,15 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
   type Refusal = { sentence: string; code: string; issues?: Issues };
 
   const gone = (address: string): Refusal => ({ sentence: `There is no scene at ${address}.`, code: 'gone' });
+  // The path chooses the scene; its query gives only the scene's own query parameters (decision 39).
   const sceneAt = (address: string) => {
-    const steps = addressSteps(address);
-    if (steps === undefined) return undefined;
+    const split = splitAddress(address);
+    const steps = split === undefined ? undefined : addressSteps(split.path);
+    if (split === undefined || steps === undefined) return undefined;
     const found = routes.match(steps, true);
     const params = found?.params;
-    return found === undefined || params === undefined ? undefined : { scene: found.scene, params };
+    const query = found === undefined ? undefined : queryParamsAt(found.scene, split.query);
+    return found === undefined || params === undefined || query === undefined ? undefined : { scene: found.scene, params: { ...params, ...query } };
   };
 
   /** Whether an action would be taken: the scene and the action, or why not. An act and a check judge alike. */

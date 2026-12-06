@@ -154,7 +154,7 @@ await app.serve(url, binding, {limit, context: request => …})   // {url, swagg
   answers carry the `id`; a watch's notices are `{"watch": id, …}` over a connection (stdio), refused over HTTP.
 - **`rest`** (`src/resources.ts`, `bindings/http.md`): `GET` a scene's address, `POST` an action's path under it
   with the arguments as the body; `If-Match` strict (the scene is read before acting); `Libretto-Request: check`;
-  `moved` as 200; refusals as problem documents; a mount path from the transport; OpenAPI under `/.libretto/`, alongside Swagger UI when `swagger: true`. It reaches listed scenes and their templates, without queries.
+  `moved` as 200; refusals as problem documents; a mount path from the transport; OpenAPI under `/.libretto/`, alongside Swagger UI when `swagger: true`. It reaches listed scenes and their templates, with their query parameters (decision 39).
 - **`html`** (`node/html.ts`, `bindings/html.md`): scene GET, native form POST with the version and action path, and
   a 303 to the next read. Node's `presenters` option and the CLI's `--presenter` module customize individual scenes.
 - **`mcp`** (`src/mcp.ts`, `bindings/mcp.md`): four tools (`read`, `act`, `destroy`, `check`), questions to the person
