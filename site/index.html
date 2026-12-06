@@ -26,6 +26,7 @@
     <h1>One scene to rule them all</h1>
     <p class="tagline">and in JSON bind them.</p>
     <p class="lead">An app has had two doors: an interface for people and an API for programs, written apart and drifting apart. Models are a third reader, and the protocols built for them repeat the drift. Libretto is a proposal to describe each scene of an app once, as what is so and what can be done, and to make every door from that one description.</p>
+    <p>Custom presenters give you control over a scene's layout, styling and interaction. Build a complete interface in React or another UI framework, or customize individual parts of the generated interface. Each presentation uses the same scene's state and actions. Try the generated web app and custom React app in the <a href="showcase.html?app=order">showcase</a>.</p>
     <p>The problem is not new. A view's state apart from its drawing, one model drawn for people and served to machines, state that carries the actions available now: each has been proposed over the last quarter of a century, from the Presentation Model and Naked Objects to Fielding's hypermedia and the hypermedia formats that followed, and in the last two years again, for models. This proposal builds on that work (<a href="#earlier">earlier work</a>) and tries to add to it what 2026 asks for: one description read alike by people, models and programs (<a href="#new">what seems new</a>).</p>
     <p>A person reads the description through a face that draws it. A model reads it and answers with an action. A program reads it and calls one. None of them is given more than the others, and what one can do, the others can do.</p>
     <p class="note">This is a working draft for people who work on standards, published with running code. A libretto is the words of an opera, apart from any staging of them.</p>
@@ -446,6 +447,7 @@ Prefer: wait=25
     <h3>A person, through a face</h3>
     <p>A face draws any tree for a person from the tree alone: plain values as pairs, plain rows as a table with their actions, an action as a button or as a form drawn from its <code>input</code>, a talk as a conversation whose reply grows word by word. The same session drives a face in a terminal, where an action is typed as its path: <code>/items.remove 2</code>.</p>
     <h3>A person, through the app's own presenter</h3>
+    <p>This separation draws on React's container and presentational component pattern. Here the scene supplies shared state and actions, and a presenter controls how people see and use them.</p>
     <p>An app may draw some scenes its own way. A presenter is given the tree and the ways to act in it, and nothing else, so it can let a person do only what every other door can do. What it does not draw, it hands back to the face.</p>
   </div>
   <div class="side"><div class="stick">
