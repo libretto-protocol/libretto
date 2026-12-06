@@ -39,6 +39,7 @@
 [data-kind="row-actions"] { text-align: right; }
 [data-kind="row-actions"] > * + * { margin-left: .5rem; }
 [data-kind="scene"] button { font: inherit; padding: 6px 14px; border: 1px solid var(--blue); border-radius: 6px; background: var(--blue); color: var(--on-blue); cursor: pointer; }
+[data-kind="scene"] fieldset > button { justify-self: start; }
 [data-kind="scene"] button:disabled { opacity: .45; cursor: default; }
 [data-kind="scene"] button[data-effect="destroy"] { color: var(--red); border-color: var(--red); background: transparent; }
 [data-kind="scene"] fieldset { display: grid; min-width: 0; padding: 0; margin: 0; border: 0; gap: 8px; }
@@ -79,6 +80,19 @@
 [data-kind="sidebar"] > ul { display: flex; gap: .75rem; margin: 0; padding: 0; list-style: none; }
 [data-kind="sidebar"] > ul > li { flex: none; }
 [data-kind="sidebar"][data-beside] > ul { flex-direction: column; }
+/* Button-only sidebar lists share the width of their widest control. */
+[data-kind="sidebar"] > ul:not(:has(> li > :not([data-kind="action"]), label)) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  width: max-content;
+  & button { width: 100%; overflow-wrap: anywhere; }
+  & small { contain: inline-size; }
+}
+[data-kind="sidebar"][data-beside] > ul:not(:has(> li > :not([data-kind="action"]), label)) {
+  grid-auto-flow: row;
+  max-width: 100%;
+}
 [data-kind="talk"] h3 { margin: 0 0 .5rem; }
 
 [data-kind="talk"] textarea[data-composer] { field-sizing: content; min-height: 2em; max-height: 7em; overflow-y: auto; }
