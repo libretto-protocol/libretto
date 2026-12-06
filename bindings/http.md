@@ -100,6 +100,9 @@ Content-Type: application/json
 
 ```
 
+On a terminal, the shell highlights the status and header names, and indents and colors JSON response bodies.
+Set `NO_COLOR=1` to keep indentation with plain text. Redirected output keeps the original response body.
+
 Follow it with `GET /counterOne` and a blank line to read the new count. Type `:quit` to close the session.
 
 ## 7. Not yet

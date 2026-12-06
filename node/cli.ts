@@ -27,6 +27,7 @@ import { typesOf } from './generator.ts';
 import { html, http, libretto, mcp, messages, rest, stdio, type HTMLPresenter, type Libretto } from './index.ts';
 import { httpServerOf, LIMIT } from './http-server.ts';
 import { serveStdio } from './stdio.ts';
+import { formatJson } from './terminal-format.ts';
 import { runTerminal } from './terminal.ts';
 
 const HELP = `libretto: reach a Libretto app, then engage it or serve it.
@@ -484,19 +485,7 @@ const ownOnly = (found: readonly string[]): string[] => {
 };
 const EVERY_OBJECT = new Set(Object.getOwnPropertyNames(Object.prototype));
 
-/**
- * A message as a person reads it on a terminal: indented, and coloured where the terminal takes colours and
- * `NO_COLOR` is not set: keys blue, strings green, numbers yellow, `true`, `false` and `null` magenta.
- */
-function shown(message: Json): string {
-  const text = JSON.stringify(message, null, 2);
-  if (process.env.NO_COLOR !== undefined || !process.stdout.hasColors?.()) return text;
-  const paint = (code: number, part: string): string => `\x1b[${code}m${part}\x1b[39m`;
-  return text.replace(/("(?:[^"\\]|\\.)*")(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g, (part, string: string | undefined, colon: string | undefined, word: string | undefined) => {
-    if (string !== undefined) return colon !== undefined ? `${paint(34, string)}${colon}` : paint(32, string);
-    return paint(word !== undefined ? 35 : 33, part);
-  });
-}
+const shown = (message: Json): string => formatJson(JSON.stringify(message));
 
 /** Messages on this terminal: a prompt, each answer printed, and what a watch tells printed as it comes. */
 async function engageMessages(): Promise<void> {

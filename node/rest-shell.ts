@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { swaggerUI, type HTTPHandler, type HTTPResponse } from '../src/resources.ts';
 import { httpServerOf } from './http-server.ts';
+import { formatJson, paint } from './terminal-format.ts';
 import type { Transport } from './target.ts';
 
 type Endpoint = Exclude<Transport, { kind: 'stdio' }>;
@@ -45,8 +46,18 @@ function requester(endpoint: Endpoint, defaults: Record<string, string>): Reques
   };
 }
 
+function responseBody(body: string): string {
+  if (!process.stdout.isTTY || !body.trim()) return body;
+  try {
+    JSON.parse(body);
+  } catch {
+    return body;
+  }
+  return formatJson(body);
+}
+
 async function shell(request: Request, endpoint: string): Promise<void> {
-  const tty = !!process.stdin.isTTY;
+  const tty = !!process.stdin.isTTY && !!process.stdout.isTTY;
   const lines = createInterface({ input: process.stdin, output: process.stdout, terminal: tty });
   let method = '', path = '', body = false;
   let headers: Record<string, string> = Object.create(null);
@@ -56,7 +67,9 @@ async function shell(request: Request, endpoint: string): Promise<void> {
     if (!method) return;
     try {
       const [status, fields, text] = await request(method, path, headers, content.join('\n'));
-      process.stdout.write('HTTP ' + status + '\n' + Object.entries(fields).map(([k, v]) => k + ': ' + v).join('\n') + '\n\n' + text + '\n');
+      const statusLine = paint(status >= 400 ? 31 : status >= 300 ? 33 : 32, 'HTTP ' + status);
+      const headerLines = Object.entries(fields).map(([name, value]) => paint(36, name) + ': ' + value);
+      process.stdout.write([statusLine, ...headerLines, '', responseBody(text), ''].join('\n'));
     } catch (error) { process.stderr.write(String(error) + '\n'); }
     clear();
   };
@@ -87,7 +100,7 @@ async function shell(request: Request, endpoint: string): Promise<void> {
       }
       prompt();
     }
-    if (!tty && (method === 'GET' || body)) await send();
+    if (!process.stdin.isTTY && (method === 'GET' || body)) await send();
   } finally { lines.close(); }
 }
 
