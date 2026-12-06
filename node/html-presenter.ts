@@ -1,6 +1,6 @@
 import { get, isList, isObject, keysOf, kindOf, partName, same } from '../src/json.ts';
 import { at } from '../src/path.ts';
-import { argumentsOf, currentSidebarRow, mainConversation, sidebarAction, linkLabel, type Schema } from '../src/presenter.ts';
+import { argumentsOf, currentSidebarRow, mainConversation, sidebarAction, linkLabel, type Schema, type Words } from '../src/presenter.ts';
 import type { Json, JsonGroup, Path, Refusal, Whole } from '../src/types.ts';
 
 export type HTMLPage = {
@@ -82,7 +82,7 @@ function control(name: string, schema: Schema, required: boolean, value: Json | 
 }
 
 export function htmlPage(address: string, scene: Whole, href: (address: string) => string | undefined, sent?: Submission,
-  recall?: (path: Path, schema: Json | undefined) => JsonGroup | undefined): HTMLPage {
+  recall?: (path: Path, schema: Json | undefined) => JsonGroup | undefined, words?: (path: Path) => Words | undefined): HTMLPage {
   const note = (kind: string, text?: string) => text === undefined ? '' : '<small data-kind="' + kind + '">' + escapeHTML(text) + '</small>';
   function form(action: JsonGroup, path: Path, liveValue?: Json): string {
     const parent = path.at(-1) === 'say' ? at(scene.tree, path.slice(0, -1)) : undefined;
@@ -177,7 +177,8 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
       }
       const kind = partName(child) ?? kindOf(child);
       const label = kind !== 'action' && kind !== 'field' && kind !== 'talk' && (kind !== 'link' || (isObject(child) && typeof child.title === 'string'));
-      return '<div' + attr('data-member', kind) + '>' + (label ? '<dt>' + escapeHTML(k) + '</dt>' : '') + '<dd>' + draw(child, [...path, k]) + '</dd></div>';
+      const said = label ? words?.([...path, k]) : undefined;
+      return '<div' + attr('data-member', kind) + '>' + (label ? '<dt' + attr('title', said?.description) + '>' + escapeHTML(said?.title ?? k) + '</dt>' : '') + '<dd>' + draw(child, [...path, k]) + '</dd></div>';
     }).join('') + '</dl>';
     for (const { key, node: sidebar } of sidebars.reverse()) {
       const region = '<div data-kind="sidebar-region">' + draw(sidebar, [...path, key]) + '</div>';

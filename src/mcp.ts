@@ -12,6 +12,8 @@
  * A call may ask the person a question while it runs (bindings/mcp.md section 7a): the app is given `ask` through its
  * seat, by the option `asking`, wherever the client can be asked.
  */
+import { shapeTreeAt, wordsOf } from './presenter.ts';
+import type { SceneShape } from './shape.ts';
 import { isTemplate } from './addresses.ts';
 import { MARK, memberOf } from './apply.ts';
 import { actionAt, at } from './path.ts';
@@ -142,7 +144,10 @@ const PATH = { type: 'array', items: { type: 'string' }, description: 'The actio
 const INPUT = { type: 'object', description: 'The action\'s arguments, as its "input" schema in the tree describes them. Leave it out for an action with no "input".' };
 
 /** The binding for a protocol. */
-export function mcpBinding<Seat>(server: Pick<Protocol<Seat>, 'read' | 'act' | 'check'> & Partial<Pick<Protocol<Seat>, 'scenes'>>, options: McpOptions<Seat>): McpBinding<Seat> {
+export function mcpBinding<Seat>(server: Pick<Protocol<Seat>, 'read' | 'act' | 'check'> & Partial<Pick<Protocol<Seat>, 'scenes' | 'shape'>>, options: McpOptions<Seat>): McpBinding<Seat> {
+  // The app's shapes, read at the first read, give the words of a scene's values (spec 3.7).
+  let shapes: Promise<readonly SceneShape[]> | undefined;
+  const wordsFor = async (address: string) => wordsOf(shapeTreeAt(await (shapes ??= server.shape?.().catch(() => []) ?? Promise.resolve([])), address));
   const scenes = server.scenes ?? [];
   const first = options.first ?? (scenes.length === 0 ? '/' : scenes.find(each => !isTemplate(each.address))?.address);
   const longest = options.longest ?? 20;
@@ -165,6 +170,7 @@ export function mcpBinding<Seat>(server: Pick<Protocol<Seat>, 'read' | 'act' | '
         'Reads the scene at an address: one JSON tree of what is so and what can be done there.',
         'The answer is {"version", "tree"}, or {"version", "since", "changes"} where you gave "since", or {"moved"} with the address to read in its place, or a refusal with a "sentence".',
         `"busy": true says more is coming without anyone acting, such as a reply being written. To wait for it, read again with "settled": true. To wait for anything to change, read with "since" and "wait". A read is held for at most ${longest} seconds; where nothing changed by then, read again.`,
+        'Where the app gives words to values whose keys say too little, "words" holds them by key ("items[].name" for a row\'s): a "title", a "description", a "format".',
         `A long list is given by its last ${lastOf} rows, and "cut" says how many it has. Give "last" for more, or "part" to read one part of a large scene.`,
       ].join(' '),
       inputSchema: {
@@ -263,8 +269,10 @@ export function mcpBinding<Seat>(server: Pick<Protocol<Seat>, 'read' | 'act' | '
       last: args.last === undefined ? lastOf : args.last as number,
     }) as ReadAnswer & JsonGroup;
     const refused = typeof answer.sentence === 'string' && answer.tree === undefined && answer.changes === undefined && answer.moved === undefined;
-    const size = JSON.stringify(answer).length;
-    if (refused || size <= most) return result(answer, refused);
+    const words = refused ? {} : await wordsFor(args.address as string);
+    const told = Object.keys(words).length === 0 ? answer : { ...answer, words };
+    const size = JSON.stringify(told).length;
+    if (refused || size <= most) return result(told, refused);
     // The answer is more than a host takes. The model is told what the scene holds, so that it reads less.
     if (isObject(answer.tree)) {
       const node = at(answer.tree, part ?? []);

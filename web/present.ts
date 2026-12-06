@@ -24,7 +24,7 @@
  */
 import { at as nodeAt } from '../src/path.ts';
 import { apply } from '../src/apply.ts';
-import { argumentsOf, currentSidebarRow, mainConversation, sidebarAction, linkLabel, schemaOf, type Schema } from '../src/presenter.ts';
+import { argumentsOf, currentSidebarRow, mainConversation, sidebarAction, linkLabel, schemaOf, type Schema, type Words } from '../src/presenter.ts';
 import { get, isList, isObject, keysOf, kindOf, partName } from '../src/json.ts';
 import type { ActAnswer, Change, Json, JsonGroup, Path } from '../src/types.ts';
 
@@ -56,6 +56,8 @@ export type PresentOptions = {
   readonly renderers?: { readonly [kindOrPart: string]: Renderer };
   /** Draws the whole tree. */
   readonly root?: Renderer;
+  /** The words of the value at a path, from the scene's shape (spec 3.7): its title is its label. */
+  readonly words?: (path: Path) => Words | undefined;
 };
 
 export interface Face {
@@ -215,7 +217,9 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
         const kind = kindOf(child);
         const part = partName(child);
         const labelled = kind !== 'action' && part !== 'field' && part !== 'talk' && (part !== 'link' || (isObject(child) && typeof child.title === 'string'));
-        list.append(h('div', { 'data-key': key, 'data-member': part ?? kind }, labelled ? h('dt', {}, key) : undefined, h('dd', {}, at.draw(child, key, key))));
+        const said = labelled ? options.words?.([...at.path, key]) : undefined;
+        const label = labelled ? h('dt', said?.description === undefined ? {} : { title: said.description }, said?.title ?? key) : undefined;
+        list.append(h('div', { 'data-key': key, 'data-member': part ?? kind }, label, h('dd', {}, at.draw(child, key, key))));
       }
       let content = list;
       for (const { key, node } of sidebars.reverse()) {

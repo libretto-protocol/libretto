@@ -8,6 +8,7 @@
 import { offerWebMcp } from './webmcp.ts';
 import type { Libretto } from '../src/libretto.ts';
 import { wholeAnswers } from '../src/whole.ts';
+import { shapeTreeAt, wordsAt } from '../src/presenter.ts';
 import type { JsonGroup, ReadAnswer } from '../src/types.ts';
 import { h, present, type Face, type PresentOptions, type Renderer } from './present.ts';
 
@@ -21,9 +22,12 @@ export type MountOptions = Pick<PresentOptions, 'renderers'> & {
 /** A mounted app: its scene follows the hash until `close`. */
 export type Mounted = { readonly close: () => void };
 
-export async function mount<Context>(element: HTMLElement, app: Pick<Libretto<Context>, 'watch' | 'act' | 'read' | 'changed'>, context: Context, options: MountOptions = {}): Promise<Mounted> {
+export async function mount<Context>(element: HTMLElement, app: Pick<Libretto<Context>, 'watch' | 'act' | 'read' | 'changed'> & Partial<Pick<Libretto<Context>, 'shape'>>, context: Context, options: MountOptions = {}): Promise<Mounted> {
   const addressNow = (): string => location.hash.slice(1) || '/';
   let address = addressNow();
+  // The app's shapes, read once, give each value's words (spec 3.7). An app with none is drawn by its keys.
+  const shapes = app.shape?.().catch(() => []) ?? Promise.resolve([]);
+  let schema: JsonGroup | undefined;
   let face: Face | undefined;
   let stop: (() => void) | undefined;
 
@@ -58,6 +62,7 @@ export async function mount<Context>(element: HTMLElement, app: Pick<Libretto<Co
       act: (path, input) => app.act(context, { address, path, ...(input === undefined ? {} : { input }) }),
       ...(options.renderers === undefined ? {} : { renderers: options.renderers }),
       ...(root === undefined ? {} : { root }),
+      words: path => wordsAt(schema, path),
     });
   };
 
@@ -68,6 +73,8 @@ export async function mount<Context>(element: HTMLElement, app: Pick<Libretto<Co
     face = undefined;
     address = addressNow();
     last = undefined;
+    schema = shapeTreeAt(await shapes, address);
+    if (current !== generation) return;
     register?.update(undefined);
     const off = await app.watch(context, { address }, wholeAnswers(app.read, context, address, answer => {
       if (current === generation) shown(answer);
