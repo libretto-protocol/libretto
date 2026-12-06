@@ -146,47 +146,57 @@ function showTerminal(name: AppName): void {
   terminal.src = 'terminal-preview.html?app=' + name + '&mode=' + mode + '#' + apps[name].address;
 }
 
-const readButton = document.querySelector<HTMLButtonElement>('#message-read')!;
-const actButton = document.querySelector<HTMLButtonElement>('#message-act')!;
-let messageId = 0;
+const byId = (id: string) => document.getElementById(id)!;
+const messageForm = document.querySelector<HTMLFormElement>('#message-form')!;
+const messageInput = document.querySelector<HTMLTextAreaElement>('#message-input')!;
+const messageLog = byId('message-log');
+let messagesApp: AppName | undefined;
 let messagesView: AbortController | undefined;
 
-function showMessages(name: AppName, signal: AbortSignal): void {
-  const counter = name === 'counter';
-  const address = counter ? '/counterOne' : apps.order.address;
-  const action = counter
-    ? { address, path: ['increment'], input: { step: 1 } }
-    : { address, path: ['add'], input: { name: 'Strainer', quantity: 1 } };
-  actButton.textContent = counter ? 'Increment by 1' : 'Add a strainer';
+messageInput.onkeydown = event => {
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+  event.preventDefault();
+  messageForm.requestSubmit();
+};
 
-  async function send(operation: 'read' | 'act'): Promise<void> {
-    const body = JSON.stringify({
-      id: ++messageId, [operation]: operation === 'read' ? { address } : action,
-    }, null, 2);
-    byId('message-request').textContent = body;
-    const answer = byId('message-answer');
+function showMessages(name: AppName): void {
+  if (messagesApp === name) return;
+  messagesApp = name;
+  messagesView?.abort();
+  messagesView = new AbortController();
+  const { signal } = messagesView;
+  messageLog.replaceChildren();
+  const address = name === 'counter' ? '/counterOne' : apps[name].address;
+  messageInput.value = JSON.stringify({ id: 1, read: { address } });
+
+  messageForm.onsubmit = async event => {
+    event.preventDefault();
+    const body = messageInput.value;
+    if (!body.trim()) return;
+    const request = document.createElement('pre');
+    request.textContent = '> ' + body;
+    const answer = document.createElement('pre');
     answer.textContent = 'Waiting for the answer…';
-    readButton.disabled = actButton.disabled = true;
+    messageLog.append(request, answer);
+    messageLog.scrollTop = messageLog.scrollHeight;
+    messageInput.value = '';
+    messageInput.focus();
+
     try {
       const response = await fetch('/showcase/' + name + '/messages', {
         method: 'POST', headers: { 'content-type': 'application/json' }, body, signal,
       });
-      const text = await response.text();
-      if (!signal.aborted) answer.textContent = response.ok
-        ? JSON.stringify(JSON.parse(text), null, 2) : 'HTTP ' + response.status + '\n' + text;
+      const raw = await response.text();
+      const text = response.headers.get('content-type')?.includes('application/json')
+        ? JSON.stringify(JSON.parse(raw), null, 2) : raw;
+      answer.textContent = response.ok ? text : 'HTTP ' + response.status + '\n' + text;
     } catch (error) {
       if (!signal.aborted) answer.textContent = String(error);
-    } finally {
-      if (!signal.aborted) readButton.disabled = actButton.disabled = false;
     }
-  }
-  readButton.onclick = () => void send('read');
-  actButton.onclick = () => void send('act');
-  void send('read');
+  };
 }
 
 function showDoor(name: AppName): void {
-  messagesView?.abort();
   if (audience === 'humans') {
     terminal.removeAttribute('src');
     showPresenter(name);
@@ -196,12 +206,10 @@ function showDoor(name: AppName): void {
   } else {
     preview.removeAttribute('src');
     terminal.removeAttribute('src');
-    messagesView = new AbortController();
-    showMessages(name, messagesView.signal);
+    showMessages(name);
   }
 }
 
-const byId = (id: string) => document.getElementById(id)!;
 tabGroup(audiences.map(id => byId(id + '-tab')), tab => {
   audience = audiences.find(id => id + '-tab' === tab.id)!;
   for (const id of audiences) byId(id).hidden = id !== audience;

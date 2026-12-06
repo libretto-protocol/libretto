@@ -91,19 +91,15 @@
   <section class="door messages-door" id="programs" role="tabpanel" aria-labelledby="programs-tab" hidden>
     <h2>Messages</h2>
     <p><code>POST <span data-live-endpoint></span></code></p>
-    <div>
-      <button type="button" id="message-read">Read scene</button>
-      <button type="button" id="message-act"></button>
-    </div>
-    <div class="door-pair">
-      <div class="door-main">
-        <div class="code-label" id="request-label">Request</div>
-        <pre class="code" id="message-request" aria-labelledby="request-label" tabindex="0"></pre>
-      </div>
-      <div class="door-main">
-        <div class="code-label" id="answer-label">Answer</div>
-        <pre class="code" id="message-answer" aria-labelledby="answer-label" tabindex="0"></pre>
-      </div>
+    <div class="message-shell">
+      <div id="message-log" role="log" aria-label="Messages transcript" tabindex="0"></div>
+      <form id="message-form" class="message-line">
+        <label for="message-input">JSON request</label>
+        <textarea id="message-input" rows="2" spellcheck="false" required
+          aria-describedby="message-hint"></textarea>
+        <button>Send</button>
+      </form>
+      <p id="message-hint">Enter sends. Shift+Enter adds a line.</p>
     </div>
   </section>
   <section class="door wide" aria-labelledby="activity-title">
