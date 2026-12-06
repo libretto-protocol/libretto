@@ -1,3 +1,4 @@
+import { libretto, type JsonGroup } from '../src/index.ts';
 import { show } from './highlight.ts';
 
 const apps = {
@@ -169,6 +170,103 @@ const localApp = (name: AppName) => `import {libretto} from '@viliai/libretto'
 import scenes from './${apps[name].source}'
 
 const app = await libretto(scenes)`;
+const examples: Record<AppName, {
+  address: string; path: string[]; input: JsonGroup; label: string; method: string;
+}> = {
+  counter: {
+    address: '/counterOne', path: ['increment'], input: { step: 1 },
+    label: 'Increment by 1', method: 'scene.increment',
+  },
+  order: {
+    address: '/orders/42', path: ['add'], input: { name: 'Strainer', quantity: 1 },
+    label: 'Add a strainer', method: 'scene.add',
+  },
+  mail: {
+    address: '/', path: ['navigation', 'value', 'compose', 'open'], input: {},
+    label: 'Open New mail', method: "scene.navigation.value.find(row => row.id === 'compose').open",
+  },
+};
+let program: 'messages' | 'protocol' | 'objects' = 'messages';
+let callsView = new AbortController();
+const callsRead = document.querySelector<HTMLButtonElement>('#calls-read')!;
+const callsAct = document.querySelector<HTMLButtonElement>('#calls-act')!;
+
+function showProgram(name: AppName): void {
+  callsView.abort();
+  callsView = new AbortController();
+  const { signal } = callsView;
+  const { address, path, input, label, method } = examples[name];
+  const objects = program === 'objects';
+  byId('messages-panel').hidden = program !== 'messages';
+  byId('calls-panel').hidden = program === 'messages';
+  byId('calls-panel').setAttribute('aria-labelledby', program + '-tab');
+  if (program === 'messages') {
+    byId('messages-command').textContent = `libretto ${localEndpoint(name)} engage messages`;
+    showMessages(name);
+    return;
+  }
+
+  const result = byId('calls-result');
+  result.textContent = 'Choose an operation.';
+  callsRead.textContent = objects ? 'Open scene' : 'Read scene';
+  callsAct.textContent = label;
+  callsRead.disabled = callsAct.disabled = false;
+  const request = { address, path, input };
+  const code = objects
+    ? `const scene = await app.toObjects().$open('${address}', {})
+try {
+    console.log(scene)
+    console.log(await ${method}(${JSON.stringify(input)}))
+} finally {
+    scene.$close()
+}`
+    : `console.log(await app.read({}, {address: '${address}'}))
+console.log(await app.act({}, ${JSON.stringify(request, null, 4)}))`;
+  show(byId('calls-code'), localApp(name) + '\n\n' + code);
+
+  async function run(act: boolean): Promise<void> {
+    callsRead.disabled = callsAct.disabled = true;
+    result.textContent = 'Waiting for the answer…';
+    try {
+      const app = await libretto('/showcase/' + name + '/messages', {
+        headers: { 'showcase-door': objects ? 'objects' : 'protocol' },
+      });
+      try {
+        if (signal.aborted) return;
+        let answer: unknown;
+        if (objects) {
+          const scene = await app.toObjects().$open(address, {});
+          try {
+            if (signal.aborted) return;
+            if (act) {
+              let member: unknown = scene;
+              for (const step of path) {
+                member = Array.isArray(member) ? member.find(row => row.id === step)
+                  : (member as Record<string, unknown> | undefined)?.[step];
+              }
+              if (typeof member !== 'function') throw new Error('The action is unavailable.');
+              answer = { answer: await member(input), scene };
+            } else answer = scene;
+          } finally {
+            scene.$close();
+          }
+        } else answer = act ? await app.act({}, request) : await app.read({}, { address });
+        if (!signal.aborted) result.textContent = JSON.stringify(answer, (_key, value: unknown) =>
+          typeof value === 'function' ? '[Function]' : value, 2);
+      } finally {
+        await app.close();
+      }
+    } catch (error) {
+      if (!signal.aborted) result.textContent = String(error);
+    } finally {
+      if (!signal.aborted) callsRead.disabled = callsAct.disabled = false;
+    }
+  }
+
+  callsRead.onclick = () => void run(false);
+  callsAct.onclick = () => void run(true);
+}
+
 const messageForm = document.querySelector<HTMLFormElement>('#message-form')!;
 const messageInput = document.querySelector<HTMLTextAreaElement>('#message-input')!;
 const messageLog = byId('message-log');
@@ -188,7 +286,7 @@ function showMessages(name: AppName): void {
   messagesView = new AbortController();
   const { signal } = messagesView;
   messageLog.replaceChildren();
-  const address = name === 'counter' ? '/counterOne' : apps[name].address;
+  const { address } = examples[name];
   messageInput.value = JSON.stringify({ id: 1, read: { address } });
 
   messageForm.onsubmit = async event => {
@@ -219,6 +317,7 @@ function showMessages(name: AppName): void {
 }
 
 function showDoor(name: AppName): void {
+  callsView.abort();
   if (audience === 'humans') {
     terminal.removeAttribute('src');
     showPresenter(name);
@@ -228,7 +327,7 @@ function showDoor(name: AppName): void {
   } else {
     preview.removeAttribute('src');
     terminal.removeAttribute('src');
-    showMessages(name);
+    showProgram(name);
   }
 }
 
@@ -236,6 +335,10 @@ tabGroup(audiences.map(id => byId(id + '-tab')), tab => {
   audience = audiences.find(id => id + '-tab' === tab.id)!;
   for (const id of audiences) byId(id).hidden = id !== audience;
   showDoor(picker.value as AppName);
+});
+tabGroup(['messages-tab', 'protocol-tab', 'objects-tab'].map(byId), tab => {
+  program = tab.id === 'objects-tab' ? 'objects' : tab.id === 'protocol-tab' ? 'protocol' : 'messages';
+  showProgram(picker.value as AppName);
 });
 tabGroup(['default-tab', 'custom-tab'].map(byId), tab => {
   custom = tab.id === 'custom-tab';

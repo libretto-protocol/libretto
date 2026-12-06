@@ -83,17 +83,39 @@
     </div>
   </section>
   <section class="door messages-door" id="programs" role="tabpanel" aria-labelledby="programs-tab" hidden>
-    <h2>Messages</h2>
-    <p><code>POST <span data-live-endpoint></span></code></p>
-    <div class="message-shell">
-      <div id="message-log" role="log" aria-label="Messages transcript" tabindex="0"></div>
-      <form id="message-form" class="message-line">
-        <label for="message-input">JSON request</label>
-        <textarea id="message-input" rows="2" spellcheck="false" required
-          aria-describedby="message-hint"></textarea>
-        <button>Send</button>
-      </form>
-      <p id="message-hint">Enter sends. Shift+Enter adds a line.</p>
+    <div class="tabs switch" role="tablist" aria-label="Program clients">
+      <button role="tab" id="messages-tab" aria-selected="true" aria-controls="messages-panel">Messages</button>
+      <button role="tab" id="protocol-tab" aria-selected="false" aria-controls="calls-panel" tabindex="-1">Protocol</button>
+      <button role="tab" id="objects-tab" aria-selected="false" aria-controls="calls-panel" tabindex="-1">Objects</button>
+    </div>
+    <div id="messages-panel" role="tabpanel" aria-labelledby="messages-tab">
+      <p><code>POST <span data-live-endpoint></span></code></p>
+      <div class="message-shell">
+        <div id="message-log" role="log" aria-label="Messages transcript" tabindex="0"></div>
+        <form id="message-form" class="message-line">
+          <label for="message-input">JSON request</label>
+          <textarea id="message-input" rows="2" spellcheck="false" required
+            aria-describedby="message-hint"></textarea>
+          <button>Send</button>
+        </form>
+        <p id="message-hint">Enter sends. Shift+Enter adds a line.</p>
+      </div>
+      <p>Run in your terminal</p>
+      <pre class="code" id="messages-command" tabindex="0"></pre>
+    </div>
+    <div class="door-pair" id="calls-panel" role="tabpanel" aria-labelledby="protocol-tab" hidden>
+      <div class="door-main">
+        <div>
+          <button type="button" id="calls-read">Read scene</button>
+          <button type="button" id="calls-act">Run action</button>
+        </div>
+        <div class="code-label" id="calls-label">Result</div>
+        <pre class="code" id="calls-result" aria-labelledby="calls-label" aria-live="polite" tabindex="0"></pre>
+      </div>
+      <div class="door-main">
+        <div class="code-label">Run locally</div>
+        <pre class="code" id="calls-code" tabindex="0"></pre>
+      </div>
     </div>
   </section>
   <section class="door wide" aria-labelledby="activity-title">

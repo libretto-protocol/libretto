@@ -84,6 +84,7 @@ httpServerOf(() => handlers, request => {
   return {
     door: door === 'custom-presenter' ? 'Humans · Custom presenter'
       : door === 'presenter' ? 'Humans · Default presenter'
+      : door === 'protocol' ? 'Programs · Protocol' : door === 'objects' ? 'Programs · Objects'
       : door === 'tui' ? 'Sys Admins · TUI' : door === 'cli' ? 'Sys Admins · CLI' : 'Messages',
     userName: 'Reader', seat: 'reader',
   };
