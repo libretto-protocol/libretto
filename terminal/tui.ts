@@ -14,17 +14,17 @@ type Row = { tone?: Tone; styledLength?: number; text: string; path?: Path; cont
 type Tab = Talk & { extras: Row[]; composer: Control; pane: TalkPane };
 type Sidebar = { narrow: boolean; beside: boolean; after: boolean; content: Row[]; main: Row[] };
 type Field = { checklist?: Choice[]; name: string; label: string; schema: JsonGroup; required: boolean; choices: readonly Json[]; text: string };
+type FocusPane = { controls: Control[]; talk?: Tab };
 type Edit = { field: Field; before: string; cursor: number; replace: boolean };
-export type TuiKey = { name: string; text?: string; shift?: boolean };
+export type TuiKey = { name: string; text?: string; shift?: boolean; pane?: number };
 
 const display = (value: Json): string => typeof value === 'string' ? value : JSON.stringify(value);
 const id = (control?: Control) => JSON.stringify(control?.path);
 
 /** Keep the scene's reading order and attach a row action to its stable row ID. */
 function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Field[], paneFor: (path: Path) => TalkPane,
-  foldedAt: (path: Path, kind: 'lists' | 'groups') => boolean): { rows: Row[]; tabs: Tab[] } {
+  foldedAt: (path: Path, kind: 'lists' | 'groups') => boolean): Row[] {
   const rows: Row[] = [];
-  const tabs: Tab[] = [];
   function visit(rows: Row[], node: Json, path: Path, label: string, depth: number): void {
     const pad = '  '.repeat(depth);
     if (isObject(node) && (node.$ === 'action' || node.$ === 'link' && typeof node.to === 'string')) {
@@ -54,7 +54,6 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
         }
       }
       const talk = { key: label, path, node, title: typeof node.title === 'string' ? node.title : linkLabel(label), extras, composer, pane };
-      tabs.push(talk);
       rows.push({ path, text: '', talk });
     } else if (isList(node) || isObject(node)) {
       if (path.length) {
@@ -100,7 +99,7 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
     } else rows.push({ path, tone: 'label', styledLength: 2 + Array.from(pad + label).length, text: pad + label + '  ' + display(node) });
   }
   visit(rows, tree, [], '', 0);
-  return { rows, tabs };
+  return rows;
 }
 
 function checkedValues(field: Field): Json[] {
@@ -125,14 +124,15 @@ export class Tui<Context> {
   private readonly initialFold: CollapseMode | undefined;
   private tree: JsonGroup | undefined;
   private rows: Row[] = [];
-  private tabs: Tab[] = [];
-  private active: Tab | undefined;
+  private regions: FocusPane[] = [];
+  private region = 0;
+  private readonly horizontal = new Map<Control, Control[]>();
+  private readonly talkOf = new Map<Control, Tab>();
+  private get active(): Tab | undefined { return this.selected && this.talkOf.get(this.selected); }
   private composing = false;
-  private mainFocus: { path: string; column: number } | undefined;
   private readonly panes = new Map<string, TalkPane>();
   private readonly offsets = new Map<string, number>();
   private readonly anchors = new Map<string, { key: string; gap: number }>();
-  private mainView = { offset: 0, follow: true };
   private scrollRegion = '';
   private selected: Control | undefined;
   // A negative column selects the button at the end of a control row.
@@ -207,7 +207,7 @@ export class Tui<Context> {
     if (remember && this.address !== address && this.address) this.history.push(this.address);
     this.tree = undefined;
     this.address = address;
-    this.tabs = []; this.active = undefined; this.composing = false; this.mainFocus = undefined;
+    this.regions = []; this.region = 0; this.composing = false;
     this.offsets.clear(); this.anchors.clear(); this.scrollRegion = '';
     this.rows = []; this.selected = undefined; this.column = -1; this.edit = undefined;
     this.confirming = false; this.help = false; this.version = undefined;
@@ -227,7 +227,7 @@ export class Tui<Context> {
         this.buildRows(answer.tree);
       } else if ('sentence' in answer) {
         this.tree = undefined;
-        this.active = undefined; this.tabs = []; this.composing = false;
+        this.regions = []; this.composing = false;
         this.rows = []; this.edit = undefined; this.confirming = false; this.selected = undefined; this.message = answer.sentence;
       }
       this.redraw();
@@ -240,27 +240,26 @@ export class Tui<Context> {
 
   private buildRows(tree: JsonGroup): void {
     const previous = this.selected;
-    const built = rowsOf(tree, (node, path) => this.fieldsFor(node, path), path => {
+    const wasComposer = !!previous && this.active?.composer === previous;
+    this.rows = rowsOf(tree, (node, path) => this.fieldsFor(node, path), path => {
       const key = JSON.stringify([this.address, path]);
       let pane = this.panes.get(key);
       if (!pane) { pane = new TalkPane(); this.panes.set(key, pane); }
       return pane;
     }, (path, kind) => this.folds.get(JSON.stringify([this.address, path])) ?? (this.initialFold === 'all' || this.initialFold === kind));
-    this.rows = built.rows;
-    this.tabs = built.tabs;
-    if (this.active) {
-      this.active = this.tabs.find(tab => tab.pane === this.active!.pane);
-      if (!this.active) this.leaveTalk();
-    }
+    this.indexPanes();
     const controls = this.controls();
-    const current = controls.find(item => id(item) === id(this.selected) && item.label === previous?.label);
+    const current = controls.find(item => id(item) === id(previous) && (this.talkOf.get(item)?.composer === item) === wasComposer);
     if (!current || !previous || !same(previous.node, current.node)) {
       if (this.edit || this.confirming) this.message = 'This action changed. Choose it again.';
       this.edit = undefined;
       this.confirming = false;
       this.column = -1;
     }
-    this.selected = current ?? controls[0];
+    if (!current) this.composing = false;
+    this.region = Math.max(0, Math.min(this.region, this.regions.length - 1));
+    this.selected = current ?? this.regions[this.region]?.controls[0];
+    if (this.selected) this.region = this.regions.findIndex(pane => pane.controls.includes(this.selected!));
   }
 
   close(): void {
@@ -268,43 +267,61 @@ export class Tui<Context> {
     this.redraw();
   }
 
-  private controls(): Control[] {
-    const collect = (rows: Row[]): Control[] => rows.flatMap(row => {
-      if (row.sidebar) return (row.sidebar.after ? [row.sidebar.main, row.sidebar.content] : [row.sidebar.content, row.sidebar.main]).flatMap(collect);
-      if (row.across) return row.across.flatMap(collect);
-      if (row.talk) return [row.talk.composer];
-      return row.control ? [row.control] : [];
-    });
-    return this.active ? [...collect(this.active.extras), this.active.composer] : collect(this.rows);
+  private indexPanes(): void {
+    this.regions = [];
+    this.horizontal.clear();
+    this.talkOf.clear();
+    const visit = (rows: Row[], pane: FocusPane, talk?: Tab, across?: Control[]) => {
+      const register = () => {
+        if (!this.regions.includes(pane)) this.regions.push(pane);
+      };
+      const add = (control: Control) => {
+        register();
+        pane.controls.push(control);
+        if (talk) this.talkOf.set(control, talk);
+        if (across) { across.push(control); this.horizontal.set(control, across); }
+      };
+      for (const row of rows) {
+        if (row.sidebar) {
+          const side: FocusPane = { controls: [] };
+          if (row.sidebar.after) visit(row.sidebar.main, pane);
+          visit(row.sidebar.content, side);
+          if (!this.regions.includes(side)) this.regions.push(side);
+          if (!row.sidebar.after) visit(row.sidebar.main, pane);
+        } else if (row.across) {
+          const band: Control[] = [];
+          for (const item of row.across) visit(item, pane, talk, band);
+        } else if (row.talk) {
+          const region = pane.talk ? { controls: [], talk: row.talk } : pane;
+          region.talk = row.talk;
+          visit(row.talk.extras, region, row.talk);
+          if (!this.regions.includes(region)) this.regions.push(region);
+          region.controls.push(row.talk.composer);
+          this.talkOf.set(row.talk.composer, row.talk);
+        } else if (row.control) add(row.control);
+        else if (row.text) register();
+      }
+    };
+    visit(this.rows, { controls: [] });
   }
 
-  private cycleTalk(delta: number): void {
-    if (!this.tabs.length) return;
-    if (!this.active) {
-      this.mainView = { offset: this.offset, follow: this.follow };
-      this.mainFocus = this.selected ? { path: id(this.selected), column: this.column } : undefined;
-    }
-    this.follow = true;
-    const cycle = [undefined, ...this.tabs];
-    this.active = cycle[(cycle.indexOf(this.active) + delta + cycle.length) % cycle.length];
+  private controls(): Control[] { return this.regions.flatMap(pane => pane.controls); }
+
+  private focusPane(index: number): void {
+    const pane = this.regions[index];
+    if (!pane) return;
     this.edit = undefined;
-    this.message = '';
-    this.composing = !!this.active;
-    if (this.active) {
-      this.selected = this.active.composer;
-      this.column = -1;
-    } else this.leaveTalk();
+    this.composing = false;
+    this.region = index;
+    this.selected = pane.controls.find(control => this.talkOf.get(control) === pane.talk) ?? pane.controls[0];
+    this.column = this.selected?.fields.length ? 0 : -1;
+    this.follow = true;
+    this.message = 'Pane ' + (index + 1) + ' of ' + this.regions.length;
   }
 
-  private leaveTalk(): void {
-    this.offset = this.mainView.offset;
-    this.follow = this.mainView.follow;
-    this.active = undefined;
-    this.composing = false;
-    const controls = this.controls();
-    this.selected = controls.find(control => id(control) === this.mainFocus?.path) ?? controls[0];
-    this.column = this.mainFocus?.column ?? -1;
-    this.message = '';
+  private cyclePane(delta: number): void {
+    const count = this.regions.length;
+    if (count) this.focusPane((this.region + delta + count) % count);
   }
 
   private async sendMessage(tab: Tab, confirmed = false): Promise<void> {
@@ -327,11 +344,11 @@ export class Tui<Context> {
     }
   }
 
-  private moveRow(delta: number): void {
-    const controls = this.controls();
+  private moveRow(delta: number, controls = this.controls()): void {
     if (!this.selected || !controls.length) return;
     const index = (controls.indexOf(this.selected) + delta + controls.length) % controls.length;
     this.selected = controls[index]!;
+    this.region = this.regions.findIndex(pane => pane.controls.includes(this.selected!));
     this.column = this.selected.fields.length ? 0 : -1;
   }
 
@@ -341,8 +358,8 @@ export class Tui<Context> {
     const next = (this.column < 0 ? row.fields.length : this.column) + delta;
     if (next >= 0 && next <= row.fields.length) {
       this.column = next === row.fields.length ? -1 : next;
-    } else if (tab) {
-      this.moveRow(delta);
+    } else if (tab || this.horizontal.has(row)) {
+      this.moveRow(delta, tab ? this.controls() : this.horizontal.get(row));
       if (delta < 0) this.column = -1;
     }
   }
@@ -366,9 +383,16 @@ export class Tui<Context> {
     if (!answer.taken) {
       this.message = answer.sentence;
       const index = control.fields.findIndex(f => answer.issues && Object.prototype.hasOwnProperty.call(answer.issues, f.name));
-      if (index >= 0 && id(this.selected) === id(control)) {
-        this.column = index;
+      if (index >= 0 && this.selected && id(this.selected) === id(control)) {
         const field = control.fields[index]!;
+        const talk = this.active;
+        if (talk && field.name === 'line') {
+          this.selected = talk.composer;
+          this.column = -1;
+        } else if (talk && id(talk.composer) === id(control)) {
+          this.selected = this.regions[this.region]?.controls.find(item => item.fields.includes(field)) ?? this.selected;
+          this.column = this.selected.fields.indexOf(field);
+        } else this.column = index;
         this.message = field.label + ': ' + answer.issues![field.name];
       }
       return false;
@@ -379,14 +403,6 @@ export class Tui<Context> {
   }
 
   private activate(control: Control): void | Promise<void> {
-    const talk = this.tabs.find(tab => tab.composer === control);
-    if (talk) {
-      this.mainFocus = { path: id(control), column: this.column };
-      this.mainView = { offset: this.offset, follow: this.follow };
-      this.active = talk;
-      this.composing = true;
-      return;
-    }
     if (control.node.$ === 'link' && typeof control.node.to === 'string') return this.open(control.node.to, true);
     const field = control.fields[this.column];
     if (field) {
@@ -467,8 +483,9 @@ export class Tui<Context> {
           const next = editLine(this.location, this.locationCursor, key);
           this.location = next.text; this.locationCursor = next.cursor;
         }
-      } else if (key.name === 'cycle' && !this.help && !this.confirming && !this.edit) {
-        this.cycleTalk(key.shift ? -1 : 1);
+      } else if ((key.name === 'cycle' || key.pane !== undefined) && !this.help && !this.confirming) {
+        if (key.pane !== undefined) this.focusPane(key.pane - 1);
+        else this.cyclePane(key.shift ? -1 : 1);
       } else if (this.active && (key.name === 'scrollup' || key.name === 'scrolldown') && !this.help && !this.confirming) {
         this.active.pane.scroll(key.name === 'scrollup' ? -1 : 1, false);
       } else if (this.active && !this.confirming && !this.help &&
@@ -501,16 +518,18 @@ export class Tui<Context> {
             await this.sendMessage(this.active, true);
           } else await this.submit(this.selected);
         } else if (key.text?.toLowerCase() === 'n' || key.name === 'escape' || key.name === 'enter') this.confirming = false;
-      } else if (key.text === 't' || key.text === 'T') this.cycleTalk(key.text === 't' ? 1 : -1);
+      } else if (key.text === 't' || key.text === 'T') this.cyclePane(key.text === 't' ? 1 : -1);
+      else if (/^[1-9]$/.test(key.text ?? '')) this.focusPane(Number(key.text) - 1);
       else if (this.active && this.active.composer === this.selected && key.name === 'enter') this.composing = true;
-      else if (this.active && key.name === 'escape') this.leaveTalk();
       else if (key.text === 'q') this.close();
       else if (key.text === 'o') { this.location = '/'; this.locationCursor = 1; }
       else if (key.name === 'escape' && this.history.length) await this.open(this.history.pop()!);
       else if (key.name === 'up' || key.name === 'down' || key.text === 'j' || key.text === 'k') {
-        this.moveRow(key.name === 'up' || key.text === 'k' ? -1 : 1);
+        const delta = key.name === 'up' || key.text === 'k' ? -1 : 1;
+        if (this.selected && this.horizontal.has(this.selected)) this.cyclePane(delta);
+        else this.moveRow(delta);
         this.message = '';
-      } else if (this.tree && this.selected?.folded !== undefined &&
+      } else if (this.tree && this.selected?.folded !== undefined && !this.horizontal.has(this.selected) &&
         (['enter', 'left', 'right'].includes(key.name) || key.text === 'h' || key.text === 'l')) {
         const folded = key.name === 'enter' ? !this.selected.folded : key.name === 'left' || key.text === 'h';
         this.folds.set(JSON.stringify([this.address, this.selected.path]), folded);
@@ -558,7 +577,7 @@ export class Tui<Context> {
       const focus = lines.findIndex(line => line.focused);
       let offset = region ? this.offsets.get(region) ?? 0 : this.offset;
       const sceneRegion = !this.help && (!region || region.startsWith('main:'));
-      const manual = sceneRegion && (this.active && region ? !this.mainView.follow : !this.active && !this.follow);
+      const manual = sceneRegion && !this.follow;
       const anchor = manual && this.anchors.get(region);
       if (anchor) {
         const index = lines.findIndex(line => line.anchor === anchor.key);
@@ -671,11 +690,12 @@ export class Tui<Context> {
           const key = JSON.stringify(row.path);
           const sidebar = viewport(sidebarLines, sidebarHeight, 'main:sidebar:' + key);
           const bodyWidth = side ? size - sidebarWidth - 3 : size;
-          const bodyHeight = side ? height : Math.max(1, height - sidebarHeight);
+          const divider = !side && sidebar.length && height > 2 ? [{ text: '─'.repeat(size) }] : [];
+          const bodyHeight = side ? height : Math.max(1, height - sidebarHeight - divider.length);
           const body = viewport(rows(main, bodyWidth, bodyHeight), bodyHeight, 'main:body:' + key);
           if (after && !side) while (body.length < bodyHeight) body.push({ text: '' });
           if (side) out.push(...(after ? joinPanes(body, sidebar, bodyWidth) : joinPanes(sidebar, body, sidebarWidth)));
-          else out.push(...(after ? [...body, ...sidebar] : [...sidebar, ...body]));
+          else out.push(...(after ? [...body, ...divider, ...sidebar] : [...sidebar, ...divider, ...body]));
         } else if (row.across) {
           let band: Line[] = [];
           let used = 0;
@@ -721,8 +741,10 @@ export class Tui<Context> {
       'Tab / Shift+Tab   Next / previous control',
       '↓ j / ↑ k         Next / previous row',
       '← h / → l         Move between fields and the action button',
-      't / T             Cycle forward / back through talks and the scene',
-      'Ctrl+T            Cycle while typing, where the terminal forwards it',
+      '← h / → l         Move along a horizontal bar',
+      't / T             Next / previous pane',
+      'Ctrl+T / Ctrl+R   Next / previous pane, including while editing',
+      '1–9 / Ctrl+1–9    Select a pane. Use plain digits outside editing.',
       'In a talk         Tab visits the fields and Send. Esc leaves the draft.',
       '↑ / ↓, Ctrl+K/J   Scroll one transcript line while typing',
       'Page Up / Down    Scroll one page',

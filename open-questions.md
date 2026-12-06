@@ -89,6 +89,11 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     available in Sent. Save draft keeps an unfinished message in Drafts to reopen, edit and send in the same run.
     Archive moves a thread out of Inbox and leaves it readable in Archive.
 
+34. **Mail pane order and navigation** (6 December 2026). Mail declares its thread list first so it takes
+    the full left edge. The folder bar spans the remaining width. The existing ordering rule is in spec 7.6.
+    The TUI separates a horizontal bar with a rule. Left and Right or h and l move along its controls.
+    Tab reaches talk actions and composer fields from the scene. Panes support forward, reverse and numbered focus.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.

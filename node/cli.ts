@@ -72,7 +72,9 @@ Engage
                      watch
   messages           the requests as JSON, one per line
   tui                keyboard interface (interactive default)
-                     t / T cycle talks, Esc keeps the draft
+                     t / T cycle panes, Esc keeps the draft
+                     Ctrl+T / Ctrl+R cycle panes while editing
+                     1–9 select panes (Ctrl+digit where forwarded)
   cli                slash commands (default for pipes)
                      :t lists talks, :back leaves a talk
   terminal           alias for cli

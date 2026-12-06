@@ -1,6 +1,6 @@
 # Handover: Libretto, scenes, bindings, presenters and the command
 
-6 December 2026, seventh handover. The mail plan is agreed. Read this file first, then `ROADMAP.md`.
+6 December 2026, seventh handover. The mail example is implemented. Read this file first, then `ROADMAP.md`.
 Earlier handovers are in git (`git log -- handover.md`).
 
 ## 1. Start here
@@ -52,7 +52,7 @@ These come from the author's own instructions, which a fresh agent does not see 
 - **Verify before claiming;** say plainly what was not verified. Stop every server you start, by its process ID; never
   `pkill` a pattern that can match the author's processes or your own shell.
 - **Commit after each piece of work.** Never commit the author's own uncommitted files or experiments.
-- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 33). A decision the author makes that
+- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 34). A decision the author makes that
   reverses or settles one goes there.
 
 ## 3. Vili
@@ -164,7 +164,7 @@ await app.serve(url, binding, {limit, context: request => …})   // {url, swagg
   their input schema), links, `talk`, `card`, `field`, `image`; `off` and refusals with `issues` shown. It patches its
   element in place and listens on it alone (`data-act`, `data-set`, `data-to`). `mount(element, app, context,
   {renderers, scenes})` follows the hash and rereads on focus. `web/libretto.css` keys on `data-kind`.
-- **TUI** (`terminal/tui.ts`, `node/tui.ts`, `libretto <target> engage tui`): action fields sit beside their button. Tab visits each control, arrows or `hjkl` navigate, Enter edits or activates, and `H` opens help. Each action keeps its values for the session. Destructive actions ask for confirmation. HTTP scenes refresh every second; typing survives changes to other parts of the scene. Talks render in scene order. A talk inside a side region fills it and keeps its composer at the bottom. `t` and `T` cycle through talks and back to the scene. Esc leaves typing. Scrolling up holds the reading position as replies arrive.
+- **TUI** (`terminal/tui.ts`, `node/tui.ts`, `libretto <target> engage tui`): action fields sit beside their button. Tab visits each control, arrows or `hjkl` navigate, Enter edits or activates, and `H` opens help. Each action keeps its values for the session. Destructive actions ask for confirmation. HTTP scenes refresh every second; typing survives changes to other parts of the scene. Talks render in scene order. A talk inside a side region fills it and keeps its composer at the bottom. Tab reaches talk actions and composer fields directly. Left and Right move along a horizontal bar. Ctrl+T and Ctrl+R cycle panes in either direction, including while editing. Digits select panes outside editing, and Ctrl+digit selects them where the terminal forwards the chord. Esc leaves typing. Scrolling up holds the reading position as replies arrive.
 - **CLI** (`terminal/`, `@viliai/libretto/terminal`; `node/terminal.ts`; `libretto <target> engage cli`):
   each action printed where the tree has it as the `/` command that takes it; a list's row actions once under it,
   after a blank line, as `For any row, by its number or id:`; links with their command; each talk with its `:t` command. `:t desk` opens the transcript, accepts plain messages and prints each completed line once. `:back` returns to the same scene. The session

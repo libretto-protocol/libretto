@@ -47,8 +47,13 @@ function keyboard<Context>(element: HTMLElement, app: SessionApp<Context>, conte
   screen.onkeydown = event => {
     if (!tui.running || event.altKey || event.metaKey || event.isComposing) return;
     if (event.ctrlKey) {
-      const command = (tui.editing && deletionKey(event.key.toLowerCase(), event.shiftKey)) || { enter: 'send', t: 'cycle', j: 'scrolldown', k: 'scrollup' }[event.key.toLowerCase()];
-      if (command) { event.preventDefault(); void tui.key({ name: command, shift: event.shiftKey }); }
+      if (/^[1-9]$/.test(event.key)) {
+        event.preventDefault();
+        void tui.key({ name: 'pane', pane: Number(event.key) });
+        return;
+      }
+      const command = (tui.editing && deletionKey(event.key.toLowerCase(), event.shiftKey)) || { enter: 'send', t: 'cycle', r: 'cycle', j: 'scrolldown', k: 'scrollup' }[event.key.toLowerCase()];
+      if (command) { event.preventDefault(); void tui.key({ name: command, shift: event.shiftKey || event.key.toLowerCase() === 'r' }); }
       return;
     }
     if (event.key === 'Tab' && !tui.canTab(event.shiftKey)) return;

@@ -28,17 +28,35 @@ export async function runTui<Context>(app: SessionApp<Context>, context: Context
     stdin.setRawMode(raw);
     stdout.write('\x1b[?7h\x1b[?25h\x1b[?1049l');
   };
+  let modifiedPrefix = '';
   const press = (text: string | undefined, key: Key) => {
-    if (key.sequence === '\x1b[13;5u' || key.sequence === '\x1b[27;5;13~') { void tui.key({ name: 'send' }); return; }
+    // Readline emits the final code point of xterm modifyOtherKeys as separate keypresses.
+    let sequence = key.sequence ?? '';
+    if (/^\x1b\[27;[56];$/.test(sequence)) { modifiedPrefix = sequence; return; }
+    if (modifiedPrefix) {
+      if (/^\d$/.test(sequence) && modifiedPrefix.length < 15) { modifiedPrefix += sequence; return; }
+      if (sequence === '~') sequence = modifiedPrefix + sequence;
+      modifiedPrefix = '';
+    }
+    if (sequence === '\x1b[13;5u' || sequence === '\x1b[27;5;13~') { void tui.key({ name: 'send' }); return; }
     if (tui.editing) {
       // Some terminals encode modified Backspace with CSI-u. Readline leaves its name unset.
-      const backspace = /^\x1b\[(?:127|8);([56])u$/.exec(key.sequence ?? '');
+      const backspace = /^\x1b\[(?:127|8);([56])u$/.exec(sequence);
       const deletion = backspace ? deletionKey('backspace', backspace[1] === '6')
         : key.ctrl && deletionKey(key.name ?? '', !!key.shift);
       if (deletion) { void tui.key({ name: deletion }); return; }
     }
     if (key.ctrl && (key.name === 'c' || key.name === 'd')) return stop();
-    if (key.ctrl && key.name === 't') { void tui.key({ name: 'cycle', shift: !!key.shift }); return; }
+    const modified = /^\x1b\[(\d+);([56])u$/.exec(sequence);
+    const xterm = /^\x1b\[27;([56]);(\d+)~$/.exec(sequence);
+    const code = modified ? Number(modified[1]) : xterm ? Number(xterm[2]) : undefined;
+    const ctrl = code === undefined ? key.ctrl : true;
+    const letter = code === undefined ? key.name : String.fromCharCode(code).toLowerCase();
+    if (ctrl && letter && /^[1-9]$/.test(letter)) { void tui.key({ name: 'pane', pane: Number(letter) }); return; }
+    if (ctrl && (letter === 't' || letter === 'r')) {
+      void tui.key({ name: 'cycle', shift: letter === 'r' || !!key.shift || modified?.[2] === '6' || xterm?.[1] === '6' });
+      return;
+    }
     // Raw terminals send LF for Ctrl+J and CR for the Return key.
     if (tui.inTalk && text === '\n') { void tui.key({ name: 'scrolldown' }); return; }
     if (key.ctrl && (key.name === 'j' || key.name === 'k')) { void tui.key({ name: key.name === 'j' ? 'scrolldown' : 'scrollup' }); return; }
