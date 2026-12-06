@@ -5,6 +5,7 @@
  *
  * Where the app cannot tell what others change (over HTTP), the scene is read again when the page is seen again.
  */
+import { offerWebMcp } from './webmcp.ts';
 import type { Libretto } from '../src/libretto.ts';
 import type { JsonGroup, ReadAnswer } from '../src/types.ts';
 import { h, present, type Face, type PresentOptions, type Renderer } from './present.ts';
@@ -12,6 +13,8 @@ import { h, present, type Face, type PresentOptions, type Renderer } from './pre
 export type MountOptions = Pick<PresentOptions, 'renderers'> & {
   /** Renderers of whole scenes, by address: a scene drawn its own way. */
   readonly scenes?: { readonly [address: string]: Renderer };
+  /** Offer the scene as tools where the browser implements WebMCP. */
+  readonly webmcp?: boolean;
 };
 
 /** A mounted app: its scene follows the hash until `close`. */
@@ -23,8 +26,24 @@ export async function mount<Context>(element: HTMLElement, app: Pick<Libretto<Co
   let face: Face | undefined;
   let stop: (() => void) | undefined;
 
+  let generation = 0;
+  let last: ReadAnswer | undefined;
+  const register = options.webmcp ? offerWebMcp(element.ownerDocument, {
+    scene: () => ({ address, answer: last }),
+    open: async next => {
+      if (next !== address) {
+        location.hash = next;
+        await open();
+      }
+      return { address, answer: last };
+    },
+    act: (path, input, at) => app.act(context, { address, path, input, at }),
+  }) : undefined;
+
   const shown = (answer: ReadAnswer): void => {
     const said = answer as ReadAnswer & JsonGroup;
+    last = answer;
+    register?.update(isTree(said.tree) ? said.tree : undefined);
     if (typeof said.moved === 'string') return void (location.hash = said.moved);
     if (!isTree(said.tree)) {
       face?.destroy();
@@ -42,14 +61,21 @@ export async function mount<Context>(element: HTMLElement, app: Pick<Libretto<Co
   };
 
   const open = async (): Promise<void> => {
+    const current = ++generation;
     stop?.();
     face?.destroy();
     face = undefined;
     address = addressNow();
-    stop = await app.watch(context, { address }, shown);
+    last = undefined;
+    register?.update(undefined);
+    const off = await app.watch(context, { address }, answer => {
+      if (current === generation) shown(answer);
+    });
+    if (current === generation) stop = off;
+    else off();
   };
 
-  const onHash = (): void => { void open(); };
+  const onHash = (): void => { if (addressNow() !== address) void open(); };
   const onSeen = (): void => { if (document.visibilityState === 'visible') void app.changed(); };
   window.addEventListener('hashchange', onHash);
   document.addEventListener('visibilitychange', onSeen);
@@ -61,6 +87,8 @@ export async function mount<Context>(element: HTMLElement, app: Pick<Libretto<Co
       window.removeEventListener('hashchange', onHash);
       document.removeEventListener('visibilitychange', onSeen);
       window.removeEventListener('focus', onSeen);
+      ++generation;
+      register?.close();
       stop?.();
       face?.destroy();
     },

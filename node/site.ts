@@ -118,6 +118,7 @@ httpServerOf(() => handlers, request => {
   return {
     door: door === 'custom-presenter' ? 'Humans · Custom React app'
       : door === 'presenter' ? 'Humans · Generated web app'
+      : door === 'webmcp' ? 'Models · WebMCP'
       : door === 'protocol' ? 'Programs · Protocol' : door === 'objects' ? 'Programs · Objects'
       : door === 'tui' ? 'Sys Admins · TUI' : door === 'cli' ? 'Sys Admins · CLI' : 'Messages',
     userName: 'Reader', seat: 'reader',

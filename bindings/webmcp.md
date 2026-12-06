@@ -4,7 +4,7 @@ Working draft. 4 December 2026. For [spec.md](../spec.md), working draft, versio
 
 WebMCP lets a web page offer tools to an agent in the browser: a model that acts in the page beside the person, or for them. This document says how a page that shows a Libretto scene offers it. It is written against the WebMCP draft of the W3C Web Machine Learning Community Group dated 3 December 2026, which is not a standard and is changing; Chrome offers it as an origin trial. Section 6 says what was read of it.
 
-The reference library has no implementation of this binding now. It had one in its browser face (`web/webmcp.ts`), which went with that face on 5 December 2026; the presenter that replaced it (`web/present.ts`) offers no tools yet. The binding stands as written.
+The browser presenter offers this binding through `mount(element, app, context, {webmcp: true})`. The page registers its tools with `document.modelContext` where available. Closing the mount removes its tools.
 
 ## 1. What is different here
 
@@ -20,7 +20,7 @@ Over the Model Context Protocol a list of tools may not follow one caller's scen
 | `open` | Opens another scene in the page, as a link does, and answers it as `read` does. |
 | `act` | Takes an action by its path and its arguments, for an action that has no tool of its own (section 3). |
 
-**And one for each action of the scene,** made as bindings/mcp.md section 6 says for a pinned scene, by one rule the library holds (`@viliai/libretto/tools`):
+**And one for each action of the scene,** derived from the scene tree by the reference library:
 
 - An action is a tool: its `title`, its `description`, its `input` as the tool's schema.
 - An action in a row is one tool for its list. The row's `id` is an argument, `_id`, and `_id2`, `_id3` for lists inside it.

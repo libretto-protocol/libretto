@@ -340,6 +340,35 @@ function showMessages(name: AppName): void {
   };
 }
 
+let webmcp = false;
+
+function showModel(name: AppName): void {
+  const endpoint = location.origin + '/showcase/' + name + '/mcp';
+  const frame = document.querySelector<HTMLIFrameElement>('#webmcp-preview')!;
+  byId('mcp-panel').hidden = webmcp;
+  byId('webmcp-panel').hidden = !webmcp;
+  if (webmcp) {
+    const url = 'webmcp.html?app=' + name + '#' + entryAddress(name);
+    (byId('webmcp-link') as HTMLAnchorElement).href = url;
+    frame.src = url;
+    closeShell = () => frame.removeAttribute('src');
+    show(byId('webmcp-source'), `import {mount} from '@viliai/libretto/web'
+${localApp(name)}
+
+await mount(document.querySelector('main'), app, {}, {webmcp: true})`);
+    return;
+  }
+  show(byId('mcp-command'), 'libretto ' + endpoint + ' engage mcp');
+  show(byId('mcp-source'), localApp(name) + `
+
+await app.serve('stdio', 'mcp', {
+    context: {},
+    name: '${name}',
+    version: '0',
+})`);
+  closeShell = showMcp(endpoint, entryAddress(name));
+}
+
 function showDoor(name: AppName): void {
   closeShell?.();
   closeShell = undefined;
@@ -352,24 +381,17 @@ function showDoor(name: AppName): void {
   } else {
     preview.removeAttribute('src');
     terminal.removeAttribute('src');
-    if (audience === 'models') {
-      const endpoint = location.origin + '/showcase/' + name + '/mcp';
-      show(byId('mcp-command'), 'libretto ' + endpoint + ' engage mcp');
-      show(byId('mcp-source'), localApp(name) + `
-
-await app.serve('stdio', 'mcp', {
-    context: {},
-    name: '${name}',
-    version: '0',
-})`);
-      closeShell = showMcp(endpoint, entryAddress(name));
-    } else showProgram(name);
+    if (audience === 'models') showModel(name); else showProgram(name);
   }
 }
 
 tabGroup(audiences.map(id => byId(id + '-tab')), tab => {
   audience = audiences.find(id => id + '-tab' === tab.id)!;
   for (const id of audiences) byId(id).hidden = id !== audience;
+  showDoor(picker.value as AppName);
+});
+tabGroup(['mcp-tab', 'webmcp-tab'].map(byId), tab => {
+  webmcp = tab.id === 'webmcp-tab';
   showDoor(picker.value as AppName);
 });
 const programTabs = ['messages', 'protocol', 'objects', 'rest'] as const;

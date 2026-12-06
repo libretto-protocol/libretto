@@ -22,8 +22,9 @@ The library is to be published as `@viliai/libretto` on npm, from [github.com/vi
 
 ## The showcase
 
-Choose Counter or Order to read its source and use it through the default web presenter. The site serves both apps
-over HTTP messages. Each app keeps its state and activity log until the site server stops.
+Choose Counter, Order, or Mail to read its source and try its live clients. Each app keeps its state and activity log
+until the site server stops. When hosting the showcase behind a proxy, set `SHOWCASE_ORIGIN` to its public origin
+so the MCP explorer can reach the MCP binding from that page.
 [Open the showcase on the local server](http://127.0.0.1:8788/site/showcase.html).
 
 ```bash
@@ -127,7 +128,7 @@ It needs no build and no framework. The face (`web/face.ts`, `web/face.css`) and
 
 **Presenters.** An app may draw some scenes or parts its own way, as Vili's custom presenters do over its default one. A presenter is a function given a scene, by its address's template (`/orders/{number}`), or a named part, by its name, and it answers an element. It is given only the tree and `act`, `check`, `open` and `draw`, so whatever it lets a person do is an action of the tree, which every other door has too; `draw` hands any part back to the face. The shop draws an order as a receipt ([examples/shop/presenters.ts](examples/shop/presenters.ts)); `node examples/shop/http.ts --plain` shows the face's own drawing instead. The face is a function, `mount(element, options)` in `web/face.ts`, so a page may hold several.
 
-In a browser that has WebMCP, the face also offers the scene it shows to an agent in the browser, as tools (bindings/webmcp.md): `read`, `open`, `act`, and one for each action, registered and taken back as the scene changes.
+In a browser that has WebMCP, a presenter mounted with `{webmcp: true}` offers its scene to an agent as tools (bindings/webmcp.md): `read`, `open`, `act`, and one for each action, registered and taken back as the scene changes.
 
 ## Working on it
 

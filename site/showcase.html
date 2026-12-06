@@ -164,6 +164,7 @@
   <section class="door messages-door" id="models" role="tabpanel" aria-labelledby="models-tab" hidden>
     <div class="tabs switch" role="tablist" aria-label="Model clients">
       <button role="tab" id="mcp-tab" aria-selected="true" aria-controls="mcp-panel">MCP</button>
+      <button role="tab" id="webmcp-tab" aria-selected="false" aria-controls="webmcp-panel" tabindex="-1">WebMCP</button>
     </div>
     <div id="mcp-panel" class="door-pair" role="tabpanel" aria-labelledby="mcp-tab">
       <div class="door-main">
@@ -191,6 +192,17 @@
         <p>This command opens the official <a href="https://github.com/modelcontextprotocol/inspector" target="_blank" rel="noopener">MCP Inspector</a> locally and connects to this app.</p>
         <div class="code-label">Use the Libretto library</div>
         <pre class="code" id="mcp-source" tabindex="0"></pre>
+      </div>
+    </div>
+    <div id="webmcp-panel" class="door-pair" role="tabpanel" aria-labelledby="webmcp-tab" hidden>
+      <div class="door-main">
+        <a id="webmcp-link" target="_blank" rel="noopener">Open WebMCP page</a>
+        <iframe id="webmcp-preview" title="Live WebMCP scene"></iframe>
+      </div>
+      <div class="door-main">
+        <div class="code-label">Use the Libretto library</div>
+        <pre class="code" id="webmcp-source" tabindex="0"></pre>
+        <p>Use a browser that supports WebMCP. The page registers the tools for the scene it displays.</p>
       </div>
     </div>
   </section>
