@@ -1,5 +1,5 @@
 /**
- * The presenter connected to an app: `mount(element, app, context)` watches a scene, draws it with `present`, and
+ * The presenter connected to an app: `mount(element, app, context, {presenter})` watches a scene, draws it with `present`, and
  * takes its actions through the app. The address is the page's hash (`#/increment`), so a link moves the page, and
  * back and forward work; `/` where the hash says none.
  *
@@ -10,9 +10,11 @@ import type { Libretto } from '../src/libretto.ts';
 import { wholeAnswers } from '../src/whole.ts';
 import { shapeTreeAt, wordsAt } from '../src/presenter.ts';
 import type { JsonGroup, ReadAnswer } from '../src/types.ts';
-import { h, present, type Face, type PresentOptions, type Renderer } from './present.ts';
+import { h, present, type Face, type Presenter, type Renderer } from './present.ts';
 
-export type MountOptions = Pick<PresentOptions, 'renderers'> & {
+export type MountOptions = {
+  /** What draws each kind and named part: `webPresenter`, or a presenter of one's own. */
+  readonly presenter: Presenter;
   /** Renderers of whole scenes, by address: a scene drawn its own way. */
   readonly scenes?: { readonly [address: string]: Renderer };
   /** Offer the scene as tools where the browser implements WebMCP. */
@@ -22,7 +24,8 @@ export type MountOptions = Pick<PresentOptions, 'renderers'> & {
 /** A mounted app: its scene follows the hash until `close`. */
 export type Mounted = { readonly close: () => void };
 
-export async function mount<Context>(element: HTMLElement, app: Pick<Libretto<Context>, 'watch' | 'act' | 'read' | 'changed'> & Partial<Pick<Libretto<Context>, 'shape'>>, context: Context, options: MountOptions = {}): Promise<Mounted> {
+export async function mount<Context>(element: HTMLElement, app: Pick<Libretto<Context>, 'watch' | 'act' | 'read' | 'changed'> & Partial<Pick<Libretto<Context>, 'shape'>>, context: Context, options: MountOptions): Promise<Mounted> {
+  if (options?.presenter === undefined) throw new Error('Give a presenter, such as webPresenter.');
   const addressNow = (): string => location.hash.slice(1) || '/';
   let address = addressNow();
   // The app's shapes, read once, give each value's words (spec 3.7). An app with none is drawn by its keys.
@@ -60,7 +63,7 @@ export async function mount<Context>(element: HTMLElement, app: Pick<Libretto<Co
     const root = options.scenes?.[address];
     face = present(element, said.tree, {
       act: (path, input) => app.act(context, { address, path, ...(input === undefined ? {} : { input }) }),
-      ...(options.renderers === undefined ? {} : { renderers: options.renderers }),
+      presenter: options.presenter,
       ...(root === undefined ? {} : { root }),
       words: path => wordsAt(schema, path),
     });

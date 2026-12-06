@@ -9,16 +9,21 @@ import type { Protocol } from '../src/scenes.ts';
 import type { JsonGroup, Path, Refusal, Whole } from '../src/types.ts';
 import { HTMLFormMemory, recalled, remember } from './html-form-memory.ts';
 import { shapeTreeAt, wordsAt } from '../src/presenter.ts';
-import { escapeHTML, formInput, htmlPage, type HTMLPresenter, type Submission } from './html-presenter.ts';
+import { escapeHTML, formInput, htmlPage, type HTMLPresenter, type HTMLScene, type Submission } from './html-presenter.ts';
 
-export type { HTMLPage, HTMLPresenter } from './html-presenter.ts';
+export { htmlPresenter, type HTMLAt, type HTMLPage, type HTMLPresenter, type HTMLRenderer, type HTMLScene } from './html-presenter.ts';
 
 export type HTMLOptions = {
-  /** A scene's name selects its server-side presenter. A presenter returns a trusted HTML fragment. */
-  readonly presenters?: Readonly<Record<string, HTMLPresenter>>;
+  /** What draws each kind and named part: `htmlPresenter`, or a presenter of one's own. */
+  readonly presenter: HTMLPresenter;
+  /** Whole scenes drawn their own way, by scene name, each returning a trusted HTML fragment. */
+  readonly scenes?: Readonly<Record<string, HTMLScene>>;
 };
 export type HTML = { readonly binding: 'html'; readonly options: HTMLOptions };
-export const html = (options: HTMLOptions = {}): HTML => ({ binding: 'html', options });
+export const html = (options: HTMLOptions): HTML => {
+  if (options?.presenter === undefined) throw new Error('Give a presenter, such as htmlPresenter.');
+  return { binding: 'html', options };
+};
 
 const cssPath = '/.libretto/presenter.css';
 const styles = new URL('../web/libretto.css', import.meta.url);
@@ -97,9 +102,9 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
       ? [response[0], { ...response[1], 'set-cookie': cookie }, response[2]] : response;
     const show = async (whole: Whole, sent?: Submission): Promise<HTTPResponse> => {
       const tree = shapeTreeAt(await shapes, address);
-      const page = htmlPage(address, whole, href, sent, (path, schema) => recalled(forms, address, path, schema), path => wordsAt(tree, path));
-      const presenter = options.presenters && Object.hasOwn(options.presenters, found.scene.name) ? options.presenters[found.scene.name] : undefined;
-      const content = presenter ? await presenter(page) : page.render();
+      const page = htmlPage(address, whole, href, sent, (path, schema) => recalled(forms, address, path, schema), path => wordsAt(tree, path), options.presenter);
+      const own = options.scenes && Object.hasOwn(options.scenes, found.scene.name) ? options.scenes[found.scene.name] : undefined;
+      const content = own ? await own(page) : page.render();
       return withCookie(document(sent ? statusOf(sent.refusal) : 200, found.scene.name,
         (sent ? '<p data-kind="refusal">' + escapeHTML(sent.refusal.sentence) + '</p>' : '') + content));
     };

@@ -8,7 +8,7 @@ The HTML binding presents a scene as a complete page over HTTP. Links navigate t
 libretto examples/counter/app.ts engage html --context userName=Reader
 ```
 
-The command starts the app on an available loopback port, prints its URL and opens the first scene with a concrete address in the default browser. If all scenes take address parameters, the command lists their templates so you can open a concrete URL. Ctrl+C stops the server. Use `--presenter` and `--watch` as with `serve`. For an already running HTML endpoint, `libretto http://127.0.0.1:8793/demo engage html` opens that URL directly.
+The command starts the app on an available loopback port, prints its URL and opens the first scene with a concrete address in the default browser. If all scenes take address parameters, the command lists their templates so you can open a concrete URL. Ctrl+C stops the server. Use `--scenes` and `--watch` as with `serve`. For an already running HTML endpoint, `libretto http://127.0.0.1:8793/demo engage html` opens that URL directly.
 
 ## Serving an app
 
@@ -18,11 +18,11 @@ libretto examples/counter/app.ts serve 8793 html --context userName=Reader
 
 Open `http://127.0.0.1:8793/`. To mount the same app under a path, use `127.0.0.1:8793/demo` as the target. Links, forms, redirects and the presenter stylesheet stay under the mount.
 
-In Node, use `await app.serve(8793, 'html', {context})`. A server that already listens can call `app.handler(html(), http({path: '/demo'}))` with its context and HTTP request. The context is resolved for each read and submission.
+In Node, use `await app.serve(8793, 'html', {context, presenter: htmlPresenter})`. A server that already listens can call `app.handler(html({presenter: htmlPresenter}), http({path: '/demo'}))` with its context and HTTP request. The context is resolved for each read and submission.
 
 ## Pages and forms
 
-A `GET` to a listed scene's concrete address reads the scene and returns UTF-8 HTML. Address parameters use the same decoding and route precedence as the protocol. A moved scene returns a `303` to its new local address. The default presenter uses the web presenter's stylesheet, served at `/.libretto/presenter.css` below the mount.
+A `GET` to a listed scene's concrete address reads the scene and returns UTF-8 HTML. Address parameters use the same decoding and route precedence as the protocol. A moved scene returns a `303` to its new local address. `htmlPresenter` uses the web presenter's stylesheet, served at `/.libretto/presenter.css` below the mount.
 
 Each action posts `application/x-www-form-urlencoded` to the current scene's address. The hidden `action` field carries the action path as a JSON array of strings, including row IDs. The hidden `at` field carries the rendered scene's version. Each argument has its own control named `arg.` followed by the argument name. This keeps names such as `action` available to applications.
 
@@ -42,12 +42,25 @@ A talk appears in scene order. A `sidebar` reserves an edge for its content (spe
 
 Submitting a talk's `say` form clears its message and redirects to a GET with the talk path in the `talk` query parameter. While a line there is being written, the handler briefly waits for it to finish. A longer reply gets a waiting page that refreshes the GET until the full reply is available. The page also links directly back to the scene.
 
-## Custom presenters
+## Presenters
 
-Supply a function under the scene name in `presenters`. It receives the concrete `address`, the current `tree`, `render(path?)` and `escape(text)`. Return an HTML fragment, synchronously or asynchronously. Calling `render()` gives the default layout. Calling `render(['increment'])` embeds that action's form with its controls, version and validation feedback. Use `escape` for scene text interpolated into custom markup.
+Nothing is drawn without a presenter, and `html()` is always given one by name. `htmlPresenter` has a renderer for each kind (`value`, `group`, `list`, `action`, `link`) and named part (`talk`, `card`, `field`, `image`, `sidebar`). A renderer takes the node and `at`: its `path` and `key`, `draw(child, path)` to draw a child as the presenter does, `form(action, path)` for an action's working form, `list`, `href`, `words` and the scene's tree. To draw one kind or part another way, spread it and replace that renderer:
 
 ```js
-const presenters = {
+import {html, htmlPresenter} from '@viliai/libretto'
+
+const presenter = {
+    ...htmlPresenter,
+    card: (node, at) => '<aside>' + htmlPresenter.card(node, at) + '</aside>',
+}
+
+app.handler(html({presenter}), http({path: '/html'}))
+```
+
+A whole scene can be drawn its own way under its name in `scenes`. It receives the concrete `address`, the current `tree`, `render(path?)` and `escape(text)`. Return an HTML fragment, synchronously or asynchronously. Calling `render()` draws the scene with the presenter. Calling `render(['increment'])` embeds that action's form with its controls, version and validation feedback. Use `escape` for scene text interpolated into custom markup.
+
+```js
+const scenes = {
     counterOne({render}) {
         return `
             <h1>Count up</h1>
@@ -61,13 +74,14 @@ const presenters = {
 
 await app.serve(8793, 'html', {
     context: {userName: 'Reader'},
-    presenters,
+    presenter: htmlPresenter,
+    scenes,
 })
 ```
 
-To try it on the Counter example, save `presenters` as the default export of `html-presenter.js` and run the command below. Follow the Counter One Scene link to see its custom page. The other two scenes use the default presenter.
+To try it on the Counter example, save `scenes` as the default export of `scenes.js` and run the command below. Follow the Counter One Scene link to see its custom page. The other two scenes are drawn by `htmlPresenter`.
 
 ```sh
 libretto examples/counter/app.ts serve 8793 html \
-    --presenter html-presenter.js --context userName=Reader
+    --scenes scenes.js --context userName=Reader
 ```

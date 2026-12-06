@@ -31,7 +31,7 @@ import { serveStdio, stdioConnection } from './stdio.ts';
 
 export * from '../src/index.ts';
 export type Binding<Context> = CoreBinding<Context> | HTML;
-export { html, type HTML, type HTMLOptions, type HTMLPage, type HTMLPresenter } from './html.ts';
+export { html, htmlPresenter, type HTML, type HTMLAt, type HTMLOptions, type HTMLPage, type HTMLPresenter, type HTMLRenderer, type HTMLScene } from './html.ts';
 
 /** A process's input and output, one message to a line, every message made with one context. */
 export type Stdio<Context> = {
@@ -82,7 +82,7 @@ type Served<T> = T extends StdioTarget ? Serving : string extends T ? Serving : 
 
 export interface Libretto<Context> extends Base<Context> {
   handler: Base<Context>['handler'] & ((binding: HTML, mount?: HTTPMount) => HTTPHandler<Context>);
-  serve<T extends string | number>(target: T, binding: T extends StdioTarget ? never : 'html', options?: ServeOptions<Context, T> & HTMLOptions): Promise<Served<T>>;
+  serve<T extends string | number>(target: T, binding: T extends StdioTarget ? never : 'html', options: ServeOptions<Context, T> & HTMLOptions): Promise<Served<T>>;
   serve<T extends string | number>(target: T, options?: ServeOptions<Context, T>): Promise<Served<T>>;
   serve<T extends string | number>(target: T, binding: 'messages', options?: ServeOptions<Context, T>): Promise<Served<T>>;
   serve<T extends string | number>(target: T, binding: 'mcp', options?: ServeOptions<Context, T> & Partial<McpOptions<Context>>): Promise<Served<T>>;
@@ -136,12 +136,12 @@ function servingOf<Context>(protocol: Protocol<Context>): Libretto<Context> {
     ? htmlHandler(protocol, binding.options, path) : httpHandlerOf(protocol, binding, path);
   const handler = (binding: Binding<Context>, mount?: HTTPMount) =>
     mount || binding.binding === 'html' || binding.binding === 'rest' ? mounted(binding, mount?.path ?? '') : app.handler(binding);
-  type Options = HTMLOptions & HTTPOptions<Context> & Pick<Stdio<Context>, 'input' | 'output'> & Partial<McpOptions<Context>> & RestOptions;
+  type Options = Partial<HTMLOptions> & HTTPOptions<Context> & Pick<Stdio<Context>, 'input' | 'output'> & Partial<McpOptions<Context>> & RestOptions;
   const serve = async (target: string | number, kind: 'messages' | 'mcp' | 'rest' | 'html' | Options = 'messages', options: Options = {}): Promise<Serving> => {
     const name = typeof kind === 'string' ? kind : 'messages';
     const { context = {} as Context, limit, input, output, ...settings } = typeof kind === 'object' ? kind : options;
     if (!['messages', 'rest', 'mcp', 'html'].includes(name)) throw new Error(`Unknown binding: ${name}.`);
-    const binding = name === 'html' ? html(settings) : name === 'rest' ? rest(settings)
+    const binding = name === 'html' ? html(settings as HTMLOptions) : name === 'rest' ? rest(settings)
       : name === 'mcp' ? mcp({ name: 'libretto', version: '0', ...settings }) : messages();
     const transport = transportOf(target);
     const makeContext = typeof context === 'function'

@@ -156,18 +156,18 @@ await app.serve(url, binding, {limit, context: request => …})   // {url, swagg
   with the arguments as the body; `If-Match` strict (the scene is read before acting); `Libretto-Request: check`;
   `moved` as 200; refusals as problem documents; a mount path from the transport; OpenAPI under `/.libretto/`, alongside Swagger UI when `swagger: true`. It reaches listed scenes and their templates, with their query parameters (decision 39).
 - **`html`** (`node/html.ts`, `bindings/html.md`): scene GET, native form POST with the version and action path, and
-  a 303 to the next read. Node's `presenters` option and the CLI's `--presenter` module customize individual scenes.
+  a 303 to the next read. `html({presenter: htmlPresenter, scenes})` is always given its presenter by name; `scenes` (the CLI's `--scenes`) draws whole scenes by name.
 - **`mcp`** (`src/mcp.ts`, `bindings/mcp.md`): four tools (`read`, `act`, `destroy`, `check`), questions to the person
   through `asking`; over HTTP POST only, 202, 400, 405, and the `Origin` rule (`origins`).
 
 ### Presenters
 
 - **Web** (`web/`, `@viliai/libretto/web`, its own type-check with the DOM): `present(element, tree, {act, open, href,
-  renderers, root})` draws a given tree, read-only without `act`; `update(changes)`, `replace(tree)`. Values, groups
+  presenter, root})` draws a given tree with the `webPresenter` it is given by name, read-only without `act`; `update(changes)`, `replace(tree)`. Values, groups
   (`dl`), lists (`ul`; plain rows as a table with their actions in the last cell), actions (buttons, or forms from
   their input schema), links, `talk`, `card`, `field`, `image`; `off` and refusals with `issues` shown. It patches its
   element in place and listens on it alone (`data-act`, `data-set`, `data-to`). `mount(element, app, context,
-  {renderers, scenes})` follows the hash and rereads on focus. `web/libretto.css` keys on `data-kind`.
+  {presenter, scenes})` follows the hash and rereads on focus. `web/libretto.css` keys on `data-kind`.
 - **TUI** (`terminal/tui.ts`, `node/tui.ts`, `libretto <target> engage tui`): action fields sit beside their button. Tab visits each control, arrows or `hjkl` navigate, Enter edits or activates, and `H` opens help. Scenes with sidebars put H Help in the bottom-left corner of the sidebar layout and show status below the address. Each action keeps its values for the session. Destructive actions ask for confirmation. HTTP scenes refresh every second; typing survives changes to other parts of the scene. Talks render in scene order. A talk at the end of a region fills its remaining rows regardless of focus. Its transcript scrolls above the composer. Tab reaches talk actions and composer fields directly. Left and Right move along a horizontal bar. Ctrl+T and Ctrl+R cycle panes in either direction, including while editing. Digits select panes outside editing, and Ctrl+digit selects them where the terminal forwards the chord. Esc leaves typing. Scrolling up holds the reading position as replies arrive.
 - **CLI** (`terminal/`, `@viliai/libretto/terminal`; `node/terminal.ts`; `libretto <target> engage cli`):
   each action printed where the tree has it as the `/` command that takes it; a list's row actions once under it,
@@ -181,7 +181,7 @@ await app.serve(url, binding, {limit, context: request => …})   // {url, swagg
 types`, `libretto help`. A target is an app module, or a transport followed by an optional binding: `http://host:port/path`,
 `http+unix://%2Fa.sock/path`, `stdio://cmd args/` (the first word ending in `/` ends the command), or `stdio://`, this
 process's own. Serve targets on one port share a server, longest path first. Interactive input and output select the TUI by default. Pipes select the slash-command CLI. Explicit `engage terminal` remains an alias for `engage cli`. Options: `--context` (flat key=value pairs, JSON, or a module
-whose default export is the context or a function of each request), `--header`, `--limit`, `--swagger`, `--presenter`, `--watch`,
+whose default export is the context or a function of each request), `--header`, `--limit`, `--swagger`, `--scenes`, `--watch`,
 `--name`, `--version`. Engage greets and prompts only on a terminal; messages are indented and coloured there.
 
 ### Examples

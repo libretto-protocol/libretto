@@ -4,7 +4,7 @@ Working draft. 4 December 2026. For [spec.md](../spec.md), working draft, versio
 
 WebMCP lets a web page offer tools to an agent in the browser: a model that acts in the page beside the person, or for them. This document says how a page that shows a Libretto scene offers it. It is written against the WebMCP draft of the W3C Web Machine Learning Community Group dated 3 December 2026, which is not a standard and is changing; Chrome offers it as an origin trial. Section 6 says what was read of it.
 
-The browser presenter offers this binding through `mount(element, app, context, {webmcp: true})`. The page registers its tools with `document.modelContext` where available. Closing the mount removes its tools.
+The browser presenter offers this binding through `mount(element, app, context, {presenter: webPresenter, webmcp: true})`. The page registers its tools with `document.modelContext` where available. Closing the mount removes its tools.
 
 ## 1. What is different here
 

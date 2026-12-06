@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { stripTypeScriptTypes } from 'node:module';
-import { html, http, libretto, mcp, messages, rest, type HTTPHandler, type HTTPResponse, type Libretto, type Scene } from './index.ts';
+import { html, htmlPresenter, http, libretto, mcp, messages, rest, type HTTPHandler, type HTTPResponse, type Libretto, type Scene } from './index.ts';
 import { typesOf } from './generator.ts';
 import { httpServerOf } from './http-server.ts';
 import { localInspector } from './inspector.ts';
@@ -46,7 +46,7 @@ async function showcase(name: string, folder: string): Promise<HTTPHandler<Seat>
     title: { counter: 'Counter', order: 'Simple Shop', mail: 'Email Client' }[name] ?? name,
   } }), http({ path: base + '/rest' }));
   const tools = observed.handler(mcp<Seat>({ name, version: '0', origins: pageOrigins }), http({ path: base + '/mcp' }));
-  const pages = observed.handler(html(), http({ path: base + '/html' }));
+  const pages = observed.handler(html({ presenter: htmlPresenter }), http({ path: base + '/html' }));
   return async (seat, request) => {
     if (request.path === base + '/inspector') {
       const { host, referer } = request.headers ?? {};

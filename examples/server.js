@@ -5,7 +5,8 @@
 import {createServer} from 'node:http'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
-import {html, http, libretto, mcp, messages, rest} from '@viliai/libretto'
+import {html, htmlPresenter, http, libretto, mcp, messages, rest}
+    from '@viliai/libretto'
 import {typesOf} from '@viliai/libretto/generator'
 
 const
@@ -14,7 +15,7 @@ const
     {default: scenes} = await import(pathToFileURL(file).href),
     app = await libretto(scenes, {types: typesOf(file)}),
     handlers = [
-        app.handler(html(), http({path: '/html'})),
+        app.handler(html({presenter: htmlPresenter}), http({path: '/html'})),
         app.handler(rest({swagger: true}), http({path: '/rest'})),
         app.handler(mcp({name: 'libretto', version: '0'}),
             http({path: '/mcp'})),

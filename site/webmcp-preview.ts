@@ -1,5 +1,5 @@
 import { libretto } from '../src/index.ts';
-import { mount } from '../web/index.ts';
+import { mount, webPresenter } from '../web/index.ts';
 import { show } from './highlight.ts';
 
 type Tool = { name: string };
@@ -52,7 +52,7 @@ if (model) {
 
 try {
   const app = await libretto('/showcase/' + name + '/messages', { headers: { 'showcase-door': 'webmcp' } });
-  const mounted = await mount(document.querySelector('main')!, app, {}, { webmcp: true });
+  const mounted = await mount(document.querySelector('main')!, app, {}, { presenter: webPresenter, webmcp: true });
   const refresh = window.setInterval(() => {
     if (!document.hidden) void app.changed().catch(error => { status.textContent = String(error); });
   }, 1000);

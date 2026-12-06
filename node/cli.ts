@@ -26,7 +26,7 @@ import type { HTTPHandler, HTTPRequest } from '../src/resources.ts';
 import { Scene } from '../src/scenes.ts';
 import type { Json } from '../src/types.ts';
 import { typesOf } from './generator.ts';
-import { html, http, libretto, mcp, messages, rest, stdio, type HTMLPresenter, type Libretto } from './index.ts';
+import { html, htmlPresenter, http, libretto, mcp, messages, rest, stdio, type HTMLScene, type Libretto } from './index.ts';
 import { httpServerOf, LIMIT } from './http-server.ts';
 import { serveStdio } from './stdio.ts';
 import { formatJson } from './terminal-format.ts';
@@ -100,8 +100,8 @@ Options
   --header <h: v>   a header every HTTP call carries
   --limit <bytes>   the most a request's body holds: 1048576
   --swagger         serve Swagger UI beside rest
-  --presenter <file>  HTML presenters keyed by scene name, the
-                      module's default export
+  --scenes <file>   HTML pages of whole scenes, keyed by scene
+                    name: the module's default export
   --collapsed [all|groups|lists]
                     start the TUI with those headings folded
   --watch           reload an app module when its files change
@@ -174,7 +174,7 @@ const BINDINGS = ['messages', 'rest', 'mcp', 'html'] as const;
 type BindingName = typeof BINDINGS[number];
 type Target = { readonly kind: 'module'; readonly path: string } | { readonly kind: 'binding'; readonly binding: BindingName; readonly transport: Transport };
 
-const options = { collapsed: undefined as CollapseMode | undefined, presenter: undefined as string | undefined, context: undefined as string | undefined, headers: [] as string[], watch: false, name: undefined as string | undefined, version: undefined as string | undefined, limit: undefined as string | undefined, swagger: false };
+const options = { collapsed: undefined as CollapseMode | undefined, scenes: undefined as string | undefined, context: undefined as string | undefined, headers: [] as string[], watch: false, name: undefined as string | undefined, version: undefined as string | undefined, limit: undefined as string | undefined, swagger: false };
 let at = 0;
 
 /** The next word that is not an option, the options before it taken. A stdio command's words are read raw instead. */
@@ -183,7 +183,7 @@ function take(): string | undefined {
     const option = words[at++] as string;
     const value = (): string => at < words.length ? words[at++] as string : fail(`${option} is given a value.`);
     if (option === '--context') options.context = value();
-    else if (option === '--presenter') options.presenter = value();
+    else if (option === '--scenes') options.scenes = value();
     else if (option === '--header') options.headers.push(value());
     else if (option === '--collapsed' || option.startsWith('--collapsed=')) {
       const next = words[at];
@@ -301,7 +301,7 @@ if (action === undefined || action === 'engage') {
       if (reached.transport.kind !== 'http' || reached.binding === 'rest' || reached.binding === 'mcp') {
         fail('Give the browser an app module or an HTTP(S) HTML endpoint.');
       }
-      if (options.context !== undefined || options.presenter !== undefined || options.watch || options.limit !== undefined) {
+      if (options.context !== undefined || options.scenes !== undefined || options.watch || options.limit !== undefined) {
         fail('Set server options when launching the app module.');
       }
       process.exit(await openHTML(reached.transport.url) ? 0 : 1);
@@ -309,7 +309,7 @@ if (action === undefined || action === 'engage') {
     served.push({ kind: 'binding', binding: 'html', transport: transportOf(0) });
     previewHTML = true;
   } else {
-    if (options.presenter !== undefined) fail('--presenter applies when serving HTML.');
+    if (options.scenes !== undefined) fail('--scenes applies when serving HTML.');
     if (given === 'mcp') process.exit(await inspectMcp(inspectorArgs(reached)).catch(error => fail(sentenceOf(error))));
     if (!['rest', 'objects', 'protocol', 'messages', 'terminal', 'cli', 'tui'].includes(given)) fail(`Unknown engage mode: ${given}.`);
     if (given === 'tui' && terminalMode !== 'tui') fail('The TUI needs an interactive terminal. Use engage cli for piped input.');
@@ -335,15 +335,15 @@ for (const each of served) {
 }
 if (served.filter(each => each.kind === 'binding' && each.transport.kind === 'stdio').length > 1) fail('This process has one input and output, so one target on stdio://.');
 
-let presenters: Record<string, HTMLPresenter> | undefined;
-if (options.presenter !== undefined) {
-  if (!served.some(target => target.kind === 'binding' && target.binding === 'html')) fail('--presenter applies when serving HTML.');
-  const module = await import(pathToFileURL(resolve(options.presenter)).href).catch(error => fail(sentenceOf(error)));
+let scenes: Record<string, HTMLScene> | undefined;
+if (options.scenes !== undefined) {
+  if (!served.some(target => target.kind === 'binding' && target.binding === 'html')) fail('--scenes applies when serving HTML.');
+  const module = await import(pathToFileURL(resolve(options.scenes)).href).catch(error => fail(sentenceOf(error)));
   const mapping: unknown = module.default;
   if (mapping === null || typeof mapping !== 'object' || Array.isArray(mapping) || Object.values(mapping).some(value => typeof value !== 'function')) {
-    fail('Export an object of HTML presenter functions, keyed by scene name, as the default.');
+    fail('Export an object of functions that draw whole scenes, keyed by scene name, as the default.');
   }
-  presenters = mapping as Record<string, HTMLPresenter>;
+  scenes = mapping as Record<string, HTMLScene>;
 }
 
 // The context: JSON, or a module whose default export is the context, or a function that makes it from each HTTP
@@ -630,7 +630,7 @@ if (mode === 'rest') {
 const mcpOptions = { name: options.name ?? (reached.kind === 'module' ? basename(folder) : 'libretto'), version: options.version ?? '0' };
 
 /** A binding by its name. */
-const bindingOf = (name: BindingName) => name === 'html' ? html(presenters && { presenters }) : name === 'rest' ? rest({ swagger: options.swagger }) : name === 'mcp' ? mcp(mcpOptions) : messages();
+const bindingOf = (name: BindingName) => name === 'html' ? html({ presenter: htmlPresenter, ...(scenes === undefined ? {} : { scenes }) }) : name === 'rest' ? rest({ swagger: options.swagger }) : name === 'mcp' ? mcp(mcpOptions) : messages();
 
 /** An HTTP URL's place and path: where it listens, and under which path. */
 function placeOf(transport: Exclude<Transport, { kind: 'stdio' }>) {
