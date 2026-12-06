@@ -2,7 +2,7 @@ import { get, isList, isObject, jsonValueKey, keysOf, same } from '../src/json.t
 import { argumentsOf, linkLabel } from '../src/presenter.ts';
 import type { Json, JsonGroup, Path } from '../src/types.ts';
 import type { SessionApp } from './session.ts';
-import { directTalks, type Talk } from '../src/talks.ts';
+import type { Talk } from '../src/talks.ts';
 import { clean, editLine } from './edit-line.ts';
 import { TalkPane, type Line, type Span, type Tone } from './talk-pane.ts';
 import { choicesOf, type Choice } from './choices.ts';
@@ -10,9 +10,9 @@ import { valueOf } from './text.ts';
 
 export type CollapseMode = 'groups' | 'lists' | 'all';
 type Control = { folded?: boolean; path: Path; node: JsonGroup; label: string; indent: string; fields: Field[] };
-type Row = { tone?: Tone; styledLength?: number; text: string; path?: Path; control?: Control; split?: Split };
-type Tab = Talk & { group: string; extras: Row[]; composer: Control; pane: TalkPane };
-type Split = { group: string; tabs: Tab[]; main: Row[] };
+type Row = { tone?: Tone; styledLength?: number; text: string; path?: Path; control?: Control; talk?: Tab; menu?: Menu; across?: Row[][] };
+type Tab = Talk & { extras: Row[]; composer: Control; pane: TalkPane };
+type Menu = { beside: boolean; after: boolean; content: Row[]; main: Row[] };
 type Field = { checklist?: Choice[]; name: string; label: string; schema: JsonGroup; required: boolean; choices: readonly Json[]; text: string };
 type Edit = { field: Field; before: string; cursor: number; replace: boolean };
 export type TuiKey = { name: string; text?: string; shift?: boolean };
@@ -33,38 +33,53 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
       const off = typeof node.off === 'string';
       if (off) rows.push({ path, tone: 'disabled', text: pad + text + '  ' + node.off });
       else rows.push({ text, control: { node, path, label: title, indent: pad, fields: fieldsFor(node, path) } });
+    } else if (isObject(node) && node.$ === 'talk') {
+      const extras: Row[] = [];
+      for (const key of keysOf(node)) {
+        if (!['title', 'lines', 'open', 'say', 'error'].includes(key)) visit(extras, get(node, key)!, [...path, key], key, 0);
+      }
+      const composer: Control = { path: [...path, 'say'], node: isObject(node.say) ? node.say : {}, label: 'Message', indent: '', fields: [] };
+      const talk = { key: label, path, node, title: typeof node.title === 'string' ? node.title : linkLabel(label), extras, composer, pane: paneFor(path) };
+      tabs.push(talk);
+      rows.push({ path, text: '', talk });
     } else if (isList(node) || isObject(node)) {
       if (path.length) {
         const folded = foldedAt(path, isList(node) ? 'lists' : 'groups');
         rows.push({ text: (folded ? '▸ ' : '▾ ') + label, control: { path, node: {}, label, indent: pad, fields: [], folded } });
         if (folded) return;
       }
-      const talks = directTalks(node, path);
-      const main: Row[] = talks.length ? [] : rows;
-      const group = JSON.stringify(path);
-      const local = talks.map(talk => {
-        const extras: Row[] = [];
-        for (const key of keysOf(talk.node)) {
-          if (!['title', 'lines', 'open', 'say', 'error'].includes(key)) visit(extras, get(talk.node, key)!, [...talk.path, key], key, 0);
+      let main = rows;
+      const members: Row[] = [];
+      const visitMember = (child: Json, step: string | number) => {
+        const childPath = [...path, step];
+        if (isObject(child) && child.$ === 'menu') {
+          const content: Row[] = [];
+          const value = get(child, 'value') ?? null;
+          const valuePath = [...childPath, 'value'];
+          if (isList(value)) {
+            const items = value.map((item, index) => {
+              const itemStep = isObject(item) && typeof item.id === 'string' ? item.id : index;
+              const lines: Row[] = [];
+              visit(lines, item, [...valuePath, itemStep], String(itemStep), 0);
+              return lines;
+            });
+            if (child.beside === true) content.push(...items.flat());
+            else content.push({ text: '', across: items });
+          } else visit(content, value, valuePath, String(step), 0);
+          for (const key of keysOf(child)) {
+            if (!['value', 'beside', 'after'].includes(key)) visit(content, get(child, key)!, [...childPath, key], key, 0);
+          }
+          const menu: Menu = { beside: child.beside === true, after: child.after === true, content, main: [] };
+          main.push({ text: '', path: childPath, menu });
+          main = menu.main;
+        } else {
+          if (members.length && (!path.length || isList(node))) members.push({ text: '' });
+          visit(members, child, childPath, String(step), depth + Number(!!label || isList(node)));
         }
-        const composer: Control = { path: [...talk.path, 'say'], node: isObject(talk.node.say) ? talk.node.say : {},
-          label: 'Message', indent: '', fields: [] };
-        return { ...talk, group, extras, composer, pane: paneFor(talk.path) };
-      });
-      tabs.push(...local);
-      const firstMember = main.length;
-      if (isList(node)) node.forEach((item, index) => {
-        if (isObject(item) && item.$ === 'talk') return;
-        const step = isObject(item) && typeof item.id === 'string' ? item.id : index;
-        if (main.length > firstMember) main.push({ text: '' });
-        visit(main, item, [...path, step], String(step), depth + 1);
-      });
-      else for (const key of keysOf(node)) {
-        if (talks.some(talk => talk.key === key)) continue;
-        if (!path.length && main.length > firstMember) main.push({ text: '' });
-        visit(main, get(node, key)!, [...path, key], key, depth + Number(!!label));
-      }
-      if (local.length) rows.push({ path, text: '', split: { group, tabs: local, main } });
+      };
+      if (isList(node)) node.forEach((item, index) => visitMember(item, isObject(item) && typeof item.id === 'string' ? item.id : index));
+      else for (const key of keysOf(node)) visitMember(get(node, key)!, key);
+      main.push(...members);
     } else rows.push({ path, tone: 'label', styledLength: 2 + Array.from(pad + label).length, text: pad + label + '  ' + display(node) });
   }
   visit(rows, tree, [], '', 0);
@@ -98,7 +113,6 @@ export class Tui<Context> {
   private composing = false;
   private mainFocus: { path: string; column: number } | undefined;
   private readonly panes = new Map<string, TalkPane>();
-  private readonly visibleTabs = new Map<string, string>();
   private readonly offsets = new Map<string, number>();
   private readonly anchors = new Map<string, { key: string; gap: number }>();
   private mainView = { offset: 0, follow: true };
@@ -177,7 +191,7 @@ export class Tui<Context> {
     this.tree = undefined;
     this.address = address;
     this.tabs = []; this.active = undefined; this.composing = false; this.mainFocus = undefined;
-    this.visibleTabs.clear(); this.offsets.clear(); this.anchors.clear(); this.scrollRegion = '';
+    this.offsets.clear(); this.anchors.clear(); this.scrollRegion = '';
     this.rows = []; this.selected = undefined; this.column = -1; this.edit = undefined;
     this.confirming = false; this.help = false; this.version = undefined;
     this.location = undefined; this.message = ''; this.offset = 0; this.follow = true;
@@ -238,7 +252,12 @@ export class Tui<Context> {
   }
 
   private controls(): Control[] {
-    const collect = (rows: Row[]): Control[] => rows.flatMap(row => row.split ? collect(row.split.main) : row.control ? [row.control] : []);
+    const collect = (rows: Row[]): Control[] => rows.flatMap(row => {
+      if (row.menu) return (row.menu.after ? [row.menu.main, row.menu.content] : [row.menu.content, row.menu.main]).flatMap(collect);
+      if (row.across) return row.across.flatMap(collect);
+      if (row.talk) return [row.talk.composer];
+      return row.control ? [row.control] : [];
+    });
     return this.active ? [...collect(this.active.extras), this.active.composer] : collect(this.rows);
   }
 
@@ -255,9 +274,6 @@ export class Tui<Context> {
     this.message = '';
     this.composing = !!this.active;
     if (this.active) {
-      for (const tab of this.tabs) {
-        if (tab.path.every((step, i) => step === this.active!.path[i])) this.visibleTabs.set(tab.group, tab.key);
-      }
       this.selected = this.active.composer;
       this.column = -1;
     } else this.leaveTalk();
@@ -340,6 +356,14 @@ export class Tui<Context> {
   }
 
   private activate(control: Control): void | Promise<void> {
+    const talk = this.tabs.find(tab => tab.composer === control);
+    if (talk) {
+      this.mainFocus = { path: id(control), column: this.column };
+      this.mainView = { offset: this.offset, follow: this.follow };
+      this.active = talk;
+      this.composing = true;
+      return;
+    }
     if (control.node.$ === 'link' && typeof control.node.to === 'string') return this.open(control.node.to, true);
     const field = control.fields[this.column];
     if (field) {
@@ -479,7 +503,7 @@ export class Tui<Context> {
     finally { this.repeating = undefined; this.busy = false; if (this.running) this.redraw(); }
   }
 
-  /** Each split only lays out its own group. Selection ranges are merged before terminal colours are applied. */
+  /** Menus divide the available region in scene order. Selection ranges are merged before terminal colours are applied. */
   frame<T = string>(height: number, width: number, highlight?: (before: string, selected: string, after: string) => T,
     paint?: (line: Line) => T): (string | T)[] {
     if (height <= 3) return ['', clean(this.address), 'H Help'].slice(3 - Math.max(0, height));
@@ -574,9 +598,9 @@ export class Tui<Context> {
       return out;
     };
 
-    const talkLines = (tab: Tab, tabs: Tab[], size: number, paneHeight = pageSize): Line[] => {
+    const talkLines = (tab: Tab, size: number, paneHeight: number): Line[] => {
       const clip = (text: string) => Array.from(clean(text)).slice(0, size).join('');
-      const title = tabs.length === 1 ? tab.title : tabs.map(each => each === tab ? '[' + each.title + ']' : each.title).join(' · ');
+      const title = tab.title;
       const focused = !this.confirming && this.location === undefined && this.selected === tab.composer;
       const composer = tab.pane.composer(size, Math.max(1, Math.min(3, paneHeight - 3)), focused, this.active === tab && this.composing);
       const rule = { text: '─'.repeat(size) };
@@ -594,12 +618,12 @@ export class Tui<Context> {
       return [...head, ...transcript.map(text => ({ text: clip(text) })), ...viewport(extras, extraHeight, 'extras:' + JSON.stringify(tab.path)), rule, ...composer];
     };
 
-    const joinPanes = (left: Line[], right: Line[], leftWidth: number): Line[] => {
-      const offset = leftWidth + 3;
+    const joinPanes = (left: Line[], right: Line[], leftWidth: number, separator = ' │ '): Line[] => {
+      const offset = leftWidth + separator.length;
       return Array.from({ length: Math.max(left.length, right.length) }, (_, index) => {
         const a = left[index], b = right[index];
         const first = a?.text ?? '';
-        const text = first + ' '.repeat(Math.max(0, leftWidth - Array.from(first).length)) + ' │ ' + (b?.text ?? '');
+        const text = first + ' '.repeat(Math.max(0, leftWidth - Array.from(first).length)) + separator + (b?.text ?? '');
         const line: Line = { text, focused: !!(a?.focused || b?.focused) };
         line.spans = [...a?.spans ?? [], ...(b?.spans ?? []).map(span => ({ tone: span.tone, start: offset + span.start, end: offset + span.end }))];
         if (a?.selection) line.selection = a.selection;
@@ -608,22 +632,36 @@ export class Tui<Context> {
       });
     };
 
-    const splitLines = (split: Split, size: number): Line[] => {
-      const tab = split.tabs.find(each => each.key === this.visibleTabs.get(split.group)) ?? split.tabs[0]!;
-      const active = !!this.active && tab.path.every((step, i) => step === this.active!.path[i]);
-      if (!split.main.length || size < 52 && active) return talkLines(tab, split.tabs, size);
-      if (size < 52) return rows(split.main, size);
-      const leftWidth = Math.round((size - 3) * 0.6);
-      const right = talkLines(tab, split.tabs, size - leftWidth - 3);
-      const left = viewport(rows(split.main, leftWidth), pageSize, 'main:' + split.group);
-      return joinPanes(left, right, leftWidth);
-    };
-
-    const rows = (group: Row[], size: number): Line[] => {
+    const rows = (group: Row[], size: number, height = pageSize): Line[] => {
       const out: Line[] = [];
       for (const row of group) {
         const start = out.length;
-        if (row.split) out.push(...splitLines(row.split, size));
+        if (row.menu) {
+          const { beside, after, content, main } = row.menu;
+          const side = beside && size >= 7;
+          const menuWidth = side ? Math.max(1, Math.floor((size - 3) * .4)) : size;
+          const menuLines = rows(content, menuWidth, height);
+          const menuHeight = side ? height : Math.min(menuLines.length, Math.max(1, Math.floor(height / 2)));
+          const key = JSON.stringify(row.path);
+          const menu = viewport(menuLines, menuHeight, 'main:menu:' + key);
+          const bodyWidth = side ? size - menuWidth - 3 : size;
+          const bodyHeight = side ? height : Math.max(1, height - menuHeight);
+          const body = viewport(rows(main, bodyWidth, bodyHeight), bodyHeight, 'main:body:' + key);
+          if (after && !side) while (body.length < bodyHeight) body.push({ text: '' });
+          if (side) out.push(...(after ? joinPanes(body, menu, bodyWidth) : joinPanes(menu, body, menuWidth)));
+          else out.push(...(after ? [...body, ...menu] : [...menu, ...body]));
+        } else if (row.across) {
+          let band: Line[] = [];
+          let used = 0;
+          for (const item of row.across) {
+            const lines = rows(item, size, height);
+            const width = lines.reduce((max, line) => Math.max(max, Array.from(line.text).length), 0);
+            if (used && used + 1 + width > size) { out.push(...band); band = []; used = 0; }
+            band = used ? joinPanes(band, lines, used, ' ') : lines;
+            used += (used ? 1 : 0) + width;
+          }
+          out.push(...band);
+        } else if (row.talk) out.push(...talkLines(row.talk, size, Math.max(1, this.active === row.talk ? height : Math.min(height, 8))));
         else if (row.control) out.push(...controlLines(row, row.control, size));
         else {
           const text = row.text ? '  ' + row.text : '';
@@ -693,17 +731,7 @@ export class Tui<Context> {
       const clip = (text: string): Line => ({ text: Array.from(clean(text)).slice(0, size).join('') });
       return [clip(this.help ? 'Help' : this.address || 'Open a scene'), { text: '' }, ...shown, ...status.map(clip), clip('H Help')];
     };
-    const root = this.rows.length === 1 ? this.rows[0]?.split : undefined;
-    let frame: Line[];
-    if (root && columns >= 52) {
-      const leftWidth = Math.round((columns - 3) * 0.6);
-      const tab = root.tabs.find(each => each.key === this.visibleTabs.get(root.group)) ?? root.tabs[0]!;
-      frame = joinPanes(scenePane(root.main, leftWidth, 'main:' + root.group),
-        talkLines(tab, root.tabs, columns - leftWidth - 3, height), leftWidth);
-    } else if (columns < 52 && this.active && !this.help && !this.confirming && this.location === undefined) {
-      frame = talkLines(this.active, this.tabs.filter(tab => tab.group === this.active!.group), columns, height - Number(!!this.message));
-      if (this.message) frame.unshift({ text: Array.from(clean(this.message)).slice(0, columns).join('') });
-    } else frame = scenePane(this.rows, columns, '');
+    const frame = scenePane(this.rows, columns, '');
     return frame.map(line => {
       if (paint) return paint(line);
       const { text, selection } = line;
