@@ -326,7 +326,7 @@ export function words(line: string): string[] {
 }
 
 /** A typed value as its schema takes it. What cannot be read so is given as typed, and the server says why it does not fit. */
-function valueOf(schema: Json | undefined, typed: string): Json {
+export function valueOf(schema: Json | undefined, typed: string): Json {
   if (!isObject(schema)) return typed;
   const type = memberOf(schema, 'type');
   const choices = memberOf(schema, 'oneOf') ?? memberOf(schema, 'enum');

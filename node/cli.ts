@@ -30,6 +30,7 @@ import { html, http, libretto, mcp, messages, rest, stdio, type HTMLPresenter, t
 import { httpServerOf, LIMIT } from './http-server.ts';
 import { serveStdio } from './stdio.ts';
 import { formatJson } from './terminal-format.ts';
+import { runTui } from './tui.ts';
 import { runTerminal } from './terminal.ts';
 
 const HELP = `libretto: reach a Libretto app, then engage it or serve it.
@@ -69,8 +70,9 @@ Engage
   protocol           the requests as calls: read, act, check,
                      watch
   messages           the requests as JSON, one per line
-  terminal (default) each scene a page, its actions / commands
-                     where the tree has them
+  tui                keyboard interface (interactive default)
+  cli                slash commands (default for pipes)
+  terminal           alias for cli
   rest               HTTP shell and local Swagger UI for a module
                      or a REST mount (HTTP or Unix socket)
   html               opens a module on a temporary local server
@@ -224,7 +226,7 @@ const where = (target: Target): string => target.kind === 'module' ? relative(pr
 
 const reached = targetOf(take());
 const action = take();
-let mode: 'rest' | 'objects' | 'protocol' | 'messages' | 'terminal' | undefined;
+let mode: 'rest' | 'objects' | 'protocol' | 'messages' | 'terminal' | 'tui' | 'cli' | undefined;
 const served: Target[] = [];
 let previewHTML = false;
 
@@ -272,7 +274,8 @@ function inspectorArgs(target: Target): string[] {
 }
 
 if (action === undefined || action === 'engage') {
-  const defaultMode = reached.kind === 'binding' && reached.binding !== 'messages' ? reached.binding : 'terminal';
+  const terminalMode = process.stdin.isTTY && process.stdout.isTTY ? 'tui' : 'cli';
+  const defaultMode = reached.kind === 'binding' && reached.binding !== 'messages' ? reached.binding : terminalMode;
   const given = (action === 'engage' ? take() : undefined) ?? defaultMode;
   if (take() !== undefined) fail('engage takes one mode.');
   if (given === 'html') {
@@ -292,7 +295,8 @@ if (action === undefined || action === 'engage') {
   } else {
     if (options.presenter !== undefined) fail('--presenter applies when serving HTML.');
     if (given === 'mcp') process.exit(await inspectMcp(inspectorArgs(reached)).catch(error => fail(sentenceOf(error))));
-    if (!['rest', 'objects', 'protocol', 'messages', 'terminal'].includes(given)) fail(`Unknown engage mode: ${given}.`);
+    if (!['rest', 'objects', 'protocol', 'messages', 'terminal', 'cli', 'tui'].includes(given)) fail(`Unknown engage mode: ${given}.`);
+    if (given === 'tui' && terminalMode !== 'tui') fail('The TUI needs an interactive terminal. Use engage cli for piped input.');
     mode = given as typeof mode;
   }
 } else if (action === 'serve') {
@@ -577,11 +581,15 @@ if (mode === 'rest') {
   try { await engageRest(async (_, req) => handle(await contextOf(req), req), headers, limit); }
   finally { await app.close(); }
   process.exit(0);
-} else if (mode === 'terminal') {
-  // The page says what it is, and :help what can be typed: no greeting.
-  const binding = { app };
-  swaps.push(() => { binding.app = app; });
-  await runTerminal({ watch: (...args) => binding.app.watch(...args), act: (...args) => binding.app.act(...args) }, context, first()?.address);
+} else if (mode === 'cli' || mode === 'terminal' || mode === 'tui') {
+  // Forward each call to the current app when --watch reloads a module.
+  const sessionApp: Pick<Libretto<unknown>, 'watch' | 'act'> = {
+    watch: (...args) => app.watch(...args), act: (...args) => app.act(...args),
+  };
+  if (mode === 'tui') {
+    const refresh = reached.kind === 'binding' && reached.transport.kind !== 'stdio' ? app.changed : undefined;
+    await runTui(sessionApp, context, first()?.address, reload => swaps.push(reload), refresh).catch(error => fail(sentenceOf(error)));
+  } else await runTerminal(sessionApp, context, first()?.address);
   await end();
 } else if (mode !== undefined) {
   const target = where(reached);

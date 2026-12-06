@@ -58,6 +58,8 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     engagement pairs an HTTP shell with Swagger UI. The HTML binding will serve pages and action forms with default
     or scene-specific server-side presenters.
 
+28. **Two terminal presenters.** Interactive engagement opens the keyboard-driven TUI. Piped engagement uses the slash-command CLI, also available as `engage cli` or `engage terminal`. Both read scenes and take actions over the existing protocol, including over SSH with a terminal allocated.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.
