@@ -28,15 +28,7 @@ locationChanged()
 
 const status = document.querySelector('#error')
 try {
-    const custom = location.pathname.endsWith('/custom-presenter')
-    if (custom) {
-        const name = location.pathname.split('/')[2]
-        const stylesheet = document.createElement('link')
-        stylesheet.rel = 'stylesheet'
-        stylesheet.href = '/site/' + name + '-custom.css'
-        document.head.append(stylesheet)
-    }
-    const {app} = await import(custom ? './custom-client.js' : './client.js')
+    const {app} = await import('./client.js')
     async function refresh() {
         try {
             if (!document.hidden) await app.changed()

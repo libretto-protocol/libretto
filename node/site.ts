@@ -46,7 +46,8 @@ async function showcase(name: string, app: Libretto<Seat>): Promise<HTTPHandler<
       });
       return [200, { 'content-type': TYPES.js!, 'cache-control': 'no-cache' }, result.outputFiles[0]!.text];
     }
-    if (request.method === 'GET' && [base + '/presenter', base + '/custom-presenter'].includes(request.path)) return file('site/presenter.html', false);
+    if (request.method === 'GET' && request.path === base + '/custom-presenter') return file('site/react-presenter.html', false);
+    if (request.method === 'GET' && request.path === base + '/presenter') return file('site/presenter.html', false);
     return handle(seat, request);
   };
 }

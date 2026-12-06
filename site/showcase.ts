@@ -110,8 +110,9 @@ function showPresenter(name: AppName, address: string): void {
   const custom = presenterTab.id === 'custom-tab';
   const file = name + (custom ? '-custom' : '-presenter');
   void source('client-source', file + (custom ? '.jsx' : '.js'), presenterSource.signal);
+  document.getElementById('presenter-entry')!.hidden = !custom;
+  if (custom) void source('presenter-html', 'react-presenter.html', presenterSource.signal);
   stylesheet.hidden = !custom;
-  document.getElementById('react-sources')!.hidden = !custom;
   stylesheet.href = file + '.css';
   preview.title = picker.selectedOptions[0]!.text + ' · ' + presenterTab.textContent;
   preview.src = '/showcase/' + name + (custom ? '/custom-presenter#' : '/presenter#') + address;
