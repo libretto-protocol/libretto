@@ -10,7 +10,7 @@ function keyboard<Context>(element: HTMLElement, app: SessionApp<Context>, conte
   screen.className = 'screen';
   screen.tabIndex = 0;
   screen.setAttribute('role', 'application');
-  screen.setAttribute('aria-label', 'Interactive terminal. Use arrows and Enter, or Tab to leave. Escape cancels a form.');
+  screen.setAttribute('aria-label', 'Interactive terminal. Use Tab or arrows to navigate, Enter to act, and uppercase H for help.');
   const help = document.createElement('div');
   help.className = 'line';
   element.append(screen, help);
@@ -33,9 +33,10 @@ function keyboard<Context>(element: HTMLElement, app: SessionApp<Context>, conte
   const resize = new ResizeObserver(draw);
   resize.observe(screen);
   const names: Record<string, string> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+  screen.onblur = () => tui.blur();
   screen.onkeydown = event => {
     if (!tui.running || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
-    if (event.key === 'Tab' && !tui.editing) return;
+    if (event.key === 'Tab' && !tui.canTab(event.shiftKey)) return;
     const key: TuiKey = { name: names[event.key] ?? event.key.toLowerCase(), shift: event.shiftKey };
     if (Array.from(event.key).length === 1) key.text = event.key;
     event.preventDefault();
@@ -43,7 +44,7 @@ function keyboard<Context>(element: HTMLElement, app: SessionApp<Context>, conte
   };
   return {
     open: () => tui.open(address),
-    close() { resize.disconnect(); screen.onkeydown = null; tui.close(); },
+    close() { resize.disconnect(); screen.onkeydown = null; screen.onblur = null; tui.close(); },
     get running() { return tui.running; },
   };
 }

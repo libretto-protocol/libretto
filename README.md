@@ -103,7 +103,7 @@ node node/cli.ts examples/counter/app.ts engage tui
 libretto http://127.0.0.1:8791/messages engage cli
 ```
 
-With interactive input and output, `libretto <target>` opens the TUI. Up and Down select links and actions. Enter opens a link, runs an action, or opens its argument form. Tab and Shift+Tab move between fields and the submit button. Left and Right cycle through choices. Esc cancels a form or goes back. Press `o` to open an address and `q` to quit. An action marked `destroy` asks for confirmation. Over SSH, allocate a terminal with `ssh -t`.
+With interactive input and output, `libretto <target>` opens the TUI. Tab and Shift+Tab visit each field, button and link in order. Up/Down or `k`/`j` move between rows. Left/Right or `h`/`l` move within a row. Enter edits the focused field or presses the focused button. While editing, Tab keeps the change and Esc cancels it. A button keeps focus after an action, and each action remembers its fields for the session. Press `H` for help. Press `o` to open an address and `q` to quit. An action marked `destroy` asks for confirmation. Over SSH, allocate a terminal with `ssh -t`.
 
 Piping commands selects the CLI. You can also choose it with `engage cli` or `engage terminal`. Type `:help` for the current scene, `:open /counterOne` to open an address, and `/increment 2` to act. The CLI prints the changed parts of the scene after each action.
 

@@ -4,10 +4,10 @@ import type { Json, JsonGroup, Path } from '../src/types.ts';
 import type { SessionApp } from './session.ts';
 import { valueOf } from './text.ts';
 
-type Control = { path: Path; node: JsonGroup; label: string };
+type Control = { path: Path; node: JsonGroup; label: string; indent: string; fields: Field[] };
 type Row = { text: string; control?: Control };
 type Field = { name: string; label: string; schema: JsonGroup; required: boolean; choices: readonly Json[]; text: string };
-type Form = { control: Control; fields: Field[]; focus: number; cursor: number; replace: boolean; confirm: boolean };
+type Edit = { field: Field; before: string; cursor: number; replace: boolean };
 export type TuiKey = { name: string; text?: string; shift?: boolean };
 
 const clean = (text: string) => text.replace(/[\x00-\x1f\x7f-\x9f]/g, ' ');
@@ -15,7 +15,7 @@ const display = (value: Json): string => typeof value === 'string' ? value : JSO
 const id = (control?: Control) => JSON.stringify(control?.path);
 
 /** Keep the scene's reading order and attach a row action to its stable row ID. */
-function rowsOf(tree: JsonGroup): Row[] {
+function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Field[]): Row[] {
   const rows: Row[] = [];
   function visit(node: Json, path: Path, label: string, depth: number): void {
     const pad = '  '.repeat(depth);
@@ -23,7 +23,8 @@ function rowsOf(tree: JsonGroup): Row[] {
       const title = typeof node.title === 'string' ? node.title : linkLabel(label);
       const text = node.$ === 'link' ? '→ ' + title : '[ ' + title + ' ]';
       const off = typeof node.off === 'string';
-      rows.push({ text: pad + text + (off ? '  ' + node.off : ''), ...(off ? {} : { control: { node, path, label: title } }) });
+      if (off) rows.push({ text: pad + text + '  ' + node.off });
+      else rows.push({ text, control: { node, path, label: title, indent: pad, fields: fieldsFor(node, path) } });
     } else if (isList(node) || isObject(node)) {
       if (label) rows.push({ text: pad + label });
       if (isList(node)) node.forEach((item, index) => {
@@ -52,7 +53,13 @@ function fieldsOf(action: JsonGroup): Field[] {
 export class Tui<Context> {
   private rows: Row[] = [];
   private selected: Control | undefined;
-  private form: Form | undefined;
+  // A negative column selects the button at the end of a control row.
+  private column = -1;
+  private edit: Edit | undefined;
+  private confirming = false;
+  private help = false;
+  private readonly drafts = new Map<string, { schema: Json; fields: Field[] }>();
+  private repeating: { control: Control; remaining: number } | undefined;
   private location: string | undefined;
   private readonly history: string[] = [];
   private stop: (() => void) | undefined;
@@ -75,7 +82,31 @@ export class Tui<Context> {
     this.redraw = redraw;
   }
 
-  get editing(): boolean { return !!this.form || this.location !== undefined; }
+  get editing(): boolean { return !!this.edit || this.location !== undefined; }
+
+  /** The browser hands Tab back to the page at either edge of the controls. */
+  canTab(back: boolean): boolean {
+    if (!this.selected || this.help || this.confirming || this.location !== undefined) return false;
+    const controls = this.controls();
+    const column = this.column < 0 ? this.selected.fields.length : this.column;
+    return back ? column > 0 || this.selected !== controls[0]
+      : column < this.selected.fields.length || this.selected !== controls[controls.length - 1];
+  }
+
+  /** Leaving the browser preview commits the visible edit in place. */
+  blur(): void {
+    if (this.edit) { this.edit = undefined; this.redraw(); }
+  }
+
+  private fieldsFor(node: JsonGroup, path: Path): Field[] {
+    if (!isObject(node.input)) return [];
+    const key = JSON.stringify([this.address, path]);
+    const saved = this.drafts.get(key);
+    if (saved && same(saved.schema, node.input)) return saved.fields;
+    const fields = fieldsOf(node);
+    this.drafts.set(key, { schema: node.input, fields });
+    return fields;
+  }
 
   report(message: string): void {
     if (!this.running) return;
@@ -90,7 +121,8 @@ export class Tui<Context> {
     this.stop = undefined;
     if (remember && this.address !== address && this.address) this.history.push(this.address);
     this.address = address;
-    this.rows = []; this.selected = undefined; this.form = undefined; this.version = undefined;
+    this.rows = []; this.selected = undefined; this.column = -1; this.edit = undefined;
+    this.confirming = false; this.help = false; this.version = undefined;
     this.location = undefined; this.message = ''; this.offset = 0; this.follow = true;
     let moved: string | undefined;
     let watching = false;
@@ -103,16 +135,19 @@ export class Tui<Context> {
       }
       if ('tree' in answer) {
         this.version = answer.version;
-        this.rows = rowsOf(answer.tree);
+        const previous = this.selected;
+        this.rows = rowsOf(answer.tree, (node, path) => this.fieldsFor(node, path));
         const controls = this.controls();
-        this.selected = controls.find(item => id(item) === id(this.selected)) ?? controls[0];
-        const form = this.form;
-        if (form && !controls.some(item => id(item) === id(form.control) && same(item.node, form.control.node))) {
-          this.form = undefined;
-          this.message = 'This action changed. Choose it again.';
+        const current = controls.find(item => id(item) === id(previous));
+        if (!current || !previous || !same(previous.node, current.node)) {
+          if (this.edit || this.confirming) this.message = 'This action changed. Choose it again.';
+          this.edit = undefined;
+          this.confirming = false;
+          this.column = -1;
         }
+        this.selected = current ?? controls[0];
       } else if ('sentence' in answer) {
-        this.rows = []; this.form = undefined; this.selected = undefined; this.message = answer.sentence;
+        this.rows = []; this.edit = undefined; this.confirming = false; this.selected = undefined; this.message = answer.sentence;
       }
       this.redraw();
     });
@@ -129,8 +164,28 @@ export class Tui<Context> {
 
   private controls(): Control[] { return this.rows.flatMap(row => row.control ? [row.control] : []); }
 
-  private async submit(control: Control, fields: Field[]): Promise<void> {
-    const input = Object.fromEntries(fields.filter(f => f.text !== '').map(f => {
+  private moveRow(delta: number): void {
+    const controls = this.controls();
+    if (!this.selected || !controls.length) return;
+    const index = (controls.indexOf(this.selected) + delta + controls.length) % controls.length;
+    this.selected = controls[index]!;
+    if (this.column >= this.selected.fields.length) this.column = -1;
+  }
+
+  private moveAcross(delta: number, tab: boolean): void {
+    const row = this.selected;
+    if (!row) return;
+    const next = (this.column < 0 ? row.fields.length : this.column) + delta;
+    if (next >= 0 && next <= row.fields.length) {
+      this.column = next === row.fields.length ? -1 : next;
+    } else if (tab) {
+      this.moveRow(delta);
+      this.column = delta > 0 && this.selected!.fields.length ? 0 : -1;
+    }
+  }
+
+  private async submit(control: Control): Promise<boolean> {
+    const input = Object.fromEntries(control.fields.filter(f => f.text !== '').map(f => {
       const choice = f.choices.find(item => display(item) === f.text);
       if (choice !== undefined) return [f.name, choice];
       if (f.schema.type === 'object' || f.schema.type === 'array') {
@@ -141,144 +196,191 @@ export class Tui<Context> {
     const generation = this.generation;
     const answer = await this.app.act(this.context, { address: this.address, path: control.path, input,
       ...(this.version === undefined ? {} : { at: this.version }) });
-    if (!this.running || this.generation !== generation) return;
+    if (!this.running || this.generation !== generation) return false;
     if (!answer.taken) {
       this.message = answer.sentence;
-      if (this.form) {
-        this.form.confirm = false;
-        const index = fields.findIndex(f => answer.issues && Object.prototype.hasOwnProperty.call(answer.issues, f.name));
-        if (index >= 0) {
-          this.focusField(index);
-          const field = fields[index]!;
-          this.message = field.label + ': ' + answer.issues![field.name];
-        }
+      const index = control.fields.findIndex(f => answer.issues && Object.prototype.hasOwnProperty.call(answer.issues, f.name));
+      if (index >= 0 && id(this.selected) === id(control)) {
+        this.column = index;
+        const field = control.fields[index]!;
+        this.message = field.label + ': ' + answer.issues![field.name];
       }
-      return;
+      return false;
     }
-    this.form = undefined;
     this.message = answer.value === undefined ? control.label + ' completed.' : display(answer.value);
-    if (answer.moved) await this.open(answer.moved, true);
+    if (answer.moved) { await this.open(answer.moved, true); return false; }
+    return true;
   }
 
-  private focusField(index: number): void {
-    const form = this.form!;
-    form.focus = index; form.cursor = Array.from(form.fields[index]?.text ?? '').length; form.replace = true;
+  private activate(control: Control): void | Promise<void> {
+    if (control.node.$ === 'link' && typeof control.node.to === 'string') return this.open(control.node.to, true);
+    const field = control.fields[this.column];
+    if (field) {
+      this.edit = { field, before: field.text, cursor: Array.from(field.text).length, replace: true };
+      return;
+    }
+    if (control.node.effect === 'destroy') {
+      this.confirming = true;
+      return;
+    }
+    return this.pressButton(control);
   }
 
-  private formKey(form: Form, key: TuiKey): void | Promise<void> {
-    if (key.name === 'escape') { this.form = undefined; this.message = ''; return; }
-    if (form.confirm) {
-      if (key.text?.toLowerCase() === 'y') return this.submit(form.control, form.fields);
-      else if (key.text?.toLowerCase() === 'n' || key.name === 'enter') this.form = undefined;
+  private async pressButton(control: Control): Promise<void> {
+    // Rapid presses on the same button run in order, each against the version returned by the previous act.
+    const presses = this.repeating = { control, remaining: 1 };
+    while (presses.remaining > 0 && this.selected && id(this.selected) === id(control) && same(this.selected.node, control.node)) {
+      presses.remaining--;
+      if (!await this.submit(control)) break;
+    }
+  }
+
+  private editKey(edit: Edit, key: TuiKey): void {
+    const field = edit.field;
+    if (key.name === 'escape') {
+      field.text = edit.before;
+      this.edit = undefined;
       return;
     }
-    const count = form.fields.length + 1;
-    if (key.name === 'tab' || key.name === 'up' || key.name === 'down') {
-      const back = key.name === 'up' || key.shift;
-      this.focusField((form.focus + (back ? -1 : 1) + count) % count);
+    if (key.name === 'tab' || key.name === 'enter') {
+      this.edit = undefined;
+      this.moveAcross(key.shift ? -1 : 1, true);
       return;
     }
-    if (key.name === 'enter') {
-      if (form.focus < form.fields.length) this.focusField(form.focus + 1);
-      else if (form.control.node.effect === 'destroy') form.confirm = true;
-      else return this.submit(form.control, form.fields);
-      return;
-    }
-    const field = form.fields[form.focus];
-    if (!field) return;
     if (field.choices.length) {
       if (key.name === 'left' || key.name === 'right' || key.text === ' ') {
         const choices = [...(field.required ? [] : ['']), ...field.choices.map(display)];
-        const index = choices.indexOf(field.text);
-        field.text = choices[(index + (key.name === 'left' ? -1 : 1) + choices.length) % choices.length]!;
+        const i = choices.indexOf(field.text) + (key.name === 'left' ? -1 : 1);
+        field.text = choices[(i + choices.length) % choices.length]!;
       }
       return;
     }
     const chars = Array.from(field.text);
-    if (key.name === 'left') form.cursor = Math.max(0, form.cursor - 1);
-    else if (key.name === 'right') form.cursor = Math.min(chars.length, form.cursor + 1);
-    else if (key.name === 'home') form.cursor = 0;
-    else if (key.name === 'end') form.cursor = chars.length;
-    else if (key.name === 'backspace' && form.cursor) chars.splice(--form.cursor, 1);
-    else if (key.name === 'delete') chars.splice(form.cursor, 1);
+    if (key.name === 'left') edit.cursor = Math.max(0, edit.cursor - 1);
+    else if (key.name === 'right') edit.cursor = Math.min(chars.length, edit.cursor + 1);
+    else if (key.name === 'home') edit.cursor = 0;
+    else if (key.name === 'end') edit.cursor = chars.length;
+    else if (key.name === 'backspace' && edit.cursor) chars.splice(--edit.cursor, 1);
+    else if (key.name === 'delete') chars.splice(edit.cursor, 1);
     else if (key.text) {
-      if (form.replace) { chars.length = 0; form.cursor = 0; }
+      if (edit.replace) { chars.length = 0; edit.cursor = 0; }
       const typed = Array.from(clean(key.text));
-      chars.splice(form.cursor, 0, ...typed); form.cursor += typed.length;
+      chars.splice(edit.cursor, 0, ...typed);
+      edit.cursor += typed.length;
     } else return;
-    field.text = chars.join(''); form.replace = false;
+    field.text = chars.join('');
+    edit.replace = false;
   }
 
   async key(key: TuiKey): Promise<void> {
-    if (!this.running || this.busy) return;
+    if (!this.running) return;
+    if (this.busy) {
+      if (key.name === 'enter' && this.repeating && id(this.selected) === id(this.repeating.control)) this.repeating.remaining++;
+      return;
+    }
     this.busy = true;
     try {
       this.follow = true;
       if (this.location !== undefined) {
         if (key.name === 'enter' && this.location.startsWith('/')) await this.open(this.location, true);
         else if (key.name === 'escape') this.location = undefined;
-        else if (key.name === 'backspace') this.location = Array.from(this.location).slice(0,-1).join('');
+        else if (key.name === 'backspace') this.location = Array.from(this.location).slice(0, -1).join('');
         else if (key.text) this.location += clean(key.text);
-      } else if (this.form) {
-        const submitted = this.formKey(this.form, key);
-        if (submitted) await submitted;
-      }
-      else if (key.text === 'q') this.close();
+      } else if (this.edit) {
+        this.editKey(this.edit, key);
+      } else if (key.text === 'H' || (this.help && key.name === 'escape')) {
+        this.help = !this.help;
+        this.offset = 0;
+      } else if (key.name === 'pageup' || key.name === 'pagedown') {
+        this.follow = false;
+        this.offset += this.pageSize * (key.name === 'pageup' ? -1 : 1);
+      } else if (this.help) {
+        return;
+      } else if (this.confirming) {
+        if (key.text?.toLowerCase() === 'y' && this.selected) {
+          this.confirming = false;
+          await this.submit(this.selected);
+        } else if (key.text?.toLowerCase() === 'n' || key.name === 'escape' || key.name === 'enter') this.confirming = false;
+      } else if (key.text === 'q') this.close();
       else if (key.text === 'o') this.location = '/';
       else if (key.name === 'escape' && this.history.length) await this.open(this.history.pop()!);
-      else if (key.name === 'pageup' || key.name === 'pagedown') {
-        this.follow = false; this.offset += this.pageSize * (key.name === 'pageup' ? -1 : 1);
-      } else if (key.name === 'up' || key.name === 'down' || key.name === 'tab') {
-        const controls = this.controls();
-        const delta = key.name === 'up' || key.shift ? -1 : 1;
-        if (controls.length) this.selected = controls[(controls.indexOf(this.selected!) + delta + controls.length) % controls.length];
+      else if (key.name === 'up' || key.name === 'down' || key.text === 'j' || key.text === 'k') {
+        this.moveRow(key.name === 'up' || key.text === 'k' ? -1 : 1);
+        this.message = '';
+      } else if (key.name === 'tab' || key.name === 'left' || key.name === 'right' || key.text === 'h' || key.text === 'l') {
+        const back = key.name === 'left' || key.text === 'h' || key.shift;
+        this.moveAcross(back ? -1 : 1, key.name === 'tab');
         this.message = '';
       } else if (key.name === 'enter' && this.selected) {
-        const control = this.selected;
         this.message = '';
-        if (control.node.$ === 'link' && typeof control.node.to === 'string') await this.open(control.node.to, true);
-        else {
-          const fields = fieldsOf(control.node);
-          if (fields.length || control.node.effect === 'destroy') {
-            this.form = { control, fields, focus: 0, cursor: 0, replace: true, confirm: !fields.length };
-            this.focusField(0);
-          } else await this.submit(control, []);
-        }
+        const pending = this.activate(this.selected);
+        if (pending) await pending;
       }
     } catch (error) { this.message = error instanceof Error ? error.message : String(error); }
-    finally { this.busy = false; if (this.running) this.redraw(); }
+    finally { this.repeating = undefined; this.busy = false; if (this.running) this.redraw(); }
   }
 
-  /** Plain text rows, cropped to the viewport, with the focused control kept in view. */
+  /** Wrap controls as a row and keep the focused field or button in the viewport. */
   frame(height: number, width: number): string[] {
-    const out: string[] = [];
+    const lines: string[] = [];
     let focus = 0;
-    const add = (text: string, selected = false) => {
-      if (selected) focus = out.length;
-      const chars = Array.from((selected ? '› ' : '  ') + clean(text));
-      for (let i = 0; i < chars.length; i += Math.max(1, width)) out.push(chars.slice(i, i + Math.max(1, width)).join(''));
-    };
-    for (const row of this.rows) add(row.text, !!this.selected && !this.form && row.control === this.selected);
-    const form = this.form;
-    if (form) {
-      add(''); add(form.control.label);
-      if (form.confirm) add('This cannot be undone. Confirm? [y/N]', true);
-      else {
-        form.fields.forEach((f, i) => {
-          const selected = i === form.focus;
-          const chars = Array.from(f.text);
-          if (selected && !f.choices.length) chars.splice(form.cursor, 0, '│');
-          add(f.label + (f.required ? ' *' : '') + '  ' + (f.choices.length ? '‹ ' + f.text + ' ›' : '[' + chars.join('') + ']'), selected);
+    const columns = Math.max(1, width);
+    function line(text: string): void {
+      const chars = Array.from(clean(text));
+      if (!chars.length) lines.push('');
+      for (let i = 0; i < chars.length; i += columns) lines.push(chars.slice(i, i + columns).join(''));
+    }
+    if (this.help) {
+      for (const text of [
+        'Tab / Shift+Tab   Next / previous field, button or link',
+        '↓ j / ↑ k         Next / previous row',
+        '← h / → l         Move within a row',
+        'Enter             Edit a field, open a link or press a button',
+        'While editing     Type text or use ←/→ for choices',
+        'Enter / Tab       Keep the edit and move on',
+        'Esc               Cancel the edit or go back',
+        'Page Up / Down    Scroll',
+        'o                 Open an address',
+        'q                 Quit',
+        'H / Esc           Close help',
+      ]) line(text);
+    } else {
+      for (const row of this.rows) {
+        const control = row.control;
+        if (!control) { line('  ' + row.text); continue; }
+        const indent = '  ' + control.indent;
+        let current = indent;
+        const part = (text: string, col: number, caret = 0) => {
+          const active = control === this.selected && col === this.column;
+          const token = (active ? '› ' : '') + text;
+          if (current !== indent && Array.from(current + '  ' + token).length > columns) {
+            line(current);
+            current = indent;
+          }
+          if (current !== indent) current += '  ';
+          if (active) focus = lines.length + Math.floor((Array.from(current).length + caret) / columns);
+          current += token;
+        };
+        control.fields.forEach((field, col) => {
+          const label = field.label + (field.required ? ' * ' : ' ');
+          const chars = Array.from(field.text);
+          const editor = this.edit?.field === field && !field.choices.length ? this.edit : undefined;
+          if (editor) chars.splice(editor.cursor, 0, '│');
+          const value = field.choices.length ? '‹' + field.text + '›' : '[' + chars.join('') + ']';
+          part(label + value, col, editor ? Array.from(label).length + 3 + editor.cursor : 0);
         });
-        add('[ ' + form.control.label + ' ]', form.focus === form.fields.length);
+        part(row.text, -1);
+        line(current);
+      }
+      if (this.confirming || this.location !== undefined) {
+        focus = lines.length;
+        line(this.confirming ? 'This cannot be undone. Confirm? [y/N]' : 'Open address  [' + this.location + '│]');
       }
     }
-    if (this.location !== undefined) add('Open address  [' + this.location + '│]', true);
-    const help = this.location !== undefined ? 'Enter open · Esc cancel' : form ? (form.confirm ? 'Y confirm · N cancel' : 'Tab/Shift+Tab fields · ←/→ choices · Enter next/submit · Esc cancel')
-      : '↑/↓ select · Enter open/run · Esc back · PgUp/PgDn scroll · o address · q quit';
     this.pageSize = Math.max(1, height - 3);
     if (this.follow) this.offset = Math.min(focus, Math.max(this.offset, focus - this.pageSize + 1));
-    this.offset = Math.min(Math.max(0, this.offset), Math.max(0, out.length - this.pageSize));
-    return [clean(this.address || 'Open a scene'), ...out.slice(this.offset, this.offset + this.pageSize), clean(this.message), help];
+    this.offset = Math.min(Math.max(0, this.offset), Math.max(0, lines.length - this.pageSize));
+    return [this.help ? 'Help' : clean(this.address || 'Open a scene'), ...lines.slice(this.offset, this.offset + this.pageSize),
+      this.help ? '' : clean(this.message), 'H Help'];
   }
 }

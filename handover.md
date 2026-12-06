@@ -46,7 +46,7 @@ These come from the author's own instructions, which a fresh agent does not see 
 - **Verify before claiming;** say plainly what was not verified. Stop every server you start, by its process ID; never
   `pkill` a pattern that can match the author's processes or your own shell.
 - **Commit after each piece of work.** Never commit the author's own uncommitted files or experiments.
-- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 28). A decision the author makes that
+- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 29). A decision the author makes that
   reverses or settles one goes there.
 
 ## 3. Vili
@@ -158,7 +158,7 @@ await app.serve(url, binding, {limit, context: request => …})   // {url, swagg
   their input schema), links, `talk`, `card`, `field`, `image`; `off` and refusals with `issues` shown. It patches its
   element in place and listens on it alone (`data-act`, `data-set`, `data-to`). `mount(element, app, context,
   {renderers, scenes})` follows the hash and rereads on focus. `web/libretto.css` keys on `data-kind`.
-- **TUI** (`terminal/tui.ts`, `node/tui.ts`, `libretto <target> engage tui`): arrows select links and actions. Enter opens a link or an action form. Tab moves between fields and submit, Esc cancels, and destructive actions ask for confirmation. HTTP scenes refresh every second; typing survives changes to other parts of the scene.
+- **TUI** (`terminal/tui.ts`, `node/tui.ts`, `libretto <target> engage tui`): action fields sit beside their button. Tab visits each control, arrows or `hjkl` navigate, Enter edits or activates, and `H` opens help. Each action keeps its values for the session. Destructive actions ask for confirmation. HTTP scenes refresh every second; typing survives changes to other parts of the scene.
 - **CLI** (`terminal/`, `@viliai/libretto/terminal`; `node/terminal.ts`; `libretto <target> engage cli`):
   each action printed where the tree has it as the `/` command that takes it; a list's row actions once under it,
   after a blank line, as `For any row, by its number or id:`; links with their command; a talk by speaker. The session

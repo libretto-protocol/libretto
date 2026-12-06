@@ -60,6 +60,8 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
 
 28. **Two terminal presenters.** Interactive engagement opens the keyboard-driven TUI. Piped engagement uses the slash-command CLI, also available as `engage cli` or `engage terminal`. Both read scenes and take actions over the existing protocol, including over SSH with a terminal allocated.
 
+29. **Presenter input memory.** The TUI shows action fields inline. Each action remembers its own arguments at its concrete scene address for the terminal session, or for the browser session when served as HTML. Increment and Decrement can therefore use different steps. The TUI keeps its button focused after a successful action. Tab visits all controls in order, arrows or `hjkl` move by row and column, and uppercase `H` opens help.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.
