@@ -77,9 +77,9 @@ ol.log:empty::before { content: "Nothing yet. Do something through any door abov
 pre.code { margin: 0; padding: 14px; background: #15171c; color: #dfe3ea; border: 1px solid #262a33; border-radius: 8px; font: 13px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow: auto; max-height: 480px; }
 pre.code .kw { color: #c792ea; } pre.code .s { color: #b9e39b; } pre.code .n { color: #f78c6c; } pre.code .c { color: #8b93a3; font-style: italic; } pre.code .fn { color: #82aaff; }
 
-/* A door: what it shows on the left, its code on the right, three fifths to two as the explainer's columns are. */
+/* A door shows the preview on the left and its code on the right. */
 .door[role="tabpanel"] { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
-.door-pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
+.door-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
 .door-pair[hidden] { display: none; }
 .door.web { grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .ladder { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
