@@ -15,6 +15,13 @@ function keyboard<Context>(element: HTMLElement, app: SessionApp<Context>, conte
   help.className = 'line';
   element.append(screen, help);
 
+  const highlight = (before: string, selected: string, after: string) => {
+    const mark = document.createElement('mark');
+    mark.textContent = selected;
+    const line = document.createDocumentFragment();
+    line.append(before, mark, after);
+    return line;
+  };
   const draw = () => {
     if (!tui.running) {
       screen.textContent = 'Session closed.';
@@ -25,9 +32,9 @@ function keyboard<Context>(element: HTMLElement, app: SessionApp<Context>, conte
     const width = screen.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
     const height = screen.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
     const lines = tui.frame(Math.max(4, Math.floor(height / parseFloat(style.lineHeight))),
-      Math.max(12, Math.floor(width / (parseFloat(style.fontSize) * 0.61))));
-    help.textContent = lines.pop() ?? '';
-    screen.textContent = lines.join('\n');
+      Math.max(12, Math.floor(width / (parseFloat(style.fontSize) * 0.61))), highlight);
+    help.replaceChildren(lines.pop() ?? '');
+    screen.replaceChildren(...lines.flatMap((line, index) => index ? ['\n', line] : [line]));
   };
   const tui = new Tui(app, context, draw);
   const resize = new ResizeObserver(draw);

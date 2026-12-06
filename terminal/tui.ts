@@ -320,15 +320,22 @@ export class Tui<Context> {
     finally { this.repeating = undefined; this.busy = false; if (this.running) this.redraw(); }
   }
 
-  /** Wrap controls as a row and keep the focused field or button in the viewport. */
-  frame(height: number, width: number): string[] {
-    const lines: string[] = [];
+  /** The focused slice of each visible control line can be styled without changing its width. */
+  frame<T = string>(height: number, width: number, highlight?: (before: string, selected: string, after: string) => T): (string | T)[] {
+    const lines: (string | T)[] = [];
     let focus = 0;
     const columns = Math.max(1, width);
-    function line(text: string): void {
+    function line(text: string, selection?: { start: number; end: number }): void {
       const chars = Array.from(clean(text));
       if (!chars.length) lines.push('');
-      for (let i = 0; i < chars.length; i += columns) lines.push(chars.slice(i, i + columns).join(''));
+      for (let i = 0; i < chars.length; i += columns) {
+        const end = Math.min(i + columns, chars.length);
+        if (highlight && selection && selection.start < end && selection.end > i) {
+          const from = Math.max(i, selection.start);
+          const to = Math.min(end, selection.end);
+          lines.push(highlight(chars.slice(i, from).join(''), chars.slice(from, to).join(''), chars.slice(to, end).join('')));
+        } else lines.push(chars.slice(i, end).join(''));
+      }
     }
     if (this.help) {
       for (const text of [
@@ -351,16 +358,20 @@ export class Tui<Context> {
         if (!control) { line('  ' + row.text); continue; }
         const indent = '  ' + control.indent;
         let current = indent;
+        let selection: { start: number; end: number } | undefined;
         const part = (text: string, col: number, caret = 0) => {
-          const active = control === this.selected && col === this.column;
-          const token = (active ? '› ' : '') + text;
-          if (current !== indent && Array.from(current + '  ' + token).length > columns) {
-            line(current);
+          if (current !== indent && Array.from(current + '  ' + text).length > columns) {
+            line(current, selection);
             current = indent;
+            selection = undefined;
           }
           if (current !== indent) current += '  ';
-          if (active) focus = lines.length + Math.floor((Array.from(current).length + caret) / columns);
-          current += token;
+          if (control === this.selected && col === this.column && !this.confirming && this.location === undefined) {
+            const start = Array.from(current).length;
+            selection = { start, end: start + Array.from(text).length };
+            focus = lines.length + Math.floor((start + caret) / columns);
+          }
+          current += text;
         };
         control.fields.forEach((field, col) => {
           const label = field.label + (field.required ? ' * ' : ' ');
@@ -368,20 +379,22 @@ export class Tui<Context> {
           const editor = this.edit?.field === field && !field.choices.length ? this.edit : undefined;
           if (editor) chars.splice(editor.cursor, 0, '│');
           const value = field.choices.length ? '‹' + field.text + '›' : '[' + chars.join('') + ']';
-          part(label + value, col, editor ? Array.from(label).length + 3 + editor.cursor : 0);
+          part(label + value, col, editor ? Array.from(label).length + 1 + editor.cursor : 0);
         });
         part(row.text, -1);
-        line(current);
+        line(current, selection);
       }
       if (this.confirming || this.location !== undefined) {
         focus = lines.length;
-        line(this.confirming ? 'This cannot be undone. Confirm? [y/N]' : 'Open address  [' + this.location + '│]');
+        const prompt = this.confirming ? 'This cannot be undone. Confirm? [y/N]' : 'Open address  [' + this.location + '│]';
+        line(prompt, { start: 0, end: Array.from(prompt).length });
       }
     }
-    this.pageSize = Math.max(1, height - 3);
+    const status = height > 4 ? [this.help ? '' : clean(this.message)] : [];
+    this.pageSize = Math.max(1, height - 3 - status.length);
     if (this.follow) this.offset = Math.min(focus, Math.max(this.offset, focus - this.pageSize + 1));
     this.offset = Math.min(Math.max(0, this.offset), Math.max(0, lines.length - this.pageSize));
-    return [this.help ? 'Help' : clean(this.address || 'Open a scene'), ...lines.slice(this.offset, this.offset + this.pageSize),
-      this.help ? '' : clean(this.message), 'H Help'];
+    return [this.help ? 'Help' : clean(this.address || 'Open a scene'), '', ...lines.slice(this.offset, this.offset + this.pageSize),
+      ...status, 'H Help'];
   }
 }

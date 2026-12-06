@@ -7,12 +7,16 @@ export async function runTui<Context>(app: SessionApp<Context>, context: Context
   const { stdin, stdout } = process;
   if (!stdin.isTTY || !stdout.isTTY) throw new Error('The TUI needs an interactive terminal. Use engage cli for piped input.');
   const raw = stdin.isRaw;
+  const color = process.env.NO_COLOR === undefined && stdout.hasColors();
+  const on = color ? (stdout.hasColors(256) ? '\x1b[48;5;237;38;5;255m' : '\x1b[100;97m') : '\x1b[4m';
+  const off = color ? '\x1b[39;49m' : '\x1b[24m';
+  const highlight = (before: string, selected: string, after: string) => before + on + selected + off + after;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let finished!: () => void;
   const done = new Promise<void>(resolve => { finished = resolve; });
   const draw = () => {
     if (!tui.running) { finished(); return; }
-    const frame = tui.frame(stdout.rows || 24, stdout.columns || 80);
+    const frame = tui.frame(stdout.rows || 24, stdout.columns || 80, highlight);
     stdout.write('\x1b[H' + frame.map(line => '\x1b[2K' + line).join('\r\n') + '\x1b[J');
   };
   const tui = new Tui(app, context, draw);
