@@ -44,7 +44,7 @@ export type HTTPHandler<Context> = (context: Context, request: HTTPRequest) => P
  */
 export type RestHandler<Context> = HTTPHandler<Context> & {
   readonly swagger?: string;
-  readonly openapi?: string;
+  readonly openapi: string;
   /**
    * The app's OpenAPI document, each path under the handler's path: its paths are ready to stand beside a server's own
    * in that server's document.
@@ -54,8 +54,7 @@ export type RestHandler<Context> = HTTPHandler<Context> & {
 
 export type RestOptions = {
   /**
-   * `true`: the scenes' OpenAPI document is served at `/.libretto/openapi.json`, made from their shapes, and Swagger UI
-   * for it at `/.libretto/api`. A template with no tree shape still has a `GET`.
+   * Serve Swagger UI at `/.libretto/api`. The document is always available at `/.libretto/openapi.json`.
    */
   readonly swagger?: boolean;
   /** The document's title and version. */
@@ -84,10 +83,13 @@ export const swaggerUI = (document: string, base = ''): string => `<!doctype htm
 <div id="swagger"></div>
 <script src="${SWAGGER}/swagger-ui-bundle.js"></script>
 <script>
-fetch(${JSON.stringify(document)}).then(response => response.json()).then(spec => {
-  spec.servers = [{ url: location.origin + ${JSON.stringify(base)} }];
-  SwaggerUIBundle({ spec, dom_id: '#swagger', tryItOutEnabled: true, displayRequestDuration: true, defaultModelsExpandDepth: 0 });
-});
+fetch(${JSON.stringify(document).replace(/</g, '\\u003c')}).then(response => {
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  return response.json();
+}).then(spec => {
+  spec.servers = [{ url: location.origin + ${JSON.stringify(base).replace(/</g, '\\u003c')} }];
+  SwaggerUIBundle({ spec, validatorUrl: null, dom_id: '#swagger', tryItOutEnabled: true, displayRequestDuration: true, defaultModelsExpandDepth: 0 });
+}).catch(error => { document.getElementById('swagger').textContent = 'Could not open the API document. ' + error.message; });
 </script>
 </body>
 </html>
@@ -163,7 +165,7 @@ export function restHandler<Context>(protocol: Protocol<Context>, options: RestO
     if (base !== '' && full !== base && !full.startsWith(`${base}/`)) return undefined;
     const path = full.slice(base.length) === '' ? '/' : full.slice(base.length);
 
-    if (options.swagger === true && method === 'GET' && path === OPENAPI) {
+    if (method === 'GET' && path === OPENAPI) {
       const document = toOpenAPI(await protocol.shape(), options.info);
       return [200, { 'content-type': JSON_TYPE }, JSON.stringify(base === '' ? document : { ...document, servers: [{ url: base }] }, null, 2)];
     }
@@ -215,6 +217,7 @@ export function restHandler<Context>(protocol: Protocol<Context>, options: RestO
   };
   return Object.assign(handle, {
     document: async () => toOpenAPI(await protocol.shape(), { ...options.info, ...(base === '' ? {} : { base }) }),
-    ...(options.swagger === true ? { swagger: `${base}${SWAGGER_PAGE}`, openapi: `${base}${OPENAPI}` } : {}),
+    openapi: base + OPENAPI,
+    ...(options.swagger === true ? { swagger: base + SWAGGER_PAGE } : {}),
   });
 }

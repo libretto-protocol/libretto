@@ -16,6 +16,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { isTemplate, type AddressParams } from '../src/addresses.ts';
 import { listenPlace, transportOf, type Transport } from './target.ts';
+import { engageRest } from './rest-shell.ts';
 import { inspectMcp } from './inspector.ts';
 import { unreadableOf, type MessageBinding } from '../src/bindings.ts';
 import type { Peer } from '../src/mcp.ts';
@@ -66,6 +67,8 @@ Engage
   messages           the requests as JSON, one per line
   terminal (default) each scene a page, its actions / commands
                      where the tree has them
+  rest               HTTP shell and local Swagger UI for a module
+                     or a REST mount (HTTP or Unix socket)
   mcp                opens MCP Inspector for a local module,
                      HTTP endpoint or stdio program. The first
                      launch downloads Inspector through npm.
@@ -211,7 +214,7 @@ const where = (target: Target): string => target.kind === 'module' ? relative(pr
 
 const reached = targetOf(take());
 const action = take();
-let mode: 'objects' | 'protocol' | 'messages' | 'terminal' | undefined;
+let mode: 'rest' | 'objects' | 'protocol' | 'messages' | 'terminal' | undefined;
 const served: Target[] = [];
 function inspectorArgs(target: Target): string[] {
   if (options.limit || options.swagger) return fail('--limit and --swagger apply when serving HTTP.');
@@ -240,11 +243,11 @@ function inspectorArgs(target: Target): string[] {
 }
 
 if (action === undefined || action === 'engage') {
-  const defaultMode = reached.kind === 'binding' && reached.binding === 'mcp' ? 'mcp' : 'terminal';
+  const defaultMode = reached.kind === 'binding' && reached.binding !== 'messages' ? reached.binding : 'terminal';
   const given = (action === 'engage' ? take() : undefined) ?? defaultMode;
   if (take() !== undefined) fail('engage takes one mode.');
   if (given === 'mcp') process.exit(await inspectMcp(inspectorArgs(reached)).catch(error => fail(sentenceOf(error))));
-  if (!['objects', 'protocol', 'messages', 'terminal'].includes(given)) fail(`Unknown engage mode: ${given}.`);
+  if (!['rest', 'objects', 'protocol', 'messages', 'terminal'].includes(given)) fail(`Unknown engage mode: ${given}.`);
   mode = given as typeof mode;
 } else if (action === 'serve') {
   for (let word = take(); word !== undefined; word = take()) served.push(targetOf(word, true));
@@ -252,7 +255,8 @@ if (action === undefined || action === 'engage') {
 } else fail(`${action} is no action: engage and serve are.`);
 
 if (reached.kind === 'binding') {
-  if (reached.binding !== 'messages') fail(`Only messages can reach an app: ${reached.binding} serves one.`);
+  if (mode === 'rest' && (reached.binding === 'mcp' || reached.transport.kind === 'stdio')) fail('Give the REST shell an HTTP mount or an app module.');
+  if (mode !== 'rest' && reached.binding !== 'messages') fail(`Only messages can reach an app: ${reached.binding} serves one.`);
   if (reached.transport.kind === 'stdio' && reached.transport.command.length === 0) fail('stdio:// alone is this process\'s own: reach an app a program serves as stdio://node server.js/.');
   if (options.watch) fail('--watch reloads an app module, and this app is not one.');
 }
@@ -287,17 +291,23 @@ if (options.context !== undefined) {
   } else fail(`--context takes key=value pairs, JSON or a context module.`);
 }
 // One context for what has no request: engaging, and serving on stdio.
-const context: unknown = mode !== undefined || served.some(each => each.kind === 'binding' && each.transport.kind === 'stdio')
+const context: unknown = (mode !== undefined && mode !== 'rest') || served.some(each => each.kind === 'binding' && each.transport.kind === 'stdio')
   ? await Promise.resolve().then(() => contextOf()).catch(error => fail(`The context could not be made with no request: ${sentenceOf(error)}`))
   : undefined;
 const limit = options.limit === undefined ? LIMIT : Number(options.limit);
 if (!Number.isInteger(limit) || limit <= 0) fail(`--limit is a number of bytes: not ${options.limit}.`);
-if (options.swagger && !served.some(each => each.kind === 'binding' && each.binding === 'rest')) fail('--swagger serves Swagger UI beside rest, and none is served.');
+if (options.swagger && mode !== 'rest' && !served.some(each => each.kind === 'binding' && each.binding === 'rest')) fail('--swagger serves Swagger UI beside rest, and none is served.');
 const headers: { [name: string]: string } = {};
 for (const each of options.headers) {
   const colon = each.indexOf(':');
   if (colon <= 0) fail(`--header is a name and a value, such as 'authorization: Ada': not ${each}.`);
   headers[each.slice(0, colon).trim().toLowerCase()] = each.slice(colon + 1).trim();
+}
+
+if (mode === 'rest' && reached.kind === 'binding' && reached.transport.kind !== 'stdio') {
+  if (options.context !== undefined) fail('Set the context when serving the app, or use --header to reach it.');
+  await engageRest(reached.transport, headers, limit).catch(error => fail(sentenceOf(error)));
+  process.exit(0);
 }
 
 // ---- The app --------------------------------------------------------------------------------------------------------
@@ -516,7 +526,13 @@ async function engageMessages(): Promise<void> {
   lines.prompt();
 }
 
-if (mode === 'terminal') {
+if (mode === 'rest') {
+  let handle = app.handler(rest());
+  swaps.push(() => { handle = app.handler(rest()); });
+  try { await engageRest(async (_, req) => handle(await contextOf(req), req), headers, limit); }
+  finally { await app.close(); }
+  process.exit(0);
+} else if (mode === 'terminal') {
   // The page says what it is, and :help what can be typed: no greeting.
   const binding = { app };
   swaps.push(() => { binding.app = app; });

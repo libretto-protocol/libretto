@@ -80,7 +80,27 @@ A server decides a request's seat from its credentials: a token in `Authorizatio
 ## 6. The OpenAPI document
 
 A server MAY describe the binding in an OpenAPI document (3.1), made from the scenes' shapes (spec 6.9) and from nothing else, so that it shows every reader the same: a `GET` for each listed scene, with its tree's schema; a `POST` for each action, with its arguments' schema, its value's schema, its refusals by status, and its `effect` as `x-effect`. A template supplies required path parameters to its `GET` and action operations. Where its
-tree shape is unknown, the `GET` can still describe the address and its parameters. The reference library serves it at `/.libretto/openapi.json` and Swagger UI for it at `/.libretto/api`, under the binding's path, where it is asked to; no scene's address may then start with `/.libretto`.
+tree shape is unknown, the `GET` can still describe the address and its parameters. The reference library serves it at `/.libretto/openapi.json` under the binding's path. The `swagger` option also serves Swagger UI at `/.libretto/api`. The prefix `/.libretto` is reserved.
+
+### The HTTP shell
+
+Run `libretto examples/counter/app.ts engage rest --context userName=Reader` for a local module, or
+`libretto localhost:8791/rest engage rest` for an existing REST mount. Both print a local Swagger UI URL.
+Swagger and the shell use the same app and the headers given with `--header`. Swagger UI loads its assets from a CDN.
+For a remote app the UI reads the mount's `/.libretto/openapi.json`.
+
+Enter a request line and any headers. A blank line ends the headers. For a POST, type the JSON body and a final blank line.
+This request increases Counter by two.
+
+```http
+POST /counterOne/increment
+Content-Type: application/json
+
+{"step":2}
+
+```
+
+Follow it with `GET /counterOne` and a blank line to read the new count. Type `:quit` to close the session.
 
 ## 7. Not yet
 

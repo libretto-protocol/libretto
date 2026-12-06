@@ -5,7 +5,7 @@ that is done leaves it; the history says when.
 
 ## Next, in this order
 
-1. **CLI and server bindings:** REST engagement with an HTTP shell and Swagger UI, then HTML with native forms and custom presenters.
+1. **CLI and server bindings:** HTML with native forms and custom presenters.
 
    **The showcase:** connect the terminal under
    Sys Admins, Messages, Protocol, Objects and HTTP under Programs, and MCP tools under Models. MCP App and WebMCP
