@@ -55,7 +55,7 @@ function Receipt({scene, open}) {
         }
     }
 
-    return <article className="receipt">
+    return <article className="receipt" data-narrow={scene.desk.narrow || undefined}>
         <div className="receipt-main">
             <nav>
                 <button onClick={() => open(scene.customer)}>

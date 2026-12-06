@@ -36,7 +36,7 @@ An HTTP-only session cookie with `SameSite=Lax` identifies the browser at this m
 
 ## Talks
 
-A talk shares a row with its sibling members. Talks in the same group share a pane with a tab for each. Narrow pages stack the two panes. Tabs work with JavaScript disabled.
+A talk appears in scene order. A `sidebar` reserves an edge for its content (spec 7.6). Server-rendered pages use the default web presenter's layout and sizing with JavaScript disabled.
 
 Submitting a talk's `say` form clears its message and redirects to a GET with the talk path in the `talk` query parameter. While a line there is being written, the handler briefly waits for it to finish. A longer reply gets a waiting page that refreshes the GET until the full reply is available. The page also links directly back to the scene.
 

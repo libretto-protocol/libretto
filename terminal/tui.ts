@@ -10,9 +10,9 @@ import { valueOf } from './text.ts';
 
 export type CollapseMode = 'groups' | 'lists' | 'all';
 type Control = { folded?: boolean; path: Path; node: JsonGroup; label: string; indent: string; fields: Field[] };
-type Row = { tone?: Tone; styledLength?: number; text: string; path?: Path; control?: Control; talk?: Tab; menu?: Menu; across?: Row[][] };
+type Row = { tone?: Tone; styledLength?: number; text: string; path?: Path; control?: Control; talk?: Tab; sidebar?: Sidebar; across?: Row[][] };
 type Tab = Talk & { extras: Row[]; composer: Control; pane: TalkPane };
-type Menu = { beside: boolean; after: boolean; content: Row[]; main: Row[] };
+type Sidebar = { narrow: boolean; beside: boolean; after: boolean; content: Row[]; main: Row[] };
 type Field = { checklist?: Choice[]; name: string; label: string; schema: JsonGroup; required: boolean; choices: readonly Json[]; text: string };
 type Edit = { field: Field; before: string; cursor: number; replace: boolean };
 export type TuiKey = { name: string; text?: string; shift?: boolean };
@@ -52,7 +52,7 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
       const members: Row[] = [];
       const visitMember = (child: Json, step: string | number) => {
         const childPath = [...path, step];
-        if (isObject(child) && child.$ === 'menu') {
+        if (isObject(child) && child.$ === 'sidebar') {
           const content: Row[] = [];
           const value = get(child, 'value') ?? null;
           const valuePath = [...childPath, 'value'];
@@ -67,11 +67,11 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
             else content.push({ text: '', across: items });
           } else visit(content, value, valuePath, String(step), 0);
           for (const key of keysOf(child)) {
-            if (!['value', 'beside', 'after'].includes(key)) visit(content, get(child, key)!, [...childPath, key], key, 0);
+            if (!['value', 'beside', 'after', 'narrow'].includes(key)) visit(content, get(child, key)!, [...childPath, key], key, 0);
           }
-          const menu: Menu = { beside: child.beside === true, after: child.after === true, content, main: [] };
-          main.push({ text: '', path: childPath, menu });
-          main = menu.main;
+          const sidebar: Sidebar = { narrow: child.narrow === true, beside: child.beside === true, after: child.after === true, content, main: [] };
+          main.push({ text: '', path: childPath, sidebar });
+          main = sidebar.main;
         } else {
           if (members.length && (!path.length || isList(node))) members.push({ text: '' });
           visit(members, child, childPath, String(step), depth + Number(!!label || isList(node)));
@@ -253,7 +253,7 @@ export class Tui<Context> {
 
   private controls(): Control[] {
     const collect = (rows: Row[]): Control[] => rows.flatMap(row => {
-      if (row.menu) return (row.menu.after ? [row.menu.main, row.menu.content] : [row.menu.content, row.menu.main]).flatMap(collect);
+      if (row.sidebar) return (row.sidebar.after ? [row.sidebar.main, row.sidebar.content] : [row.sidebar.content, row.sidebar.main]).flatMap(collect);
       if (row.across) return row.across.flatMap(collect);
       if (row.talk) return [row.talk.composer];
       return row.control ? [row.control] : [];
@@ -503,7 +503,7 @@ export class Tui<Context> {
     finally { this.repeating = undefined; this.busy = false; if (this.running) this.redraw(); }
   }
 
-  /** Menus divide the available region in scene order. Selection ranges are merged before terminal colours are applied. */
+  /** Sidebars divide the available region in scene order. Selection ranges are merged before terminal colours are applied. */
   frame<T = string>(height: number, width: number, highlight?: (before: string, selected: string, after: string) => T,
     paint?: (line: Line) => T): (string | T)[] {
     if (height <= 3) return ['', clean(this.address), 'H Help'].slice(3 - Math.max(0, height));
@@ -636,21 +636,21 @@ export class Tui<Context> {
       const out: Line[] = [];
       for (const row of group) {
         const start = out.length;
-        if (row.menu) {
-          const { beside, after, content, main } = row.menu;
+        if (row.sidebar) {
+          const { beside, after, content, main } = row.sidebar;
           const side = beside && size >= 7;
-          const menuWidth = side ? Math.max(1, Math.floor((size - 3) * .4)) : size;
+          const sidebarWidth = side ? Math.max(1, Math.floor((size - 3) * (row.sidebar.narrow ? .2 : .4))) : size;
           const talk = side && content.length === 1 ? content[0]?.talk : undefined;
-          const menuLines = talk ? talkLines(talk, menuWidth, height) : rows(content, menuWidth, height);
-          const menuHeight = side ? height : Math.min(menuLines.length, Math.max(1, Math.floor(height / 2)));
+          const sidebarLines = talk ? talkLines(talk, sidebarWidth, height) : rows(content, sidebarWidth, height);
+          const sidebarHeight = side ? height : Math.min(sidebarLines.length, Math.max(1, Math.floor(height / 2)));
           const key = JSON.stringify(row.path);
-          const menu = viewport(menuLines, menuHeight, 'main:menu:' + key);
-          const bodyWidth = side ? size - menuWidth - 3 : size;
-          const bodyHeight = side ? height : Math.max(1, height - menuHeight);
+          const sidebar = viewport(sidebarLines, sidebarHeight, 'main:sidebar:' + key);
+          const bodyWidth = side ? size - sidebarWidth - 3 : size;
+          const bodyHeight = side ? height : Math.max(1, height - sidebarHeight);
           const body = viewport(rows(main, bodyWidth, bodyHeight), bodyHeight, 'main:body:' + key);
           if (after && !side) while (body.length < bodyHeight) body.push({ text: '' });
-          if (side) out.push(...(after ? joinPanes(body, menu, bodyWidth) : joinPanes(menu, body, menuWidth)));
-          else out.push(...(after ? [...body, ...menu] : [...menu, ...body]));
+          if (side) out.push(...(after ? joinPanes(body, sidebar, bodyWidth) : joinPanes(sidebar, body, sidebarWidth)));
+          else out.push(...(after ? [...body, ...sidebar] : [...sidebar, ...body]));
         } else if (row.across) {
           let band: Line[] = [];
           let used = 0;

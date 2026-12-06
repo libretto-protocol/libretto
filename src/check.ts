@@ -15,7 +15,7 @@ const NAME = /^\p{L}[\p{L}\p{N}_-]*$/u;
 export const isName = (key: string): boolean => NAME.test(key);
 
 /** The names this version defines for a part (spec section 7). */
-export const PARTS: readonly string[] = ['talk', 'card', 'field', 'image', 'link', 'menu'];
+export const PARTS: readonly string[] = ['talk', 'card', 'field', 'image', 'link', 'sidebar'];
 
 const ACTION = 1;
 const PART = 2;

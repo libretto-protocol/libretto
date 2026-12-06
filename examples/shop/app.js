@@ -1,7 +1,7 @@
 // A small shop: its orders, their customers and items, and a desk whose
 // replies are written word by word. The reader may pay and the clerk may
 // ship. The context says who is asking, {"seat": "clerk"} for the clerk.
-import {action, link, menu, refused, scene, talk} from '@viliai/libretto'
+import {action, link, sidebar, refused, scene, talk} from '@viliai/libretto'
 
 const
     PRICES = {'Tea, 250 g': 950, Teapot: 1900, Strainer: 450},
@@ -150,7 +150,7 @@ export const
                         order.items = order.items.filter(each => each !== item)
                     }, {description: 'Takes this item out.', off: closed}),
                 })),
-                desk: menu({value: desk, beside: true, after: true}),
+                desk: sidebar({value: desk, beside: true, after: true}),
                 add: action(({name, quantity = 1}) => {
                     order.items.push({id: 'n' + order.next++, name, quantity})
                 }, {title: 'Add an item', input: ADD, off: closed}),

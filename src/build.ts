@@ -124,13 +124,13 @@ export const card = (members: BuiltObject & { readonly id: string; readonly summ
 export const field = (members: BuiltObject & { readonly value: Built; readonly set: Action }): Named => new Named('field', members);
 export const image = (members: BuiltObject & { readonly description: string }): Named => new Named('image', members);
 
-/** A menu keeps its value in view on one edge of the scene (spec 7.6). */
-export const menu = (members: BuiltObject & { readonly value: Built; readonly beside?: boolean; readonly after?: boolean }): Named => {
-  if (members.value === undefined) throw new Error('A menu needs a value.');
-  for (const flag of ['beside', 'after'] as const) {
-    if (members[flag] !== undefined && typeof members[flag] !== 'boolean') throw new Error(`A menu's ${flag} is a boolean.`);
+/** A sidebar keeps its value in view on one edge of the scene (spec 7.6). */
+export const sidebar = (members: BuiltObject & { readonly value: Built; readonly beside?: boolean; readonly after?: boolean; readonly narrow?: boolean }): Named => {
+  if (members.value === undefined) throw new Error('A sidebar needs a value.');
+  for (const flag of ['beside', 'after', 'narrow'] as const) {
+    if (members[flag] !== undefined && typeof members[flag] !== 'boolean') throw new Error(`A sidebar's ${flag} is a boolean.`);
   }
-  return new Named('menu', members);
+  return new Named('sidebar', members);
 };
 
 /** What a link says of itself (spec 7.5): its words as a face shows them, and where it leads, as a sentence. */

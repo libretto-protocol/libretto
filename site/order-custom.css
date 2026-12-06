@@ -19,7 +19,8 @@
 .receipt button.danger { background: var(--stamp); color: #fff; border-color: var(--ink); }
 .receipt button:disabled { opacity: .4; box-shadow: none; cursor: not-allowed; }
 .receipt .muted { color: var(--faint); }
-.receipt { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); align-items: start; }
+.receipt { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+.receipt[data-narrow] { grid-template-columns: minmax(0, 4fr) minmax(0, 1fr); }
 .receipt-main { display: grid; gap: 14px; min-width: 0; }
 .receipt-desk { transform: rotate(.4deg); min-width: 0; border-inline-start: 2px dashed var(--rule); padding-inline-start: 12px; }
 .receipt-desk h3 { margin-top: 0; }

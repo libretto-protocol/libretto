@@ -92,8 +92,8 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
     const { forms, cookie } = memory.browser(req, base);
     const withCookie = (response: HTTPResponse): HTTPResponse => cookie
       ? [response[0], { ...response[1], 'set-cookie': cookie }, response[2]] : response;
-    const show = async (whole: Whole, sent?: Submission, selected?: Path): Promise<HTTPResponse> => {
-      const page = htmlPage(address, whole, href, sent, (path, schema) => recalled(forms, address, path, schema), selected);
+    const show = async (whole: Whole, sent?: Submission): Promise<HTTPResponse> => {
+      const page = htmlPage(address, whole, href, sent, (path, schema) => recalled(forms, address, path, schema));
       const presenter = options.presenters && Object.hasOwn(options.presenters, found.scene.name) ? options.presenters[found.scene.name] : undefined;
       const content = presenter ? await presenter(page) : page.render();
       return withCookie(document(sent ? statusOf(sent.refusal) : 200, found.scene.name,
@@ -109,7 +109,7 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
       const until = Date.now() + 2400;
       for (;;) {
         const talk = at(current.tree, path);
-        if (!isObject(talk) || talk.$ !== 'talk' || !linesOf(talk).some(line => line.status === 'writing')) return show(current, undefined, path);
+        if (!isObject(talk) || talk.$ !== 'talk' || !linesOf(talk).some(line => line.status === 'writing')) return show(current);
         if (Date.now() >= until) {
           const [status, headers, body] = document(200, 'Waiting for a reply', '<p>The reply is being written…</p><a href="' + escapeHTML(href(address)!) + '">Open scene</a>');
           return withCookie([status, { ...headers, refresh: '1' }, body]);

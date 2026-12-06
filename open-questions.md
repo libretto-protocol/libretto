@@ -74,6 +74,11 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     newline, a focusable Send button submits, and Ctrl+Enter also sends where distinguishable. In either mode a draft
     wraps and the field grows to a bounded height, then scrolls.
 
+32. **Sidebar placement and width** (6 December 2026). The named part in decision 30 is now `sidebar`.
+    Its optional `narrow` boolean requests a smaller side region. Across default presenters, a left or right
+    sidebar takes 40% of the available width after the divider, or 20% when narrow. Top and bottom bars size
+    to their content. The Shop receipt follows the same proportions.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.

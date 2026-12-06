@@ -1,5 +1,4 @@
 import { get, isList, isObject, keysOf, kindOf, partName, same } from '../src/json.ts';
-import { directTalks, type Talk } from '../src/talks.ts';
 import { at } from '../src/path.ts';
 import { argumentsOf, linkLabel, type Schema } from '../src/presenter.ts';
 import type { Json, JsonGroup, Path, Refusal, Whole } from '../src/types.ts';
@@ -82,7 +81,7 @@ function control(name: string, schema: Schema, required: boolean, value: Json | 
 }
 
 export function htmlPage(address: string, scene: Whole, href: (address: string) => string | undefined, sent?: Submission,
-  recall?: (path: Path, schema: Json | undefined) => JsonGroup | undefined, preferredTalk?: Path): HTMLPage {
+  recall?: (path: Path, schema: Json | undefined) => JsonGroup | undefined): HTMLPage {
   const note = (kind: string, text?: string) => text === undefined ? '' : '<small data-kind="' + kind + '">' + escapeHTML(text) + '</small>';
   function form(action: JsonGroup, path: Path, liveValue?: Json): string {
     const label = escapeHTML(stringOf(action.title) ?? String(path.at(-1) ?? ''));
@@ -103,13 +102,13 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
       '<fieldset' + (typeof action.off === 'string' ? ' disabled' : '') + '>' + (args.length ? '<legend>' + label + '</legend>' : '') + controls +
       '<button type="submit"' + attr('data-effect', stringOf(action.effect)) + '>' + label + '</button></fieldset>' + note('off', stringOf(action.off)) + '</form>';
   }
-  function list(items: readonly Json[], path: Path): string {
+  function list(items: readonly Json[], path: Path, inSidebar = false): string {
     const childPath = (row: Json, i: number): Path => [...path, isObject(row) && typeof row.id === 'string' ? row.id : i];
     const plain = (row: Json): row is JsonGroup => isObject(row) && kindOf(row) === 'group' && keysOf(row).every(k => {
       const item = get(row, k);
       return item === null || typeof item !== 'object' || kindOf(item) === 'action';
     });
-    if (items.length && items.every(plain)) {
+    if (!inSidebar && items.length && items.every(plain)) {
       const columns = new Set<string>();
       let hasActions = false;
       for (const row of items) for (const k of keysOf(row)) {
@@ -125,13 +124,11 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
       return '<table data-kind="rows"><thead><tr>' + [...columns].map(k => '<th>' + escapeHTML(k) + '</th>').join('') +
         (hasActions ? '<th></th>' : '') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table>';
     }
-    const members = items.flatMap((item, i) => isObject(item) && item.$ === 'talk' ? [] : ['<li>' + draw(item, childPath(item, i)) + '</li>']);
-    return splitTalks(members.length || !items.length ? '<ul data-kind="list">' + members.join('') + '</ul>' : '', directTalks(items, path), path);
+    return '<ul data-kind="list">' + items.map((item, i) => '<li>' + draw(item, childPath(item, i)) + '</li>').join('') + '</ul>';
   }
-  function draw(node: Json, path: Path): string {
+  function draw(node: Json, path: Path, key = String(path.at(-1) ?? '')): string {
     if (isList(node)) return list(node, path);
     if (!isObject(node)) return '<span data-kind="value">' + escapeHTML(node === null ? '—' : String(node)) + '</span>';
-    const key = String(path.at(-1) ?? '');
     if (kindOf(node) === 'action') return form(node, path);
     const part = partName(node);
     if (part === 'link') return '<a data-kind="link"' + attr('href', href(stringOf(node.to) ?? '/')) + attr('title', stringOf(node.description)) + '>' +
@@ -142,36 +139,41 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
       '><figcaption>' + escapeHTML(stringOf(node.description) ?? '') + '</figcaption></figure>';
     if (part === 'card') return '<article data-kind="card">' + (typeof node.summary === 'string' ? '<p>' + escapeHTML(node.summary) + '</p>' : '') +
       keysOf(node).filter(k => k !== 'id' && k !== 'summary').map(k => draw(get(node, k)!, [...path, k])).join('') + '</article>';
+    if (part === 'sidebar') {
+      const value = get(node, 'value') ?? null;
+      const at = [...path, 'value'];
+      const extras = keysOf(node).filter(k => !['value', 'beside', 'after', 'narrow'].includes(k));
+      return '<section data-kind="sidebar"' + (node.beside === true ? ' data-beside' : '') + '>' +
+        (isList(value) ? list(value, at, true) : draw(value, at, key)) +
+        extras.map(k => draw(get(node, k)!, [...path, k])).join('') + '</section>';
+    }
     if (part === 'talk') {
       const lines = isList(node.lines) ? node.lines.filter(isObject) : [];
-      return '<section data-kind="talk">' + (lines.length ? '' : '<p data-kind="empty">Nothing has been said yet.</p>') +
+      return '<section data-kind="talk"><h3>' + escapeHTML(stringOf(node.title) ?? linkLabel(key)) + '</h3>' + (lines.length ? '' : '<p data-kind="empty">Nothing has been said yet.</p>') +
         '<ol data-kind="lines">' + lines.map(line => '<li data-kind="line"' + attr('data-status', stringOf(line.status)) + (line.own ? ' data-own' : '') +
           '><span data-kind="speaker">' + escapeHTML(stringOf(line.speaker) ?? '') + '</span>' + note('only', stringOf(line.only)) +
           '<span data-kind="text">' + escapeHTML(stringOf(line.text) ?? '') + '</span>' + note('reason', stringOf(line.reason)) + '</li>').join('') +
         '</ol>' + note('error', stringOf(node.error)) + (node.open === false ? note('ended', 'The talk has ended.') : '') +
         keysOf(node).filter(k => !['title', 'lines', 'open', 'error'].includes(k)).map(k => draw(get(node, k)!, [...path, k])).join('') + '</section>';
     }
-    const talks = directTalks(node, path);
-    const members = keysOf(node).filter(k => !talks.some(talk => talk.key === k));
-    const membersHTML = '<dl data-kind="group">' + members.map(k => {
+    const sidebars: { key: string; node: JsonGroup }[] = [];
+    let content = '<dl data-kind="group">' + keysOf(node).map(k => {
       const child = get(node, k)!;
+      if (isObject(child) && child.$ === 'sidebar') {
+        sidebars.push({ key: k, node: child });
+        return '';
+      }
       const kind = partName(child) ?? kindOf(child);
-      const label = kind !== 'action' && kind !== 'field' && (kind !== 'link' || (isObject(child) && typeof child.title === 'string'));
+      const label = kind !== 'action' && kind !== 'field' && kind !== 'talk' && (kind !== 'link' || (isObject(child) && typeof child.title === 'string'));
       return '<div' + attr('data-member', kind) + '>' + (label ? '<dt>' + escapeHTML(k) + '</dt>' : '') + '<dd>' + draw(child, [...path, k]) + '</dd></div>';
     }).join('') + '</dl>';
-    return splitTalks(members.length || !talks.length ? membersHTML : '', talks, path);
-  }
-  function splitTalks(membersHTML: string, talks: Talk[], path: Path): string {
-    if (!talks.length) return membersHTML;
-    const preferred = sent?.path ?? preferredTalk;
-    const selected = talks.find(talk => preferred && talk.path.every((step, i) => step === preferred[i])) ?? talks[0];
-    const panes = talks.map(talk => {
-      const title = escapeHTML(talk.title);
-      const tab = talks.length === 1 ? '<h3>' + title + '</h3>' : '<label data-kind="talk-tab"><input type="radio"' +
-        attr('name', 'talk-' + JSON.stringify(path)) + (talk === selected ? ' checked' : '') + '>' + title + '</label>';
-      return tab + '<div data-kind="talk-panel">' + draw(talk.node, talk.path) + '</div>';
-    });
-    return '<section data-kind="talk-split">' + membersHTML + '<section data-kind="talks">' + panes.join('') + '</section></section>';
+    for (const { key, node: sidebar } of sidebars.reverse()) {
+      const region = '<div data-kind="sidebar-region">' + draw(sidebar, [...path, key]) + '</div>';
+      content = '<div data-kind="sidebar-layout"' + (sidebar.beside === true ? ' data-beside' : '') +
+        (sidebar.narrow === true ? ' data-narrow' : '') + '>' +
+        (sidebar.after === true ? content + region : region + content) + '</div>';
+    }
+    return content;
   }
   return { address, tree: scene.tree, escape: escapeHTML, render(path = []) {
     const node = at(scene.tree, path);

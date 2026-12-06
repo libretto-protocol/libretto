@@ -198,11 +198,11 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
     group: (node, at) => {
       const group = node as JsonGroup;
       const list = h('dl', kindAttribute('group'));
-      const menus: { key: string; node: JsonGroup }[] = [];
+      const sidebars: { key: string; node: JsonGroup }[] = [];
       for (const key of keysOf(group)) {
         const child = get(group, key) as Json;
-        if (isObject(child) && child.$ === 'menu') {
-          menus.push({ key, node: child });
+        if (isObject(child) && child.$ === 'sidebar') {
+          sidebars.push({ key, node: child });
           continue;
         }
         const kind = kindOf(child);
@@ -211,9 +211,9 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
         list.append(h('div', { 'data-key': key, 'data-member': part ?? kind }, labelled ? h('dt', {}, key) : undefined, h('dd', {}, at.draw(child, key, key))));
       }
       let content = list;
-      for (const { key, node } of menus.reverse()) {
-        const region = h('div', { 'data-kind': 'menu-region', 'data-key': key }, at.draw(node, key, key));
-        content = h('div', { 'data-kind': 'menu-layout', 'data-beside': node.beside === true },
+      for (const { key, node } of sidebars.reverse()) {
+        const region = h('div', { 'data-kind': 'sidebar-region', 'data-key': key }, at.draw(node, key, key));
+        content = h('div', { 'data-kind': 'sidebar-layout', 'data-beside': node.beside === true, 'data-narrow': node.narrow === true },
           ...(node.after === true ? [content, region] : [region, content]));
       }
       return content;
@@ -278,10 +278,10 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
       return h('a', { ...kindAttribute('link'), href: href(to), 'data-to': to, title: typeof link.description === 'string' ? link.description : undefined }, typeof link.title === 'string' ? link.title : linkLabel(at.key ?? ''));
     },
 
-    menu: (node, at) => {
-      const menu = node as JsonGroup;
-      const value = get(menu, 'value') ?? null;
-      const region = h('section', { 'data-kind': 'menu', 'data-beside': menu.beside === true });
+    sidebar: (node, at) => {
+      const sidebar = node as JsonGroup;
+      const value = get(sidebar, 'value') ?? null;
+      const region = h('section', { 'data-kind': 'sidebar', 'data-beside': sidebar.beside === true });
       if (isList(value)) {
         const items = h('ul');
         value.forEach((item, index) => {
@@ -290,8 +290,8 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
         });
         region.append(items);
       } else region.append(at.draw(value, 'value', at.key));
-      for (const key of keysOf(menu)) {
-        if (!['value', 'beside', 'after'].includes(key)) region.append(at.draw(get(menu, key)!, key, key));
+      for (const key of keysOf(sidebar)) {
+        if (!['value', 'beside', 'after', 'narrow'].includes(key)) region.append(at.draw(get(sidebar, key)!, key, key));
       }
       return region;
     },
