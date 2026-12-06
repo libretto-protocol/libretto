@@ -532,7 +532,7 @@ It is answered at once as a read without `since` is (6.1): the whole tree, anoth
 
 Rules:
 
-- A notice is sent only where the version moved, and each notice names a version the seat was not told before. A server MAY send a difference from the version it last told (5.2) in place of the whole tree, and a reader MUST accept either.
+- A notice is sent only where the version moved, and each notice names a version other than the last one the seat was told. A state that comes back may come back with its old version (5.1), so a notice may name a version told before, but never the one told last. A server MAY send a difference from the version it last told (5.2) in place of the whole tree, and a reader MUST accept either.
 - Notices of one watch come in the order of the versions they name.
 - A watch whose first answer is not a tree (a refusal, another address) watches nothing, and needs no stopping.
 - A notice is what the watching seat may see, as any answer is.
@@ -592,6 +592,8 @@ A conversation: lines said, and the actions by which a seat takes part.
 | Member | |
 | --- | --- |
 | `lines` | A list of rows, each a line (below). Always there. |
+| `title` | Optional. The talk's words as a face shows them, as a heading: "Desk", or a thread's subject. |
+| `id` | Optional. The talk's own, where a scene holds several or puts another in its place: a face keeps what a person was typing for the talk with that `id`, and starts afresh for another. |
 | `open` | `false` once the talk has ended: no line can be said in it and none is coming. Absent or `true` otherwise. |
 | `multiline` | Optional boolean. When true, Enter starts a paragraph and a Send control submits the composer. Ordinary chat sends on Enter. |
 | `say` | An action that says a line. Its `input` requires a string named `line` and MAY declare additional arguments. Absent where this seat cannot speak here at all. |
