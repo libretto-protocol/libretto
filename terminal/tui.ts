@@ -648,18 +648,22 @@ export class Tui<Context> {
       const focused = !this.confirming && this.location === undefined && this.selected === tab.composer;
       const composer = tab.pane.composer(size, Math.max(1, Math.min(3, paneHeight - 3)), focused, this.active === tab && this.composing);
       const rule = { text: '─'.repeat(size) };
-      if (paneHeight <= 2) return paneHeight === 1 ? composer : [rule, ...composer];
-      const available = paneHeight - composer.length - 1;
-      const head = wrap(title, size).slice(0, Math.max(1, available - 1));
       const extras = rows(tab.extras, size);
       const say = tab.node.say;
       const reason = tab.node.error ?? (tab.node.open === false ? 'This talk has ended.' :
         isObject(say) ? say.off : 'Read-only');
       if (typeof reason === 'string') extras.push(...wrap(reason, size));
-      const extraHeight = Math.min(extras.length, Math.floor((available - head.length) / 2));
+      const extrasRegion = 'extras:' + JSON.stringify(tab.path);
+      if (paneHeight <= 2) {
+        if (extras.some(line => line.focused)) return viewport(extras, paneHeight, extrasRegion);
+        return paneHeight === 1 ? composer : [rule, ...composer];
+      }
+      const available = paneHeight - composer.length - 1;
+      const head = wrap(title, size).slice(0, Math.max(0, available - Math.min(extras.length, 1)));
+      const extraHeight = Math.min(extras.length, available - head.length);
       const transcriptHeight = available - head.length - extraHeight;
       const transcript = transcriptHeight ? tab.pane.transcript(tab, size, transcriptHeight) : [];
-      return [...head, ...transcript.map(text => ({ text: clip(text) })), ...viewport(extras, extraHeight, 'extras:' + JSON.stringify(tab.path)), rule, ...composer];
+      return [...head, ...transcript.map(text => ({ text: clip(text) })), ...viewport(extras, extraHeight, extrasRegion), rule, ...composer];
     };
 
     const joinPanes = (left: Line[], right: Line[], leftWidth: number, separator = ' │ '): Line[] => {
@@ -676,23 +680,24 @@ export class Tui<Context> {
       });
     };
 
-    const rows = (group: Row[], size: number, height = pageSize): Line[] => {
+    const rows = (group: Row[], size: number, height = pageSize, fill = false): Line[] => {
       const out: Line[] = [];
       for (const row of group) {
         const start = out.length;
+        const remaining = Math.max(1, height - start);
+        const fillsEnd = fill && row === group[group.length - 1];
         if (row.sidebar) {
           const { beside, after, content, main } = row.sidebar;
           const side = beside && size >= 7;
           const sidebarWidth = side ? Math.max(1, Math.floor((size - 3) * (row.sidebar.narrow ? .2 : .4))) : size;
-          const talk = side && content.length === 1 ? content[0]?.talk : undefined;
-          const sidebarLines = talk ? talkLines(talk, sidebarWidth, height) : rows(content, sidebarWidth, height);
-          const sidebarHeight = side ? height : Math.min(sidebarLines.length, Math.max(1, Math.floor(height / 2)));
+          const sidebarLines = rows(content, sidebarWidth, remaining, fillsEnd && side);
+          const sidebarHeight = side ? remaining : Math.min(sidebarLines.length, Math.max(1, Math.floor(remaining / 2)));
           const key = JSON.stringify(row.path);
           const sidebar = viewport(sidebarLines, sidebarHeight, 'main:sidebar:' + key);
           const bodyWidth = side ? size - sidebarWidth - 3 : size;
-          const divider = !side && sidebar.length && height > 2 ? [{ text: '─'.repeat(size) }] : [];
-          const bodyHeight = side ? height : Math.max(1, height - sidebarHeight - divider.length);
-          const body = viewport(rows(main, bodyWidth, bodyHeight), bodyHeight, 'main:body:' + key);
+          const divider = !side && sidebar.length && remaining > 2 ? [{ text: '─'.repeat(size) }] : [];
+          const bodyHeight = side ? remaining : Math.max(1, remaining - sidebarHeight - divider.length);
+          const body = viewport(rows(main, bodyWidth, bodyHeight, fillsEnd), bodyHeight, 'main:body:' + key);
           if (after && !side) while (body.length < bodyHeight) body.push({ text: '' });
           if (side) out.push(...(after ? joinPanes(body, sidebar, bodyWidth) : joinPanes(sidebar, body, sidebarWidth)));
           else out.push(...(after ? [...body, ...divider, ...sidebar] : [...sidebar, ...divider, ...body]));
@@ -707,7 +712,7 @@ export class Tui<Context> {
             used += (used ? 1 : 0) + width;
           }
           out.push(...band);
-        } else if (row.talk) out.push(...talkLines(row.talk, size, Math.max(1, this.active === row.talk ? height : Math.min(height, 8))));
+        } else if (row.talk) out.push(...talkLines(row.talk, size, fillsEnd ? remaining : Math.min(height, 8)));
         else if (row.control) out.push(...controlLines(row, row.control, size));
         else {
           const text = row.text ? '  ' + row.text : '';
@@ -767,7 +772,7 @@ export class Tui<Context> {
       return out;
     });
     const scenePane = (group: Row[], size: number, region: string): Line[] => {
-      const content = this.help ? helpLines(size) : rows(group, size);
+      const content = this.help ? helpLines(size) : rows(group, size, pageSize, true);
       if (!this.help && (this.confirming || this.location !== undefined)) {
         const chars = Array.from(this.location ?? '');
         chars.splice(this.locationCursor, 0, '│');

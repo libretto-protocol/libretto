@@ -9,6 +9,10 @@ export async function runTui<Context>(app: SessionApp<Context>, context: Context
   const { stdin, stdout } = process;
   if (!stdin.isTTY || !stdout.isTTY) throw new Error('The TUI needs an interactive terminal. Use engage cli for piped input.');
   const raw = stdin.isRaw;
+  // Ask for distinct modified keys only while this alternate screen is active.
+  const xtermModifiers = process.env.TERM !== 'xterm-kitty';
+  const keyboardOn = (xtermModifiers ? '\x1b[>4;2m' : '') + '\x1b[>1u';
+  const keyboardOff = '\x1b[<u' + (xtermModifiers ? '\x1b[>4m' : '');
   const color = process.env.NO_COLOR === undefined && stdout.hasColors();
   const on = color ? (stdout.hasColors(256) ? '\x1b[48;5;237;38;5;255m' : '\x1b[100;97m') : '\x1b[4m';
   const styles = { heading: '\x1b[1m', label: '\x1b[90m', link: '\x1b[94m', button: '\x1b[36m', disabled: '\x1b[2m', focus: on };
@@ -26,35 +30,41 @@ export async function runTui<Context>(app: SessionApp<Context>, context: Context
   const stop = () => tui.close();
   const restore = () => {
     stdin.setRawMode(raw);
-    stdout.write('\x1b[?7h\x1b[?25h\x1b[?1049l');
+    stdout.write(keyboardOff + '\x1b[?7h\x1b[?25h\x1b[?1049l');
   };
   let modifiedPrefix = '';
   const press = (text: string | undefined, key: Key) => {
     // Readline emits the final code point of xterm modifyOtherKeys as separate keypresses.
     let sequence = key.sequence ?? '';
-    if (/^\x1b\[27;[56];$/.test(sequence)) { modifiedPrefix = sequence; return; }
+    if (/^\x1b\[27;[2-8];$/.test(sequence)) { modifiedPrefix = sequence; return; }
     if (modifiedPrefix) {
       if (/^\d$/.test(sequence) && modifiedPrefix.length < 15) { modifiedPrefix += sequence; return; }
       if (sequence === '~') sequence = modifiedPrefix + sequence;
       modifiedPrefix = '';
     }
-    if (sequence === '\x1b[13;5u' || sequence === '\x1b[27;5;13~') { void tui.key({ name: 'send' }); return; }
-    if (tui.editing) {
-      // Some terminals encode modified Backspace with CSI-u. Readline leaves its name unset.
-      const backspace = /^\x1b\[(?:127|8);([56])u$/.exec(sequence);
-      const deletion = backspace ? deletionKey('backspace', backspace[1] === '6')
-        : key.ctrl && deletionKey(key.name ?? '', !!key.shift);
+    const csi = /^\x1b\[(\d+)(?:;(\d+))?u$/.exec(sequence);
+    const xterm = /^\x1b\[27;([2-8]);(\d+)~$/.exec(sequence);
+    if (csi || xterm) {
+      const code = Number(csi ? csi[1] : xterm![2]);
+      const mods = Number(csi ? csi[2] ?? 1 : xterm![1]) - 1;
+      const special: Record<number, string> = { 8: 'backspace', 9: 'tab', 13: 'return', 27: 'escape', 127: 'backspace', 57414: 'return' };
+      const printable = code >= 32 && code < 127 ? String.fromCharCode(code)
+        : code >= 57399 && code <= 57408 ? String(code - 57399) : undefined;
+      const name = special[code] ?? printable?.toLowerCase();
+      if (!name || (mods & ~(1 | 4 | 64 | 128))) return;
+      key = { name, ctrl: !!(mods & 4), shift: !!(mods & 1) };
+      text = special[code] ? undefined : printable;
+    }
+    if (sequence === '\x00') { void tui.key({ name: 'pane', pane: 2 }); return; }
+    if (key.ctrl && key.name === 'return') { void tui.key({ name: 'send' }); return; }
+    if (tui.editing && key.ctrl) {
+      const deletion = deletionKey(key.name ?? '', !!key.shift);
       if (deletion) { void tui.key({ name: deletion }); return; }
     }
     if (key.ctrl && (key.name === 'c' || key.name === 'd')) return stop();
-    const modified = /^\x1b\[(\d+);([56])u$/.exec(sequence);
-    const xterm = /^\x1b\[27;([56]);(\d+)~$/.exec(sequence);
-    const code = modified ? Number(modified[1]) : xterm ? Number(xterm[2]) : undefined;
-    const ctrl = code === undefined ? key.ctrl : true;
-    const letter = code === undefined ? key.name : String.fromCharCode(code).toLowerCase();
-    if (ctrl && letter && /^[1-9]$/.test(letter)) { void tui.key({ name: 'pane', pane: Number(letter) }); return; }
-    if (ctrl && (letter === 't' || letter === 'r')) {
-      void tui.key({ name: 'cycle', shift: letter === 'r' || !!key.shift || modified?.[2] === '6' || xterm?.[1] === '6' });
+    if (key.ctrl && key.name && /^[1-9]$/.test(key.name)) { void tui.key({ name: 'pane', pane: Number(key.name) }); return; }
+    if (key.ctrl && (key.name === 't' || key.name === 'r')) {
+      void tui.key({ name: 'cycle', shift: key.name === 'r' || !!key.shift });
       return;
     }
     // Raw terminals send LF for Ctrl+J and CR for the Return key.
@@ -69,7 +79,7 @@ export async function runTui<Context>(app: SessionApp<Context>, context: Context
   process.once('exit', restore);
   try {
     stdin.setRawMode(true);
-    stdout.write('\x1b[?1049h\x1b[?25l\x1b[?7l');
+    stdout.write('\x1b[?1049h\x1b[?25l\x1b[?7l' + keyboardOn);
     stdin.on('keypress', press).once('end', stop).resume();
     stdout.on('resize', draw);
     process.once('SIGTERM', stop).once('SIGINT', stop);
