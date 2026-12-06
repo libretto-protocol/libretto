@@ -26,6 +26,8 @@
     "./types": "./src/types.ts",
     "./generator": "./node/generator.ts",
     "./web": "./web/index.ts",
+    "./web/libretto.css": "./web/libretto.css",
+    "./web/terminal.css": "./web/terminal.css",
     "./react": "./react/index.ts",
     "./terminal": "./terminal/index.ts"
   },

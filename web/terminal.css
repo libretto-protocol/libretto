@@ -1,0 +1,18 @@
+.libretto-terminal { padding: 0; background: #111; color: #e6e6e6; display: grid; grid-template-rows: 1fr auto; height: 460px; overflow: hidden; }
+.libretto-terminal .screen { margin: 0; padding: 12px; overflow: auto; font: 12px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre; }
+.libretto-terminal .cli-speaker { color: #dda7dc; }
+.libretto-terminal .cli-refusal { color: #ffaaa1; }
+.libretto-terminal .cli-heading, .libretto-terminal .tui-heading { font-weight: bold; }
+.libretto-terminal .cli-label, .libretto-terminal .cli-dim, .libretto-terminal .tui-label, .libretto-terminal .tui-disabled { color: #a7acb5; }
+.libretto-terminal .cli-link, .libretto-terminal .tui-link { color: #a5caff; }
+.libretto-terminal .cli-command, .libretto-terminal .tui-button { color: #8dd8dd; }
+.libretto-terminal .screen mark { background: #384350; color: inherit; }
+.libretto-terminal :is(.tui-current, .tui-current-focus) { background: #255792; color: #fff; }
+.libretto-terminal .tui-current-focus { text-decoration: underline; }
+.libretto-terminal .screen:focus-visible { outline: 2px solid #92b9ed; outline-offset: -3px; }
+.libretto-terminal .typed { flex: 1; min-width: 0; }
+.libretto-terminal .out + .out { margin-top: 10px; }
+.libretto-terminal .typed-line { color: #9ad; }
+.libretto-terminal .ask { color: #f2c94c; }
+.libretto-terminal .line { display: flex; gap: 8px; align-items: center; border-top: 1px solid #333; padding: 8px 12px; font: 13px ui-monospace, Menlo, Consolas, monospace; }
+.libretto-terminal .typed { background: transparent; border: 0; color: inherit; font: inherit; padding: 0; outline: none; }

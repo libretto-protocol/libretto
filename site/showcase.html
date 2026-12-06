@@ -28,10 +28,10 @@
   </label>
   <button type="button" class="show-app" aria-expanded="false" aria-controls="app-code">Show the app’s code</button>
   <div id="app-code" class="app-code" hidden>
-    <p>Showcase endpoint <code data-live-endpoint></code></p>
+    <p>Save the two files together and run <code>node server.js</code> once. The examples connect to port <code>8080</code>.</p>
     <div class="tabs switch" role="tablist" aria-label="Server files">
       <button type="button" id="app-tab" role="tab" aria-selected="true" aria-controls="app-source">app.ts</button>
-      <button type="button" id="server-tab" role="tab" aria-selected="false" aria-controls="server-source" tabindex="-1">server.ts</button>
+      <button type="button" id="server-tab" role="tab" aria-selected="false" aria-controls="server-source" tabindex="-1">server.js</button>
     </div>
     <pre class="code" id="app-source" role="tabpanel" aria-labelledby="app-tab" tabindex="0"></pre>
     <pre class="code" id="server-source" role="tabpanel" aria-labelledby="server-tab" tabindex="0" hidden></pre>
@@ -60,8 +60,9 @@
         <div id="presenter-terminal" hidden>
           <div class="code-label">Run in your terminal</div>
           <pre class="code" id="presenter-command" tabindex="0"></pre>
+          <p class="example-or">or</p>
         </div>
-        <div class="code-label">Use the Libretto library</div>
+        <div class="code-label" id="presenter-code-label">Use the Libretto library</div>
         <pre class="code" id="client-source" tabindex="0"></pre>
         <p id="presenter-setup"></p>
       </div>
@@ -82,8 +83,10 @@
       <div class="door-code">
         <div class="code-label">Run in your terminal</div>
         <pre class="code" id="terminal-command" tabindex="0"></pre>
+        <p class="example-or">or</p>
         <div class="code-label">Use the Libretto library</div>
         <pre class="code" id="terminal-source" tabindex="0"></pre>
+        <p>Serve a browser build with a <code>&lt;main&gt;</code> at <code>http://127.0.0.1:5173</code>.</p>
       </div>
     </div>
   </section>
@@ -94,22 +97,27 @@
       <button role="tab" id="objects-tab" aria-selected="false" aria-controls="calls-panel" tabindex="-1">Objects</button>
       <button role="tab" id="rest-tab" aria-selected="false" aria-controls="rest-panel" tabindex="-1">REST</button>
     </div>
-    <div id="messages-panel" role="tabpanel" aria-labelledby="messages-tab">
-      <p><code>POST <span data-live-endpoint></span></code></p>
-      <div class="message-shell">
-        <div id="message-log" role="log" aria-label="Messages transcript" tabindex="0"></div>
-        <form id="message-form" class="message-line">
-          <label for="message-input">JSON request</label>
-          <textarea id="message-input" rows="2" spellcheck="false" required
-            aria-describedby="message-hint"></textarea>
-          <button>Send</button>
-        </form>
-        <p id="message-hint">Enter sends. Shift+Enter adds a line.</p>
+    <div id="messages-panel" class="door-pair" role="tabpanel" aria-labelledby="messages-tab">
+      <div class="door-main">
+        <p><code>POST <span id="messages-endpoint"></span></code></p>
+        <div class="message-shell">
+          <div id="message-log" role="log" aria-label="Messages transcript" tabindex="0"></div>
+          <form id="message-form" class="message-line">
+            <label for="message-input">JSON request</label>
+            <textarea id="message-input" rows="2" spellcheck="false" required
+              aria-describedby="message-hint"></textarea>
+            <button>Send</button>
+          </form>
+          <p id="message-hint">Enter sends. Shift+Enter adds a line.</p>
+        </div>
       </div>
-      <div class="code-label">Run in your terminal</div>
-      <pre class="code" id="messages-command" tabindex="0"></pre>
-      <div class="code-label">Use the Libretto library</div>
-      <pre class="code" id="messages-source" tabindex="0"></pre>
+      <div class="door-code">
+        <div class="code-label">Run in your terminal</div>
+        <pre class="code" id="messages-command" tabindex="0"></pre>
+        <p class="example-or">or</p>
+        <div class="code-label">Use JavaScript</div>
+        <pre class="code" id="messages-source" tabindex="0"></pre>
+      </div>
     </div>
     <div class="door-pair" id="calls-panel" role="tabpanel" aria-labelledby="protocol-tab" hidden>
       <div class="door-main">
@@ -124,9 +132,10 @@
         </div>
         <button type="button" id="calls-restart">Restart shell</button>
       </div>
-      <div class="door-main">
+      <div class="door-code">
         <div class="code-label">Run in your terminal</div>
         <pre class="code" id="calls-command" tabindex="0"></pre>
+        <p class="example-or">or</p>
         <div class="code-label">Use the Libretto library</div>
         <pre class="code" id="calls-code" tabindex="0"></pre>
       </div>
@@ -146,17 +155,18 @@
           <button id="rest-send" disabled>Send request</button>
         </form>
         <p id="rest-status" role="status"></p>
-      </div>
-      <div class="door-main">
         <div id="rest-exchange" hidden>
           <div class="code-label" id="rest-sent-label">Request</div>
           <pre class="code rest-output" id="rest-sent" aria-labelledby="rest-sent-label" tabindex="0"></pre>
           <div class="code-label" id="rest-received-label">Response</div>
           <pre class="code rest-output" id="rest-received" aria-labelledby="rest-received-label" tabindex="0"></pre>
         </div>
+      </div>
+      <div class="door-code">
         <div class="code-label">Run in your terminal</div>
         <pre class="code" id="rest-command" tabindex="0"></pre>
-        <div class="code-label">Use the Libretto library</div>
+        <p class="example-or">or</p>
+        <div class="code-label">Use JavaScript</div>
         <pre class="code" id="rest-source" tabindex="0"></pre>
       </div>
     </div>
@@ -168,6 +178,7 @@
     </div>
     <div id="mcp-panel" class="door-pair" role="tabpanel" aria-labelledby="mcp-tab">
       <div class="door-main">
+        <p><a id="mcp-inspector" target="_blank" rel="noopener">Open MCP Inspector</a></p>
         <p>MCP endpoint <code id="mcp-endpoint"></code></p>
         <form id="mcp-form" class="request">
           <label for="mcp-tool">Tool</label>
@@ -179,18 +190,18 @@
         </form>
         <p id="mcp-status" role="status"></p>
         <details><summary>Tool schema</summary><pre class="code" id="mcp-schema" tabindex="0"></pre></details>
-      </div>
-      <div class="door-main">
         <div id="mcp-exchange" class="door-main" hidden>
           <div class="code-label">Request</div>
           <pre class="code rest-output" id="mcp-sent" aria-label="Request" tabindex="0"></pre>
           <div class="code-label">Response</div>
           <pre class="code rest-output" id="mcp-received" aria-label="Response" tabindex="0"></pre>
         </div>
+      </div>
+      <div class="door-code">
         <div class="code-label">Run in your terminal</div>
         <pre class="code" id="mcp-command" tabindex="0"></pre>
-        <p>This command opens the official <a href="https://github.com/modelcontextprotocol/inspector" target="_blank" rel="noopener">MCP Inspector</a> locally and connects to this app.</p>
-        <div class="code-label">Use the Libretto library</div>
+        <p class="example-or">or</p>
+        <div class="code-label">Use JavaScript</div>
         <pre class="code" id="mcp-source" tabindex="0"></pre>
       </div>
     </div>
@@ -199,10 +210,10 @@
         <a id="webmcp-link" target="_blank" rel="noopener">Open WebMCP page</a>
         <iframe id="webmcp-preview" title="Live WebMCP scene"></iframe>
       </div>
-      <div class="door-main">
+      <div class="door-code">
         <div class="code-label">Use the Libretto library</div>
         <pre class="code" id="webmcp-source" tabindex="0"></pre>
-        <p>Use a browser that supports WebMCP. The page registers the tools for the scene it displays.</p>
+        <p>Serve a browser build with a <code>&lt;main&gt;</code> at <code>http://127.0.0.1:5173</code>. WebMCP requires browser support.</p>
       </div>
     </div>
   </section>
