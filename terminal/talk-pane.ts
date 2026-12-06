@@ -4,7 +4,7 @@ import { linesOf, type Talk } from '../src/talks.ts';
 import type { TuiKey } from './tui.ts';
 
 export const clean = (text: string): string => text.replace(/[\x00-\x1f\x7f-\x9f]/g, ' ');
-export type Line = { text: string; selection?: { start: number; end: number }; focused?: boolean };
+export type Line = { text: string; anchor?: string; selection?: { start: number; end: number }; focused?: boolean };
 type Fragment = { id: string; column: number; text: string };
 
 /** A draft and a reading position belong to one talk, across watch updates and tab changes. */

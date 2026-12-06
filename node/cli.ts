@@ -30,6 +30,7 @@ import { html, http, libretto, mcp, messages, rest, stdio, type HTMLPresenter, t
 import { httpServerOf, LIMIT } from './http-server.ts';
 import { serveStdio } from './stdio.ts';
 import { formatJson } from './terminal-format.ts';
+import type { CollapseMode } from '../terminal/index.ts';
 import { runTui } from './tui.ts';
 import { runTerminal } from './terminal.ts';
 
@@ -99,6 +100,8 @@ Options
   --swagger         serve Swagger UI beside rest
   --presenter <file>  HTML presenters keyed by scene name, the
                       module's default export
+  --collapsed [all|groups|lists]
+                    start the TUI with those headings folded
   --watch           reload an app module when its files change
   --name <name>     what mcp calls itself: its folder's name
   --version <v>     and its version: 0
@@ -169,7 +172,7 @@ const BINDINGS = ['messages', 'rest', 'mcp', 'html'] as const;
 type BindingName = typeof BINDINGS[number];
 type Target = { readonly kind: 'module'; readonly path: string } | { readonly kind: 'binding'; readonly binding: BindingName; readonly transport: Transport };
 
-const options = { presenter: undefined as string | undefined, context: undefined as string | undefined, headers: [] as string[], watch: false, name: undefined as string | undefined, version: undefined as string | undefined, limit: undefined as string | undefined, swagger: false };
+const options = { collapsed: undefined as CollapseMode | undefined, presenter: undefined as string | undefined, context: undefined as string | undefined, headers: [] as string[], watch: false, name: undefined as string | undefined, version: undefined as string | undefined, limit: undefined as string | undefined, swagger: false };
 let at = 0;
 
 /** The next word that is not an option, the options before it taken. A stdio command's words are read raw instead. */
@@ -180,7 +183,15 @@ function take(): string | undefined {
     if (option === '--context') options.context = value();
     else if (option === '--presenter') options.presenter = value();
     else if (option === '--header') options.headers.push(value());
-    else if (option === '--watch') options.watch = true;
+    else if (option === '--collapsed' || option.startsWith('--collapsed=')) {
+      const next = words[at];
+      const kind = option !== '--collapsed' ? option.slice('--collapsed='.length)
+        : next && ['all', 'group', 'groups', 'list', 'lists'].includes(next) ? words[at++] : 'all';
+      if (kind === 'group' || kind === 'groups') options.collapsed = 'groups';
+      else if (kind === 'list' || kind === 'lists') options.collapsed = 'lists';
+      else if (kind === 'all') options.collapsed = 'all';
+      else fail('--collapsed accepts all, groups or lists.');
+    } else if (option === '--watch') options.watch = true;
     else if (option === '--name') options.name = value();
     else if (option === '--version') options.version = value();
     else if (option === '--limit') options.limit = value();
@@ -280,6 +291,7 @@ if (action === undefined || action === 'engage') {
   const defaultMode = reached.kind === 'binding' && reached.binding !== 'messages' ? reached.binding : terminalMode;
   const given = (action === 'engage' ? take() : undefined) ?? defaultMode;
   if (take() !== undefined) fail('engage takes one mode.');
+  if (options.collapsed && given !== 'tui') fail('--collapsed applies to the TUI.');
   if (given === 'html') {
     if (options.headers.length) fail('A browser supplies its own request headers.');
     if (options.name !== undefined || options.version !== undefined || options.swagger) fail('HTML takes its own presenter and context options.');
@@ -303,6 +315,7 @@ if (action === undefined || action === 'engage') {
   }
 } else if (action === 'serve') {
   for (let word = take(); word !== undefined; word = take()) served.push(targetOf(word, true));
+  if (options.collapsed) fail('--collapsed applies to the TUI.');
   if (served.length === 0) fail('Give serve a transport, optionally followed by its binding.');
 } else fail(`${action} is no action: engage and serve are.`);
 
@@ -590,7 +603,7 @@ if (mode === 'rest') {
   };
   const refresh = reached.kind === 'binding' && reached.transport.kind !== 'stdio' ? app.changed : undefined;
   if (mode === 'tui') {
-    await runTui(sessionApp, context, first()?.address, reload => swaps.push(reload), refresh).catch(error => fail(sentenceOf(error)));
+    await runTui(sessionApp, context, first()?.address, reload => swaps.push(reload), refresh, options.collapsed).catch(error => fail(sentenceOf(error)));
   } else await runTerminal(sessionApp, context, first()?.address, {}, refresh);
   await end();
 } else if (mode !== undefined) {

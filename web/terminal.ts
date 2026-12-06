@@ -31,7 +31,8 @@ function keyboard<Context>(element: HTMLElement, app: SessionApp<Context>, conte
     const style = getComputedStyle(screen);
     const width = screen.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
     const height = screen.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-    const lines = tui.frame(Math.max(4, Math.floor(height / parseFloat(style.lineHeight))),
+    // Help occupies its own grid row outside the measured screen.
+    const lines = tui.frame(Math.max(4, 1 + Math.floor(height / parseFloat(style.lineHeight))),
       Math.max(12, Math.floor(width / (parseFloat(style.fontSize) * 0.61))), highlight);
     help.replaceChildren(lines.pop() ?? '');
     screen.replaceChildren(...lines.flatMap((line, index) => index ? ['\n', line] : [line]));

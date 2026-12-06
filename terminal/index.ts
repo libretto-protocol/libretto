@@ -6,4 +6,4 @@
  */
 export { Session, type SessionApp, type SessionEdges, type TerminalLook } from './session.ts';
 export { COLUMNS, ask, cardTerminalPresenter, commandLines, commands, helpText, partPresenters, talkTerminalPresenter, terminalPresenter, typedOf, words, wrap, type Asked, type Command, type Style, type StyleKind, type TerminalPresented, type TerminalPresenter } from './text.ts';
-export { Tui, type TuiKey } from './tui.ts';
+export { Tui, type CollapseMode, type TuiKey } from './tui.ts';

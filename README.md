@@ -111,6 +111,8 @@ libretto http://127.0.0.1:8791/messages engage cli
 
 With interactive input and output, `libretto <target>` opens the TUI. Tab and Shift+Tab visit each field, button and link in order. Up/Down or `k`/`j` move between rows. Left/Right or `h`/`l` move within a row. Enter edits the focused field or presses the focused button. While editing, Tab keeps the change and Esc cancels it. A button keeps focus after an action, and each action remembers its fields for the session. Press `H` for help. Press `o` to open an address and `q` to quit. An action marked `destroy` asks for confirmation. Over SSH, allocate a terminal with `ssh -t`.
 
+Focus a group, list or list item heading and press Left or `h` to fold it, Right or `l` to unfold it, or Enter to toggle it. Page Up and Page Down scroll the focused pane. Headings start expanded. Use `libretto examples/shop/app.js engage tui --collapsed` to start with every heading folded. The optional value can be `all`, `groups` or `lists` (also `group` or `list`). The scene root stays open.
+
 Piping commands selects the CLI. You can also choose it with `engage cli` or `engage terminal`. Type `:help` for the current scene, `:open /counterOne` to open an address, and `/increment 2` to act. The CLI prints the changed parts of the scene after each action.
 
 ## The browser face

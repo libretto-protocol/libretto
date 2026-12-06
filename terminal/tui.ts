@@ -6,8 +6,9 @@ import { directTalks, type Talk } from '../src/talks.ts';
 import { clean, TalkPane, type Line } from './talk-pane.ts';
 import { valueOf } from './text.ts';
 
-type Control = { path: Path; node: JsonGroup; label: string; indent: string; fields: Field[] };
-type Row = { text: string; control?: Control; split?: Split };
+export type CollapseMode = 'groups' | 'lists' | 'all';
+type Control = { folded?: boolean; path: Path; node: JsonGroup; label: string; indent: string; fields: Field[] };
+type Row = { text: string; path?: Path; control?: Control; split?: Split };
 type Tab = Talk & { group: string; extras: Row[]; composer: Control; pane: TalkPane };
 type Split = { group: string; tabs: Tab[]; main: Row[] };
 type Field = { name: string; label: string; schema: JsonGroup; required: boolean; choices: readonly Json[]; text: string };
@@ -18,7 +19,8 @@ const display = (value: Json): string => typeof value === 'string' ? value : JSO
 const id = (control?: Control) => JSON.stringify(control?.path);
 
 /** Keep the scene's reading order and attach a row action to its stable row ID. */
-function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Field[], paneFor: (path: Path) => TalkPane): { rows: Row[]; tabs: Tab[] } {
+function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Field[], paneFor: (path: Path) => TalkPane,
+  foldedAt: (path: Path, kind: 'lists' | 'groups') => boolean): { rows: Row[]; tabs: Tab[] } {
   const rows: Row[] = [];
   const tabs: Tab[] = [];
   function visit(rows: Row[], node: Json, path: Path, label: string, depth: number): void {
@@ -27,10 +29,14 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
       const title = typeof node.title === 'string' ? node.title : linkLabel(label);
       const text = node.$ === 'link' ? '→ ' + title : '[ ' + title + ' ]';
       const off = typeof node.off === 'string';
-      if (off) rows.push({ text: pad + text + '  ' + node.off });
+      if (off) rows.push({ path, text: pad + text + '  ' + node.off });
       else rows.push({ text, control: { node, path, label: title, indent: pad, fields: fieldsFor(node, path) } });
     } else if (isList(node) || isObject(node)) {
-      if (label) rows.push({ text: pad + label });
+      if (path.length) {
+        const folded = foldedAt(path, isList(node) ? 'lists' : 'groups');
+        rows.push({ text: (folded ? '▸ ' : '▾ ') + label, control: { path, node: {}, label, indent: pad, fields: [], folded } });
+        if (folded) return;
+      }
       const talks = directTalks(node, path);
       const main: Row[] = talks.length ? [] : rows;
       const group = JSON.stringify(path);
@@ -56,8 +62,8 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
         if (!path.length && main.length > firstMember) main.push({ text: '' });
         visit(main, get(node, key)!, [...path, key], key, depth + Number(!!label));
       }
-      if (local.length) rows.push({ text: '', split: { group, tabs: local, main } });
-    } else rows.push({ text: pad + label + '  ' + display(node) });
+      if (local.length) rows.push({ path, text: '', split: { group, tabs: local, main } });
+    } else rows.push({ path, text: pad + label + '  ' + display(node) });
   }
   visit(rows, tree, [], '', 0);
   return { rows, tabs };
@@ -76,6 +82,9 @@ function fieldsOf(action: JsonGroup): Field[] {
 
 /** One keyboard presenter for a native terminal and the showcase. Each key is handled against the displayed scene. */
 export class Tui<Context> {
+  private readonly folds = new Map<string, boolean>();
+  private readonly initialFold: CollapseMode | undefined;
+  private tree: JsonGroup | undefined;
   private rows: Row[] = [];
   private tabs: Tab[] = [];
   private active: Tab | undefined;
@@ -84,6 +93,8 @@ export class Tui<Context> {
   private readonly panes = new Map<string, TalkPane>();
   private readonly visibleTabs = new Map<string, string>();
   private readonly offsets = new Map<string, number>();
+  private readonly anchors = new Map<string, { key: string; gap: number }>();
+  private mainView = { offset: 0, follow: true };
   private scrollRegion = '';
   private selected: Control | undefined;
   // A negative column selects the button at the end of a control row.
@@ -109,7 +120,8 @@ export class Tui<Context> {
   private readonly context: Context;
   private readonly redraw: () => void;
 
-  constructor(app: SessionApp<Context>, context: Context, redraw: () => void) {
+  constructor(app: SessionApp<Context>, context: Context, redraw: () => void, collapsed?: CollapseMode) {
+    this.initialFold = collapsed;
     this.app = app;
     this.context = context;
     this.redraw = redraw;
@@ -154,9 +166,10 @@ export class Tui<Context> {
     this.stop?.();
     this.stop = undefined;
     if (remember && this.address !== address && this.address) this.history.push(this.address);
+    this.tree = undefined;
     this.address = address;
     this.tabs = []; this.active = undefined; this.composing = false; this.mainFocus = undefined;
-    this.visibleTabs.clear(); this.offsets.clear(); this.scrollRegion = '';
+    this.visibleTabs.clear(); this.offsets.clear(); this.anchors.clear(); this.scrollRegion = '';
     this.rows = []; this.selected = undefined; this.column = -1; this.edit = undefined;
     this.confirming = false; this.help = false; this.version = undefined;
     this.location = undefined; this.message = ''; this.offset = 0; this.follow = true;
@@ -171,29 +184,10 @@ export class Tui<Context> {
       }
       if ('tree' in answer) {
         this.version = answer.version;
-        const previous = this.selected;
-        const built = rowsOf(answer.tree, (node, path) => this.fieldsFor(node, path), path => {
-          const key = JSON.stringify([address, path]);
-          let pane = this.panes.get(key);
-          if (!pane) { pane = new TalkPane(); this.panes.set(key, pane); }
-          return pane;
-        });
-        this.rows = built.rows;
-        this.tabs = built.tabs;
-        if (this.active) {
-          this.active = this.tabs.find(tab => tab.pane === this.active!.pane);
-          if (!this.active) this.leaveTalk();
-        }
-        const controls = this.controls();
-        const current = controls.find(item => id(item) === id(this.selected));
-        if (!current || !previous || !same(previous.node, current.node)) {
-          if (this.edit || this.confirming) this.message = 'This action changed. Choose it again.';
-          this.edit = undefined;
-          this.confirming = false;
-          this.column = -1;
-        }
-        this.selected = current ?? controls[0];
+        this.tree = answer.tree;
+        this.buildRows(answer.tree);
       } else if ('sentence' in answer) {
+        this.tree = undefined;
         this.active = undefined; this.tabs = []; this.composing = false;
         this.rows = []; this.edit = undefined; this.confirming = false; this.selected = undefined; this.message = answer.sentence;
       }
@@ -203,6 +197,31 @@ export class Tui<Context> {
     this.stop = stop;
     watching = true;
     if (moved && moved !== address) await this.open(moved);
+  }
+
+  private buildRows(tree: JsonGroup): void {
+    const previous = this.selected;
+    const built = rowsOf(tree, (node, path) => this.fieldsFor(node, path), path => {
+      const key = JSON.stringify([this.address, path]);
+      let pane = this.panes.get(key);
+      if (!pane) { pane = new TalkPane(); this.panes.set(key, pane); }
+      return pane;
+    }, (path, kind) => this.folds.get(JSON.stringify([this.address, path])) ?? (this.initialFold === 'all' || this.initialFold === kind));
+    this.rows = built.rows;
+    this.tabs = built.tabs;
+    if (this.active) {
+      this.active = this.tabs.find(tab => tab.pane === this.active!.pane);
+      if (!this.active) this.leaveTalk();
+    }
+    const controls = this.controls();
+    const current = controls.find(item => id(item) === id(this.selected));
+    if (!current || !previous || !same(previous.node, current.node)) {
+      if (this.edit || this.confirming) this.message = 'This action changed. Choose it again.';
+      this.edit = undefined;
+      this.confirming = false;
+      this.column = -1;
+    }
+    this.selected = current ?? controls[0];
   }
 
   close(): void {
@@ -217,7 +236,11 @@ export class Tui<Context> {
 
   private cycleTalk(delta: number): void {
     if (!this.tabs.length) return;
-    if (!this.active) this.mainFocus = this.selected ? { path: id(this.selected), column: this.column } : undefined;
+    if (!this.active) {
+      this.mainView = { offset: this.offset, follow: this.follow };
+      this.mainFocus = this.selected ? { path: id(this.selected), column: this.column } : undefined;
+    }
+    this.follow = true;
     const cycle = [undefined, ...this.tabs];
     this.active = cycle[(cycle.indexOf(this.active) + delta + cycle.length) % cycle.length];
     this.edit = undefined;
@@ -233,6 +256,8 @@ export class Tui<Context> {
   }
 
   private leaveTalk(): void {
+    this.offset = this.mainView.offset;
+    this.follow = this.mainView.follow;
     this.active = undefined;
     this.composing = false;
     const controls = this.controls();
@@ -371,7 +396,8 @@ export class Tui<Context> {
     }
     this.busy = true;
     try {
-      this.follow = true;
+      const switching = key.name === 'cycle' || (!this.edit && (key.text === 't' || key.text === 'T'));
+      if (!switching) this.follow = true;
       if (this.location !== undefined) {
         if (key.name === 'enter' && this.location.startsWith('/')) await this.open(this.location, true);
         else if (key.name === 'escape') this.location = undefined;
@@ -381,8 +407,8 @@ export class Tui<Context> {
         this.cycleTalk(key.shift ? -1 : 1);
       } else if (this.active && (key.name === 'scrollup' || key.name === 'scrolldown') && !this.help && !this.confirming) {
         this.active.pane.scroll(key.name === 'scrollup' ? -1 : 1, false);
-      } else if (this.active && !this.confirming && (this.composing || this.selected === this.active.composer) && !this.help &&
-        ['up', 'down', 'pageup', 'pagedown'].includes(key.name) && (this.composing || key.name.startsWith('page'))) {
+      } else if (this.active && !this.confirming && !this.help &&
+        (['pageup', 'pagedown'].includes(key.name) || this.composing && ['up', 'down'].includes(key.name))) {
         this.active.pane.scroll(key.name.endsWith('up') ? -1 : 1, key.name.startsWith('page'));
       } else if (this.active && this.composing) {
         if (key.name === 'escape') this.composing = false;
@@ -396,6 +422,7 @@ export class Tui<Context> {
         this.offset = 0;
       } else if (key.name === 'pageup' || key.name === 'pagedown') {
         this.follow = false;
+        this.anchors.delete(this.scrollRegion);
         const delta = this.pageSize * (key.name === 'pageup' ? -1 : 1);
         if (this.scrollRegion && !this.help) this.offsets.set(this.scrollRegion, (this.offsets.get(this.scrollRegion) ?? 0) + delta);
         else this.offset += delta;
@@ -418,6 +445,11 @@ export class Tui<Context> {
       else if (key.name === 'up' || key.name === 'down' || key.text === 'j' || key.text === 'k') {
         this.moveRow(key.name === 'up' || key.text === 'k' ? -1 : 1);
         this.message = '';
+      } else if (this.tree && this.selected?.folded !== undefined &&
+        (['enter', 'left', 'right'].includes(key.name) || key.text === 'h' || key.text === 'l')) {
+        const folded = key.name === 'enter' ? !this.selected.folded : key.name === 'left' || key.text === 'h';
+        this.folds.set(JSON.stringify([this.address, this.selected.path]), folded);
+        this.buildRows(this.tree);
       } else if (key.name === 'tab' || key.name === 'left' || key.name === 'right' || key.text === 'h' || key.text === 'l') {
         const back = key.name === 'left' || key.text === 'h' || key.shift;
         this.moveAcross(back ? -1 : 1, key.name === 'tab');
@@ -433,6 +465,7 @@ export class Tui<Context> {
 
   /** Each split only lays out its own group. Selection ranges are merged before terminal colours are applied. */
   frame<T = string>(height: number, width: number, highlight?: (before: string, selected: string, after: string) => T): (string | T)[] {
+    if (height <= 3) return ['', clean(this.address), 'H Help'].slice(3 - Math.max(0, height));
     const columns = Math.max(1, width);
     const status = height > 4 ? [this.help ? '' : clean(this.message)] : [];
     const pageSize = this.pageSize = Math.max(1, height - 3 - status.length);
@@ -455,8 +488,19 @@ export class Tui<Context> {
     const viewport = (lines: Line[], size: number, region: string): Line[] => {
       const focus = lines.findIndex(line => line.focused);
       let offset = region ? this.offsets.get(region) ?? 0 : this.offset;
-      if (this.follow && focus >= 0) offset = Math.min(focus, Math.max(offset, focus - size + 1));
+      const sceneRegion = !this.help && (!region || region.startsWith('main:'));
+      const manual = sceneRegion && (this.active && region ? !this.mainView.follow : !this.active && !this.follow);
+      const anchor = manual && this.anchors.get(region);
+      if (anchor) {
+        const index = lines.findIndex(line => line.anchor === anchor.key);
+        if (index >= 0) offset = index - anchor.gap;
+      }
+      if (!manual && this.follow && focus >= 0) offset = Math.min(focus, Math.max(offset, focus - size + 1));
       offset = Math.min(Math.max(0, offset), Math.max(0, lines.length - size));
+      if (manual) {
+        const gap = lines.slice(offset, offset + size).findIndex(line => line.anchor !== undefined);
+        if (gap >= 0) this.anchors.set(region, { key: lines[offset + gap]!.anchor!, gap });
+      }
       if (region) {
         this.offsets.set(region, offset);
         const mainWithoutControls = region.startsWith('main:') && !this.active && !this.selected;
@@ -529,16 +573,19 @@ export class Tui<Context> {
     const rows = (group: Row[], size: number): Line[] => {
       const out: Line[] = [];
       for (const row of group) {
+        const start = out.length;
         if (row.split) out.push(...splitLines(row.split, size));
         else if (row.control) out.push(...controlLines(row, row.control, size));
         else out.push(...wrap(row.text ? '  ' + row.text : '', size));
+        const path = row.path ?? row.control?.path;
+        if (path) for (let i = start; i < out.length; i++) out[i]!.anchor ??= JSON.stringify([path, i - start]);
       }
       return out;
     };
     const help = [
       'Tab / Shift+Tab   Next / previous field, button or link',
       '↓ j / ↑ k         Next / previous row',
-      '← h / → l         Move within a row',
+      '← h / → l         Fold / unfold a heading, or move within a row',
       'Enter             Edit a field, open a link or press a button',
       'While editing     Type text or use ←/→ for choices',
       'Enter / Tab       Keep the edit and move on',
@@ -562,6 +609,7 @@ export class Tui<Context> {
       const chars = Array.from(text);
       return highlight(chars.slice(0, selection.start).join(''), chars.slice(selection.start, selection.end).join(''), chars.slice(selection.end).join(''));
     });
+    while (shown.length < pageSize) shown.push('');
     return [this.help ? 'Help' : clean(this.address || 'Open a scene'), '', ...shown, ...status, 'H Help'];
   }
 }
