@@ -1,10 +1,11 @@
-import { get, isList, isObject, keysOf, same } from '../src/json.ts';
+import { get, isList, isObject, jsonValueKey, keysOf, same } from '../src/json.ts';
 import { argumentsOf, linkLabel } from '../src/presenter.ts';
 import type { Json, JsonGroup, Path } from '../src/types.ts';
 import type { SessionApp } from './session.ts';
 import { directTalks, type Talk } from '../src/talks.ts';
 import { clean, editLine } from './edit-line.ts';
 import { TalkPane, type Line, type Span, type Tone } from './talk-pane.ts';
+import { choicesOf, type Choice } from './choices.ts';
 import { valueOf } from './text.ts';
 
 export type CollapseMode = 'groups' | 'lists' | 'all';
@@ -12,7 +13,7 @@ type Control = { folded?: boolean; path: Path; node: JsonGroup; label: string; i
 type Row = { tone?: Tone; styledLength?: number; text: string; path?: Path; control?: Control; split?: Split };
 type Tab = Talk & { group: string; extras: Row[]; composer: Control; pane: TalkPane };
 type Split = { group: string; tabs: Tab[]; main: Row[] };
-type Field = { name: string; label: string; schema: JsonGroup; required: boolean; choices: readonly Json[]; text: string };
+type Field = { checklist?: Choice[]; name: string; label: string; schema: JsonGroup; required: boolean; choices: readonly Json[]; text: string };
 type Edit = { field: Field; before: string; cursor: number; replace: boolean };
 export type TuiKey = { name: string; text?: string; shift?: boolean };
 
@@ -70,14 +71,19 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
   return { rows, tabs };
 }
 
+function checkedValues(field: Field): Json[] {
+  const value: unknown = field.text ? JSON.parse(field.text) : [];
+  return Array.isArray(value) ? value : [];
+}
+
 function fieldsOf(action: JsonGroup): Field[] {
   return argumentsOf(action.input).map(({ name, schema, required }) => {
-    const alternatives = schema.oneOf ?? schema.anyOf;
-    const choices = isList(schema.enum) ? schema.enum : isList(alternatives) && alternatives.every(x => isObject(x) && x.const !== undefined)
-      ? alternatives.map(x => (x as JsonGroup).const!) : schema.type === 'boolean' ? [false, true] : [];
-    const initial = schema.default !== undefined ? schema.default : required ? choices[0] : undefined;
-    return { name, label: typeof schema.title === 'string' ? schema.title : linkLabel(name), schema, required, choices,
-      text: initial === undefined ? '' : display(initial) };
+    const options = choicesOf(schema);
+    const choices = options.length ? options.map(option => option.value) : schema.type === 'boolean' ? [false, true] : [];
+    const checklist = schema.type === 'array' && schema.uniqueItems === true && schema.prefixItems === undefined ? choicesOf(schema.items) : [];
+    const initial = schema.default !== undefined ? schema.default : required ? (checklist.length ? [] : choices[0]) : undefined;
+    return { name, ...(checklist.length ? { checklist } : {}), label: typeof schema.title === 'string' ? schema.title : linkLabel(name), schema, required, choices,
+      text: initial === undefined ? '' : checklist.length ? JSON.stringify(initial) : display(initial) };
   });
 }
 
@@ -307,7 +313,10 @@ export class Tui<Context> {
       const choice = f.choices.find(item => display(item) === f.text);
       if (choice !== undefined) return [f.name, choice];
       if (f.schema.type === 'object' || f.schema.type === 'array') {
-        try { return [f.name, JSON.parse(f.text)]; } catch { /* Let the protocol validate the entered value. */ }
+        try {
+          const parsed: Json = JSON.parse(f.text);
+          if (f.schema.type !== 'array' || isList(parsed)) return [f.name, parsed];
+        } catch { /* Fall through to the terminal's typed argument syntax. */ }
       }
       return [f.name, valueOf(f.schema, f.text)];
     }));
@@ -334,7 +343,7 @@ export class Tui<Context> {
     if (control.node.$ === 'link' && typeof control.node.to === 'string') return this.open(control.node.to, true);
     const field = control.fields[this.column];
     if (field) {
-      this.edit = { field, before: field.text, cursor: Array.from(field.text).length, replace: true };
+      this.edit = { field, before: field.text, cursor: field.checklist ? 0 : Array.from(field.text).length, replace: true };
       return;
     }
     if (control.node.effect === 'destroy') {
@@ -363,6 +372,20 @@ export class Tui<Context> {
     if (key.name === 'tab' || key.name === 'enter') {
       this.edit = undefined;
       this.moveAcross(key.shift ? -1 : 1, true);
+      return;
+    }
+    if (field.checklist) {
+      const options = field.checklist;
+      if (key.name === 'down') edit.cursor = (edit.cursor + 1) % options.length;
+      else if (key.name === 'up') edit.cursor = (edit.cursor + options.length - 1) % options.length;
+      else if (key.text === ' ') {
+        const selected = checkedValues(field);
+        const value = options[edit.cursor]!.value;
+        const index = selected.findIndex(item => jsonValueKey(item) === jsonValueKey(value));
+        if (index < 0) selected.push(value);
+        else selected.splice(index, 1);
+        field.text = JSON.stringify(selected);
+      }
       return;
     }
     if (field.choices.length) {
@@ -523,6 +546,22 @@ export class Tui<Context> {
         text += value;
       };
       control.fields.forEach((field, col) => {
+        if (field.checklist) {
+          const selected = checkedValues(field);
+          const label = field.label + (field.required ? ' *' : '');
+          part(label + ' [' + selected.length + ' selected]', col, 'label', Array.from(label).length);
+          if (this.edit?.field === field) {
+            start = -1; length = 0;
+            flush();
+            field.checklist.forEach((option, i) => {
+              const checked = selected.some(value => jsonValueKey(value) === jsonValueKey(option.value));
+              const text = indent + '  [' + (checked ? 'x' : ' ') + '] ' + option.label;
+              const cursor = i === this.edit!.cursor ? Array.from(indent).length + 2 : -1;
+              out.push(...wrap(text, size, cursor, cursor < 0 ? 0 : Array.from(text).length - cursor));
+            });
+          }
+          return;
+        }
         const label = field.label + (field.required ? ' * ' : ' ');
         const chars = Array.from(field.text);
         const editor = this.edit?.field === field && !field.choices.length ? this.edit : undefined;
@@ -602,6 +641,8 @@ export class Tui<Context> {
       '▸ / ▾ Heading     Right/l unfolds, Left/h folds. Enter toggles.',
       'Quantity [2]      Enter edits. Enter or Tab keeps the edit. Esc restores it.',
       'Product * ‹Tea›   Choose one. Enter edits, ←/→ cycle, Space advances.',
+      'Products [2 selected]   Enter opens the list. ↑/↓ move, Space toggles.',
+      '                        Enter or Tab accepts. Esc restores the selection.',
       '*                 Required field.',
       '[ Add an item ]   Enter runs the action. A disabled action shows its reason.',
       'Confirm? [y/N]    y confirms. n, Enter or Esc cancels.',

@@ -4,13 +4,13 @@
  *
  * It checks the schemas of the list in spec 3.4 and what follows from them at no cost: `type`, `properties`,
  * `required`, `additionalProperties`, `minLength`, `maxLength`, the formats `date`, `date-time`, `email` and `uri`,
- * `minimum`, `maximum`, `enum`, `const`, `oneOf` and `anyOf` of choices given by `const`, and `items`, `minItems`
+ * `minimum`, `maximum`, `enum`, `const`, `oneOf` and `anyOf` of choices given by `const`, and `items`, `uniqueItems`, `minItems`
  * and `maxItems`. It is not a JSON Schema validator. `covers` says whether a schema uses nothing else, and for one
  * that does, a caller gives a validator of its own.
  *
  * No part of the library runs this unasked. A server that checks arguments with its own schemas leaves it out.
  */
-import { entriesOf, isList, isObject, memberOf, namesOf, same } from './json.ts';
+import { entriesOf, isList, isObject, jsonValueKey, memberOf, namesOf, same } from './json.ts';
 import type { Issues, Json, JsonGroup, Refusal } from './types.ts';
 
 /** A validator a caller gives for schemas this file does not cover: a sentence for each argument that did not fit, or nothing where all fit. An issue under the empty name is about the arguments as a whole. */
@@ -47,6 +47,9 @@ export function covers(schema: Json): boolean {
         break;
       case 'additionalProperties': case 'items':
         if (!covers(value)) return false;
+        break;
+      case 'uniqueItems':
+        if (typeof value !== 'boolean') return false;
         break;
       case 'minLength': case 'maxLength': case 'minItems': case 'maxItems':
         if (!count(value)) return false;
@@ -129,6 +132,8 @@ function formatProblem(format: Json, text: string): string | undefined {
   }
 }
 
+const equalChoice = (a: Json, b: Json): boolean => same(a, b) || (typeof a === 'object' && typeof b === 'object' && jsonValueKey(a) === jsonValueKey(b));
+
 const listed = (values: readonly Json[]): string => values.map(value => typeof value === 'string' ? value : JSON.stringify(value)).join(', ');
 
 /** Why a value does not fit a schema, as a sentence, or undefined where it fits. */
@@ -141,14 +146,14 @@ function problem(schema: Json, value: Json): string | undefined {
     if (!types.some(each => isType(each, value))) return `This must be ${types.map(each => WORDS[each as string] ?? String(each)).join(' or ')}.`;
   }
   const fixed = memberOf(schema, 'const');
-  if (fixed !== undefined && !same(fixed, value)) return `This must be ${listed([fixed])}.`;
+  if (fixed !== undefined && !equalChoice(fixed, value)) return `This must be ${listed([fixed])}.`;
   const choices = memberOf(schema, 'enum');
-  if (isList(choices) && !choices.some(choice => same(choice, value))) return `This must be one of: ${listed(choices)}.`;
+  if (isList(choices) && !choices.some(choice => equalChoice(choice, value))) return `This must be one of: ${listed(choices)}.`;
   for (const keyword of ['oneOf', 'anyOf']) {
     const options = memberOf(schema, keyword);
     if (!isList(options)) continue;
     const values = options.map(option => memberOf(option as JsonGroup, 'const') as Json);
-    const matches = values.filter(each => same(each, value)).length;
+    const matches = values.filter(each => equalChoice(each, value)).length;
     if (keyword === 'oneOf' ? matches !== 1 : matches < 1) return `This must be one of: ${listed(values)}.`;
   }
   if (typeof value === 'string') {
@@ -173,6 +178,14 @@ function problem(schema: Json, value: Json): string | undefined {
     const most = memberOf(schema, 'maxItems');
     if (typeof least === 'number' && value.length < least) return `This must have at least ${least} ${least === 1 ? 'item' : 'items'}.`;
     if (typeof most === 'number' && value.length > most) return `This must have at most ${most} ${most === 1 ? 'item' : 'items'}.`;
+    if (memberOf(schema, 'uniqueItems') === true) {
+      const seen = new Set<string>();
+      for (const item of value) {
+        const key = jsonValueKey(item);
+        if (seen.has(key)) return 'Each item must be different.';
+        seen.add(key);
+      }
+    }
     const items = memberOf(schema, 'items');
     if (items !== undefined) {
       for (let index = 0; index < value.length; index++) {

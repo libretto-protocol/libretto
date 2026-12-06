@@ -92,6 +92,12 @@ export function same(a: Json, b: Json): boolean {
   return true;
 }
 
+/** A JSON value's identity for schema choices, independent of object key order. */
+export function jsonValueKey(value: Json): string {
+  return JSON.stringify(value, (_key, member: Json) => isObject(member)
+    ? Object.fromEntries(Object.keys(member).sort().map(name => [name, member[name]])) : member);
+}
+
 /** Reads JSON text into the written form. Text that is not JSON is answered with a sentence. */
 export function readJson(text: string): Result<Json> {
   try {

@@ -107,7 +107,7 @@ A reader MUST NOT act on a field of an action that it does not know. That holds 
 | a number | `{"type": "number"}` or `"integer"`, with `minimum` and `maximum` |
 | yes or no | `{"type": "boolean"}` |
 | one of several | `{"type": "string", "enum": […]}`, or with words for each choice, `"oneOf": [{"const": …, "title": …}, …]` |
-| several of several | `{"type": "array", "items": …}` with `minItems` and `maxItems`, the items a string with `enum`, or with `anyOf` or `oneOf` of `const` and `title` |
+| several of several | `{"type": "array", "items": …}` with optional `minItems` and `maxItems`, and `uniqueItems: true` for distinct picks, the items a string with `enum`, or with `anyOf` or `oneOf` of `const` and `title` |
 
 A face that cannot draw an argument's schema lets the person give the value as JSON, or says that it cannot.
 

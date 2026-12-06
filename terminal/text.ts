@@ -12,7 +12,8 @@
  */
 import { MARK, memberOf } from '../src/apply.ts';
 import { get, isList, isObject, keysOf, partName } from '../src/json.ts';
-import { linkLabel } from '../src/presenter.ts';
+import { choicesOf } from './choices.ts';
+import { argumentsOf as schemaArguments, linkLabel } from '../src/presenter.ts';
 import type { Json, JsonGroup, Path, Step } from '../src/types.ts';
 
 /** How wide a printed line may be, in characters. */
@@ -157,7 +158,7 @@ function commandLine(p: TerminalPresented, action: JsonGroup, path: Path, own?: 
   const why = own !== undefined ? own.why : typeof off === 'string' ? ` ${p.style('dim', `(not now: ${off})`)}` : '';
   // A command with its arguments is never broken across lines: its spaces are held together while the line is wrapped.
   const rest = [what, why.trim()].filter(part => part !== '').join(' ');
-  return wrap(`${p.style((own?.disabled ?? (typeof off === 'string')) ? 'dim' : 'command', typed.replace(/ /g, ' '))}${rest === '' ? '' : `  ${rest}`}`, '    ').replace(/ /g, ' ');
+  return wrap(`${p.style((own?.disabled ?? (typeof off === 'string')) ? 'dim' : 'command', typed.replace(/ /g, ' '))}${rest === '' ? '' : `  ${rest}`}`, '    ').replace(/ /g, ' ') + choiceGuide(action);
 }
 
 const indented = (lines: readonly string[], by = '  '): string[] => lines.map(line => line === '' ? '' : line.split('\n').map(each => `${by}${each}`).join('\n'));
@@ -269,12 +270,7 @@ export function commands(tree: JsonGroup): Command[] {
 /** How an argument is typed, from its schema. */
 function kindOf(schema: Json | undefined): string {
   if (!isObject(schema)) return '…';
-  const items = memberOf(schema, 'items');
-  const choices = memberOf(schema, 'enum') ?? memberOf(schema, 'oneOf') ?? (isObject(items) ? memberOf(items, 'enum') ?? memberOf(items, 'anyOf') : undefined);
-  if (isList(choices)) {
-    const named = choices.map(choice => isObject(choice) ? textOf(memberOf(choice, 'title') ?? memberOf(choice, 'const')) : textOf(choice));
-    return `${memberOf(schema, 'type') === 'array' ? 'some of ' : ''}${named.join('|')}`;
-  }
+  if (choicesOf(schema.type === 'array' ? schema.items : schema).length) return schema.type === 'array' ? 'choices' : 'choice';
   const type = memberOf(schema, 'type');
   const format = memberOf(schema, 'format');
   if (type === 'string') return typeof format === 'string' ? format : 'text';
@@ -296,6 +292,17 @@ function argumentsOf(action: JsonGroup | undefined): string {
   }).join(' ');
 }
 
+function choiceGuide(action: JsonGroup | undefined): string {
+  return schemaArguments(action?.input).map(({ name, schema }) => {
+    const multiple = schema.type === 'array';
+    const options = choicesOf(multiple ? schema.items : schema);
+    if (!options.length) return '';
+    const menu = options.map(({ label }, i) => (i + 1) + ') ' + label).join(' · ');
+    const example = multiple && options.length > 1 && schema.maxItems !== 1 ? '1,' + Math.min(3, options.length) : '1';
+    return '\n' + wrap('    ' + name + ': ' + menu + '  (' + name + '=' + example + ')', '      ');
+  }).join('');
+}
+
 /** Every command of a page as lines, for `:help`: each as typed, a row as `<row>`, what it does, and why it cannot be done now. */
 export function commandLines(tree: JsonGroup, style: Style = plain): string[] {
   return commands(tree).map(command => {
@@ -309,7 +316,7 @@ export function commandLines(tree: JsonGroup, style: Style = plain): string[] {
       what = `${typeof description === 'string' ? description : ''}${destroy ? ' It cannot be undone.' : ''}`.trim();
     }
     const off = command.off === undefined ? '' : ` ${style('dim', `(not now: ${command.off})`)}`;
-    return wrap(`  ${style(command.off !== undefined ? 'dim' : command.kind === 'open' ? 'link' : 'command', typed.replace(/ /g, ' '))}  ${what}${off}`, '      ').replace(/ /g, ' ');
+    return wrap(`  ${style(command.off !== undefined ? 'dim' : command.kind === 'open' ? 'link' : 'command', typed.replace(/ /g, ' '))}  ${what}${off}`, '      ').replace(/ /g, ' ') + choiceGuide(command.action);
   });
 }
 
@@ -340,11 +347,11 @@ export function words(line: string): string[] {
 export function valueOf(schema: Json | undefined, typed: string): Json {
   if (!isObject(schema)) return typed;
   const type = memberOf(schema, 'type');
-  const choices = memberOf(schema, 'oneOf') ?? memberOf(schema, 'enum');
-  if (isList(choices) && type !== 'array') {
-    const number = /^[1-9]\d*$/.test(typed) ? Number(typed) - 1 : -1;
-    const found = choices.find((choice, index) => index === number || (isObject(choice) ? memberOf(choice, 'title') === typed || memberOf(choice, 'const') === typed : textOf(choice) === typed));
-    if (found !== undefined) return isObject(found) ? memberOf(found, 'const') ?? typed : found;
+  if (type !== 'array') {
+    const choices = choicesOf(schema);
+    const numbered = /^[1-9]\d*$/.test(typed) ? choices[Number(typed) - 1] : undefined;
+    const choice = numbered ?? choices.find(option => option.label === typed || textOf(option.value) === typed);
+    if (choice) return choice.value;
   }
   if (type === 'integer' || type === 'number') {
     const number = Number(typed);
@@ -356,8 +363,7 @@ export function valueOf(schema: Json | undefined, typed: string): Json {
   }
   if (type === 'array') {
     const items = memberOf(schema, 'items');
-    const each = isObject(items) ? (isList(memberOf(items, 'anyOf')) ? { ...items, oneOf: memberOf(items, 'anyOf') as Json } : items) : undefined;
-    return typed === '' ? [] : typed.split(',').map(part => valueOf(each, part.trim()));
+    return typed === '' ? [] : typed.split(',').map(part => valueOf(items, part.trim()));
   }
   if (type === 'object' || (type === undefined && /^[[{]/.test(typed))) {
     try {

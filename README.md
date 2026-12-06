@@ -113,6 +113,10 @@ With interactive input and output, `libretto <target>` opens the TUI. Tab and Sh
 
 Focus a group, list or list item heading and press Left or `h` to fold it, Right or `l` to unfold it, or Enter to toggle it. Page Up and Page Down scroll the focused pane. Headings start expanded. Use `libretto examples/shop/app.js engage tui --collapsed` to start with every heading folded. The optional value can be `all`, `groups` or `lists` (also `group` or `list`). The scene root stays open.
 
+A TUI array field with `uniqueItems: true` and a fixed list of item choices opens an inline checklist. Use Up/Down to move, Space to toggle, Enter to accept, or Esc to restore the previous selection. Other arrays use ordered input and can include repeated values when the schema permits them.
+
+The CLI numbers each choice in the order shown. On the shop order, `/add name=1` selects Tea, 250 g. For an argument with multiple choices, enter comma-separated numbers such as `products=1,3`.
+
 Piping commands selects the CLI. You can also choose it with `engage cli` or `engage terminal`. Type `:help` for the current scene, `:open /counterOne` to open an address, and `/increment 2` to act. The CLI prints the changed parts of the scene after each action.
 
 ## The browser face
