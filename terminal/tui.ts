@@ -2,22 +2,26 @@ import { get, isList, isObject, keysOf, same } from '../src/json.ts';
 import { argumentsOf, linkLabel } from '../src/presenter.ts';
 import type { Json, JsonGroup, Path } from '../src/types.ts';
 import type { SessionApp } from './session.ts';
+import { directTalks, type Talk } from '../src/talks.ts';
+import { clean, TalkPane, type Line } from './talk-pane.ts';
 import { valueOf } from './text.ts';
 
 type Control = { path: Path; node: JsonGroup; label: string; indent: string; fields: Field[] };
-type Row = { text: string; control?: Control };
+type Row = { text: string; control?: Control; split?: Split };
+type Tab = Talk & { group: string; extras: Row[]; composer: Control; pane: TalkPane };
+type Split = { group: string; tabs: Tab[]; main: Row[] };
 type Field = { name: string; label: string; schema: JsonGroup; required: boolean; choices: readonly Json[]; text: string };
 type Edit = { field: Field; before: string; cursor: number; replace: boolean };
 export type TuiKey = { name: string; text?: string; shift?: boolean };
 
-const clean = (text: string) => text.replace(/[\x00-\x1f\x7f-\x9f]/g, ' ');
 const display = (value: Json): string => typeof value === 'string' ? value : JSON.stringify(value);
 const id = (control?: Control) => JSON.stringify(control?.path);
 
 /** Keep the scene's reading order and attach a row action to its stable row ID. */
-function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Field[]): Row[] {
+function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Field[], paneFor: (path: Path) => TalkPane): { rows: Row[]; tabs: Tab[] } {
   const rows: Row[] = [];
-  function visit(node: Json, path: Path, label: string, depth: number): void {
+  const tabs: Tab[] = [];
+  function visit(rows: Row[], node: Json, path: Path, label: string, depth: number): void {
     const pad = '  '.repeat(depth);
     if (isObject(node) && (node.$ === 'action' || node.$ === 'link' && typeof node.to === 'string')) {
       const title = typeof node.title === 'string' ? node.title : linkLabel(label);
@@ -27,15 +31,32 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
       else rows.push({ text, control: { node, path, label: title, indent: pad, fields: fieldsFor(node, path) } });
     } else if (isList(node) || isObject(node)) {
       if (label) rows.push({ text: pad + label });
-      if (isList(node)) node.forEach((item, index) => {
-        const step = isObject(item) && typeof item.id === 'string' ? item.id : index;
-        visit(item, [...path, step], String(step), depth + 1);
+      const talks = directTalks(node, path);
+      const main: Row[] = talks.length ? [] : rows;
+      const group = JSON.stringify(path);
+      const local = talks.map(talk => {
+        const extras: Row[] = [];
+        for (const key of keysOf(talk.node)) {
+          if (!['title', 'lines', 'open', 'say', 'error'].includes(key)) visit(extras, get(talk.node, key)!, [...talk.path, key], key, 0);
+        }
+        const composer: Control = { path: [...talk.path, 'say'], node: isObject(talk.node.say) ? talk.node.say : {},
+          label: 'Message', indent: '', fields: [] };
+        return { ...talk, group, extras, composer, pane: paneFor(talk.path) };
       });
-      else for (const key of keysOf(node)) visit(get(node, key)!, [...path, key], key, depth + Number(!!label));
+      tabs.push(...local);
+      if (isList(node)) node.forEach((item, index) => {
+        if (isObject(item) && item.$ === 'talk') return;
+        const step = isObject(item) && typeof item.id === 'string' ? item.id : index;
+        visit(main, item, [...path, step], String(step), depth + 1);
+      });
+      else for (const key of keysOf(node)) {
+        if (!talks.some(talk => talk.key === key)) visit(main, get(node, key)!, [...path, key], key, depth + Number(!!label));
+      }
+      if (local.length) rows.push({ text: '', split: { group, tabs: local, main } });
     } else rows.push({ text: pad + label + '  ' + display(node) });
   }
-  visit(tree, [], '', 0);
-  return rows;
+  visit(rows, tree, [], '', 0);
+  return { rows, tabs };
 }
 
 function fieldsOf(action: JsonGroup): Field[] {
@@ -52,6 +73,14 @@ function fieldsOf(action: JsonGroup): Field[] {
 /** One keyboard presenter for a native terminal and the showcase. Each key is handled against the displayed scene. */
 export class Tui<Context> {
   private rows: Row[] = [];
+  private tabs: Tab[] = [];
+  private active: Tab | undefined;
+  private composing = false;
+  private mainFocus: { path: string; column: number } | undefined;
+  private readonly panes = new Map<string, TalkPane>();
+  private readonly visibleTabs = new Map<string, string>();
+  private readonly offsets = new Map<string, number>();
+  private scrollRegion = '';
   private selected: Control | undefined;
   // A negative column selects the button at the end of a control row.
   private column = -1;
@@ -82,7 +111,8 @@ export class Tui<Context> {
     this.redraw = redraw;
   }
 
-  get editing(): boolean { return !!this.edit || this.location !== undefined; }
+  get inTalk(): boolean { return !!this.active; }
+  get editing(): boolean { return this.composing || !!this.edit || this.location !== undefined; }
 
   /** The browser hands Tab back to the page at either edge of the controls. */
   canTab(back: boolean): boolean {
@@ -121,6 +151,8 @@ export class Tui<Context> {
     this.stop = undefined;
     if (remember && this.address !== address && this.address) this.history.push(this.address);
     this.address = address;
+    this.tabs = []; this.active = undefined; this.composing = false; this.mainFocus = undefined;
+    this.visibleTabs.clear(); this.offsets.clear(); this.scrollRegion = '';
     this.rows = []; this.selected = undefined; this.column = -1; this.edit = undefined;
     this.confirming = false; this.help = false; this.version = undefined;
     this.location = undefined; this.message = ''; this.offset = 0; this.follow = true;
@@ -136,9 +168,20 @@ export class Tui<Context> {
       if ('tree' in answer) {
         this.version = answer.version;
         const previous = this.selected;
-        this.rows = rowsOf(answer.tree, (node, path) => this.fieldsFor(node, path));
+        const built = rowsOf(answer.tree, (node, path) => this.fieldsFor(node, path), path => {
+          const key = JSON.stringify([address, path]);
+          let pane = this.panes.get(key);
+          if (!pane) { pane = new TalkPane(); this.panes.set(key, pane); }
+          return pane;
+        });
+        this.rows = built.rows;
+        this.tabs = built.tabs;
+        if (this.active) {
+          this.active = this.tabs.find(tab => tab.pane === this.active!.pane);
+          if (!this.active) this.leaveTalk();
+        }
         const controls = this.controls();
-        const current = controls.find(item => id(item) === id(previous));
+        const current = controls.find(item => id(item) === id(this.selected));
         if (!current || !previous || !same(previous.node, current.node)) {
           if (this.edit || this.confirming) this.message = 'This action changed. Choose it again.';
           this.edit = undefined;
@@ -147,6 +190,7 @@ export class Tui<Context> {
         }
         this.selected = current ?? controls[0];
       } else if ('sentence' in answer) {
+        this.active = undefined; this.tabs = []; this.composing = false;
         this.rows = []; this.edit = undefined; this.confirming = false; this.selected = undefined; this.message = answer.sentence;
       }
       this.redraw();
@@ -162,7 +206,50 @@ export class Tui<Context> {
     this.redraw();
   }
 
-  private controls(): Control[] { return this.rows.flatMap(row => row.control ? [row.control] : []); }
+  private controls(): Control[] {
+    const collect = (rows: Row[]): Control[] => rows.flatMap(row => row.split ? collect(row.split.main) : row.control ? [row.control] : []);
+    return this.active ? [...collect(this.active.extras), this.active.composer] : collect(this.rows);
+  }
+
+  private cycleTalk(delta: number): void {
+    if (!this.tabs.length) return;
+    if (!this.active) this.mainFocus = this.selected ? { path: id(this.selected), column: this.column } : undefined;
+    const cycle = [undefined, ...this.tabs];
+    this.active = cycle[(cycle.indexOf(this.active) + delta + cycle.length) % cycle.length];
+    this.edit = undefined;
+    this.message = '';
+    this.composing = !!this.active;
+    if (this.active) {
+      for (const tab of this.tabs) {
+        if (tab.path.every((step, i) => step === this.active!.path[i])) this.visibleTabs.set(tab.group, tab.key);
+      }
+      this.selected = this.active.composer;
+      this.column = -1;
+    } else this.leaveTalk();
+  }
+
+  private leaveTalk(): void {
+    this.active = undefined;
+    this.composing = false;
+    const controls = this.controls();
+    this.selected = controls.find(control => id(control) === this.mainFocus?.path) ?? controls[0];
+    this.column = this.mainFocus?.column ?? -1;
+    this.message = '';
+  }
+
+  private async sendMessage(tab: Tab, confirmed = false): Promise<void> {
+    const say = tab.node.say;
+    if (tab.node.open === false || !isObject(say) || say.$ !== 'action' || typeof say.off === 'string') {
+      this.message = isObject(say) && typeof say.off === 'string' ? say.off : 'This talk is read-only.';
+      return;
+    }
+    if (!tab.pane.draft.trim()) return;
+    if (say.effect === 'destroy' && !confirmed) { this.composing = false; this.confirming = true; return; }
+    const field: Field = { name: 'line', label: 'Message', schema: { type: 'string' }, required: true, choices: [], text: tab.pane.draft };
+    if (await this.submit({ ...tab.composer, fields: [field] })) {
+      tab.pane.draft = ''; tab.pane.cursor = 0; tab.pane.follow(); this.message = '';
+    }
+  }
 
   private moveRow(delta: number): void {
     const controls = this.controls();
@@ -286,6 +373,18 @@ export class Tui<Context> {
         else if (key.name === 'escape') this.location = undefined;
         else if (key.name === 'backspace') this.location = Array.from(this.location).slice(0, -1).join('');
         else if (key.text) this.location += clean(key.text);
+      } else if (key.name === 'cycle' && !this.help && !this.confirming && !this.edit) {
+        this.cycleTalk(key.shift ? -1 : 1);
+      } else if (this.active && (key.name === 'scrollup' || key.name === 'scrolldown') && !this.help && !this.confirming) {
+        this.active.pane.scroll(key.name === 'scrollup' ? -1 : 1, false);
+      } else if (this.active && !this.confirming && (this.composing || this.selected === this.active.composer) && !this.help &&
+        ['up', 'down', 'pageup', 'pagedown'].includes(key.name) && (this.composing || key.name.startsWith('page'))) {
+        this.active.pane.scroll(key.name.endsWith('up') ? -1 : 1, key.name.startsWith('page'));
+      } else if (this.active && this.composing) {
+        if (key.name === 'escape') this.composing = false;
+        else if (key.name === 'enter') await this.sendMessage(this.active);
+        else if (key.name === 'tab') { this.composing = false; this.moveAcross(key.shift ? -1 : 1, true); }
+        else this.active.pane.edit(key);
       } else if (this.edit) {
         this.editKey(this.edit, key);
       } else if (key.text === 'H' || (this.help && key.name === 'escape')) {
@@ -293,15 +392,23 @@ export class Tui<Context> {
         this.offset = 0;
       } else if (key.name === 'pageup' || key.name === 'pagedown') {
         this.follow = false;
-        this.offset += this.pageSize * (key.name === 'pageup' ? -1 : 1);
+        const delta = this.pageSize * (key.name === 'pageup' ? -1 : 1);
+        if (this.scrollRegion && !this.help) this.offsets.set(this.scrollRegion, (this.offsets.get(this.scrollRegion) ?? 0) + delta);
+        else this.offset += delta;
       } else if (this.help) {
         return;
       } else if (this.confirming) {
         if (key.text?.toLowerCase() === 'y' && this.selected) {
           this.confirming = false;
-          await this.submit(this.selected);
+          if (this.active && this.selected === this.active.composer) {
+            this.composing = true;
+            await this.sendMessage(this.active, true);
+          } else await this.submit(this.selected);
         } else if (key.text?.toLowerCase() === 'n' || key.name === 'escape' || key.name === 'enter') this.confirming = false;
-      } else if (key.text === 'q') this.close();
+      } else if (key.text === 't' || key.text === 'T') this.cycleTalk(key.text === 't' ? 1 : -1);
+      else if (this.active && this.active.composer === this.selected && key.name === 'enter') this.composing = true;
+      else if (this.active && key.name === 'escape') this.leaveTalk();
+      else if (key.text === 'q') this.close();
       else if (key.text === 'o') this.location = '/';
       else if (key.name === 'escape' && this.history.length) await this.open(this.history.pop()!);
       else if (key.name === 'up' || key.name === 'down' || key.text === 'j' || key.text === 'k') {
@@ -320,81 +427,138 @@ export class Tui<Context> {
     finally { this.repeating = undefined; this.busy = false; if (this.running) this.redraw(); }
   }
 
-  /** The focused slice of each visible control line can be styled without changing its width. */
+  /** Each split only lays out its own group. Selection ranges are merged before terminal colours are applied. */
   frame<T = string>(height: number, width: number, highlight?: (before: string, selected: string, after: string) => T): (string | T)[] {
-    const lines: (string | T)[] = [];
-    let focus = 0;
     const columns = Math.max(1, width);
-    function line(text: string, selection?: { start: number; end: number }): void {
-      const chars = Array.from(clean(text));
-      if (!chars.length) lines.push('');
-      for (let i = 0; i < chars.length; i += columns) {
-        const end = Math.min(i + columns, chars.length);
-        if (highlight && selection && selection.start < end && selection.end > i) {
-          const from = Math.max(i, selection.start);
-          const to = Math.min(end, selection.end);
-          lines.push(highlight(chars.slice(i, from).join(''), chars.slice(from, to).join(''), chars.slice(to, end).join('')));
-        } else lines.push(chars.slice(i, end).join(''));
-      }
-    }
-    if (this.help) {
-      for (const text of [
-        'Tab / Shift+Tab   Next / previous field, button or link',
-        '↓ j / ↑ k         Next / previous row',
-        '← h / → l         Move within a row',
-        'Enter             Edit a field, open a link or press a button',
-        'While editing     Type text or use ←/→ for choices',
-        'Enter / Tab       Keep the edit and move on',
-        'Esc               Cancel the edit or go back',
-        'Page Up / Down    Scroll',
-        'o                 Open an address',
-        'q                 Quit',
-        'H / Esc           Close help',
-      ]) line(text);
-    } else {
-      for (const row of this.rows) {
-        if (lines.length) lines.push('');
-        const control = row.control;
-        if (!control) { line('  ' + row.text); continue; }
-        const indent = '  ' + control.indent;
-        let current = indent;
-        let selection: { start: number; end: number } | undefined;
-        const part = (text: string, col: number, caret = 0) => {
-          if (current !== indent && Array.from(current + '  ' + text).length > columns) {
-            line(current, selection);
-            current = indent;
-            selection = undefined;
-          }
-          if (current !== indent) current += '  ';
-          if (control === this.selected && col === this.column && !this.confirming && this.location === undefined) {
-            const start = Array.from(current).length;
-            selection = { start, end: start + Array.from(text).length };
-            focus = lines.length + Math.floor((start + caret) / columns);
-          }
-          current += text;
-        };
-        control.fields.forEach((field, col) => {
-          const label = field.label + (field.required ? ' * ' : ' ');
-          const chars = Array.from(field.text);
-          const editor = this.edit?.field === field && !field.choices.length ? this.edit : undefined;
-          if (editor) chars.splice(editor.cursor, 0, '│');
-          const value = field.choices.length ? '‹' + field.text + '›' : '[' + chars.join('') + ']';
-          part(label + value, col, editor ? Array.from(label).length + 1 + editor.cursor : 0);
-        });
-        part(row.text, -1);
-        line(current, selection);
-      }
-      if (this.confirming || this.location !== undefined) {
-        focus = lines.length;
-        const prompt = this.confirming ? 'This cannot be undone. Confirm? [y/N]' : 'Open address  [' + this.location + '│]';
-        line(prompt, { start: 0, end: Array.from(prompt).length });
-      }
-    }
     const status = height > 4 ? [this.help ? '' : clean(this.message)] : [];
-    this.pageSize = Math.max(1, height - 3 - status.length);
-    if (this.follow) this.offset = Math.min(focus, Math.max(this.offset, focus - this.pageSize + 1));
-    this.offset = Math.min(Math.max(0, this.offset), Math.max(0, lines.length - this.pageSize));
-    return [this.help ? 'Help' : clean(this.address || 'Open a scene'), '', ...lines.slice(this.offset, this.offset + this.pageSize),
-      ...status, 'H Help'];
+    const pageSize = this.pageSize = Math.max(1, height - 3 - status.length);
+    this.scrollRegion = '';
+    const wrap = (text: string, size: number, start = -1, length = 0, caret = start): Line[] => {
+      const chars = Array.from(clean(text));
+      const out: Line[] = [];
+      for (let i = 0; i < Math.max(1, chars.length); i += size) {
+        const end = Math.min(i + size, chars.length);
+        const line: Line = { text: chars.slice(i, end).join('') };
+        if (start < end && start + length > i) {
+          line.selection = { start: Math.max(0, start - i), end: Math.min(end, start + length) - i };
+          line.focused = caret >= i && caret < end;
+        }
+        out.push(line);
+      }
+      return out;
+    };
+
+    const viewport = (lines: Line[], size: number, region: string): Line[] => {
+      const focus = lines.findIndex(line => line.focused);
+      let offset = region ? this.offsets.get(region) ?? 0 : this.offset;
+      if (this.follow && focus >= 0) offset = Math.min(focus, Math.max(offset, focus - size + 1));
+      offset = Math.min(Math.max(0, offset), Math.max(0, lines.length - size));
+      if (region) {
+        this.offsets.set(region, offset);
+        const mainWithoutControls = region.startsWith('main:') && !this.active && !this.selected;
+        if ((focus >= 0 || mainWithoutControls) && lines.length > size && !this.scrollRegion) this.scrollRegion = region;
+      } else this.offset = offset;
+      return lines.slice(offset, offset + size);
+    };
+
+    const controlLines = (row: Row, control: Control, size: number): Line[] => {
+      const out: Line[] = [];
+      const indent = '  ' + control.indent;
+      let text = indent, start = -1, length = 0, caret = -1;
+      const flush = () => { out.push(...wrap(text, size, start, length, caret)); text = indent; start = -1; length = 0; };
+      const part = (value: string, col: number, cursor = 0) => {
+        if (text !== indent && Array.from(text + '  ' + value).length > size) flush();
+        if (text !== indent) text += '  ';
+        if (control === this.selected && col === this.column && !this.confirming && this.location === undefined) {
+          start = Array.from(text).length; length = Array.from(value).length; caret = start + cursor;
+        }
+        text += value;
+      };
+      control.fields.forEach((field, col) => {
+        const label = field.label + (field.required ? ' * ' : ' ');
+        const chars = Array.from(field.text);
+        const editor = this.edit?.field === field && !field.choices.length ? this.edit : undefined;
+        if (editor) chars.splice(editor.cursor, 0, '│');
+        const value = field.choices.length ? '‹' + field.text + '›' : '[' + chars.join('') + ']';
+        part(label + value, col, editor ? Array.from(label).length + 1 + editor.cursor : 0);
+      });
+      part(row.text, -1);
+      flush();
+      return out;
+    };
+
+    const talkLines = (tab: Tab, tabs: Tab[], size: number): Line[] => {
+      const clip = (text: string) => Array.from(clean(text)).slice(0, size).join('');
+      const title = tabs.length === 1 ? tab.title : tabs.map(each => each === tab ? '[' + each.title + ']' : each.title).join(' · ');
+      const head = wrap(title, size).slice(0, Math.max(1, pageSize - 3));
+      const extras = rows(tab.extras, size);
+      const say = tab.node.say;
+      const reason = tab.node.error ?? (tab.node.open === false ? 'This talk has ended.' :
+        isObject(say) ? say.off : 'Read-only');
+      if (typeof reason === 'string') extras.push(...wrap(reason, size));
+      const extraHeight = Math.min(extras.length, Math.max(0, Math.floor((pageSize - head.length - 1) / 2)));
+      const transcript = tab.pane.transcript(tab, size, Math.max(1, pageSize - head.length - extraHeight - 1));
+      const composer = tab.pane.composer(size, !this.confirming && this.location === undefined && this.selected === tab.composer, this.active === tab && this.composing);
+      return [...head, ...transcript.map(text => ({ text: clip(text) })), ...viewport(extras, extraHeight, 'extras:' + JSON.stringify(tab.path)), composer];
+    };
+
+    const splitLines = (split: Split, size: number): Line[] => {
+      const tab = split.tabs.find(each => each.key === this.visibleTabs.get(split.group)) ?? split.tabs[0]!;
+      const active = !!this.active && tab.path.every((step, i) => step === this.active!.path[i]);
+      if (!split.main.length || size < 52 && active) return talkLines(tab, split.tabs, size);
+      if (size < 52) return rows(split.main, size);
+      const leftWidth = Math.floor((size - 3) / 2);
+      const right = talkLines(tab, split.tabs, size - leftWidth - 3);
+      const left = viewport(rows(split.main, leftWidth), pageSize, 'main:' + split.group);
+      const offset = leftWidth + 3;
+      return Array.from({ length: Math.max(left.length, right.length) }, (_, index) => {
+        const a = left[index], b = right[index];
+        const first = a?.text ?? '';
+        const text = first + ' '.repeat(Math.max(0, leftWidth - Array.from(first).length)) + ' │ ' + (b?.text ?? '');
+        const line: Line = { text, focused: !!(a?.focused || b?.focused) };
+        if (a?.selection) line.selection = a.selection;
+        else if (b?.selection) line.selection = { start: offset + b.selection.start, end: offset + b.selection.end };
+        return line;
+      });
+    };
+
+    const rows = (group: Row[], size: number): Line[] => {
+      const out: Line[] = [];
+      for (const row of group) {
+        if (out.length) out.push({ text: '' });
+        if (row.split) out.push(...splitLines(row.split, size));
+        else if (row.control) out.push(...controlLines(row, row.control, size));
+        else out.push(...wrap('  ' + row.text, size));
+      }
+      return out;
+    };
+    const help = [
+      'Tab / Shift+Tab   Next / previous field, button or link',
+      '↓ j / ↑ k         Next / previous row',
+      '← h / → l         Move within a row',
+      'Enter             Edit a field, open a link or press a button',
+      'While editing     Type text or use ←/→ for choices',
+      'Enter / Tab       Keep the edit and move on',
+      't / T             Cycle forward / back through talks and the scene',
+      'Ctrl+T            Cycle while typing, where the terminal forwards it',
+      'In a talk         Enter sends. Esc keeps the draft and ends typing.',
+      '↑ / ↓, Ctrl+K/J   Scroll one transcript line while typing',
+      'Page Up / Down    Scroll one page',
+      'Esc               Cancel a field edit or go back',
+      'o                 Open an address',
+      'q                 Quit',
+      'H / Esc           Close help',
+    ];
+    const content = this.help ? help.flatMap(text => wrap(text, columns)) : rows(this.rows, columns);
+    if (!this.help && (this.confirming || this.location !== undefined)) {
+      const prompt = this.confirming ? 'This cannot be undone. Confirm? [y/N]' : 'Open address  [' + this.location + '│]';
+      content.push(...wrap(prompt, columns, 0, Array.from(prompt).length));
+    }
+    const shown = viewport(content, pageSize, '').map(({ text, selection }) => {
+      if (!selection || !highlight) return text;
+      const chars = Array.from(text);
+      return highlight(chars.slice(0, selection.start).join(''), chars.slice(selection.start, selection.end).join(''), chars.slice(selection.end).join(''));
+    });
+    return [this.help ? 'Help' : clean(this.address || 'Open a scene'), '', ...shown, ...status, 'H Help'];
   }
 }

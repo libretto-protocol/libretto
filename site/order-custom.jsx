@@ -56,38 +56,40 @@ function Receipt({scene, open}) {
     }
 
     return <article className="receipt">
-        <nav>
-            <button onClick={() => open(scene.customer)}>
-                {scene.customer.title}
-            </button>
-            <button onClick={() => open(scene.orders)}>{scene.orders.title}</button>
-        </nav>
-        <div className="receipt-head">
-            <span className="receipt-number">Order {order.number}</span>
-            <span className={'pill ' + order.status}>{order.status}</span>
-        </div>
-        <ul className="receipt-items">{items.map(item => <li key={item.id}>
-            <span>{item.quantity} ×</span><span>{item.name}</span>
-            <button disabled={pending || !!item.remove.off}
-                onClick={() => run(item.remove)}>Remove</button>
-        </li>)}</ul>
-        {!items.length && <p className="muted">Nothing in the order yet.</p>}
-        <div className="receipt-total">
-            <span>Total</span><strong>{order.total}</strong>
-        </div>
-        <div className="receipt-add">{products.map(name =>
-            <button key={name} disabled={pending || !!add.off}
-                onClick={() => run(() => scene.add({name}))}>+ {name}</button>,
-        )}</div>
-        <div className="receipt-next">
-            <button className={paying ? 'danger' : undefined}
-                disabled={pending || !!next.off}
-                onClick={() => run(next)}>{paying ? 'Pay' : 'Ship'}
-            </button>
-            {next.off && <span className="muted">{next.off}</span>}
+        <div className="receipt-main">
+            <nav>
+                <button onClick={() => open(scene.customer)}>
+                    {scene.customer.title}
+                </button>
+                <button onClick={() => open(scene.orders)}>{scene.orders.title}</button>
+            </nav>
+            <div className="receipt-head">
+                <span className="receipt-number">Order {order.number}</span>
+                <span className={'pill ' + order.status}>{order.status}</span>
+            </div>
+            <ul className="receipt-items">{items.map(item => <li key={item.id}>
+                <span>{item.quantity} ×</span><span>{item.name}</span>
+                <button disabled={pending || !!item.remove.off}
+                    onClick={() => run(item.remove)}>Remove</button>
+            </li>)}</ul>
+            {!items.length && <p className="muted">Nothing in the order yet.</p>}
+            <div className="receipt-total">
+                <span>Total</span><strong>{order.total}</strong>
+            </div>
+            <div className="receipt-add">{products.map(name =>
+                <button key={name} disabled={pending || !!add.off}
+                    onClick={() => run(() => scene.add({name}))}>+ {name}</button>,
+            )}</div>
+            <div className="receipt-next">
+                <button className={paying ? 'danger' : undefined}
+                    disabled={pending || !!next.off}
+                    onClick={() => run(next)}>{paying ? 'Pay' : 'Ship'}
+                </button>
+                {next.off && <span className="muted">{next.off}</span>}
+            </div>
+            {error && <p>{error}</p>}
         </div>
         <Desk desk={scene.desk} run={run} pending={pending} />
-        {error && <p>{error}</p>}
     </article>
 }
 

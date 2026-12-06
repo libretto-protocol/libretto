@@ -192,6 +192,7 @@ export const terminalPresenter: TerminalPresenter = p => {
       const here = [...path, id];
       if (isList(item)) return out.push(...indented(p.draw(number.trimEnd(), item, here)));
       if (!isObject(item)) return out.push(`  ${number}${textOf(item)}`);
+      if (partName(item) === 'talk') return out.push(...indented(p.draw(String(id), item, here)));
       if (partName(item) === 'link') return out.push(wrap('  ' + number + inline(p, item, here, key), '     ').replace(/ /g, ' '));
       const names = keysOf(item).filter(name => !(rows && name === 'id'));
       const values = names.filter(name => !isAction(get(item, name)));
@@ -432,7 +433,8 @@ export function helpText(tree: JsonGroup | undefined, style: Style = plain): str
   const own = [
     ['/<command> …', 'Does what the page offers. A row is named by its number or its id, an argument as name=value, quoted where it has a space.'],
     [':open <address>', 'Opens another scene.'],
-    [':back', 'Goes back to the scene before.'],
+    [':t [name]', 'Lists talks or opens one. Type a message and press Enter to send it.'],
+    [':back', 'Leaves the talk, then goes back through scenes.'],
     [':redraw', 'Prints the page whole again.'],
     [':help', 'Prints this.'],
     [':quit', 'Leaves.'],
@@ -453,27 +455,35 @@ function speakerOf(line: JsonGroup): string {
 }
 
 /** The talk's lines that are said, each as a person reads it; a line still being written is left out until it is said. */
+export function talkLine(line: JsonGroup, style: Style): string {
+  const status = get(line, 'status');
+  const reason = get(line, 'reason');
+  const only = get(line, 'only');
+  const after = status === 'failed' || status === 'cut' ? ` ${style('dim', `(${status === 'failed' ? 'it failed' : 'cut off'}${typeof reason === 'string' ? `: ${reason}` : ''})`)}` : '';
+  const apart = typeof only === 'string' ? `${style('dim', `(to ${only})`)} ` : '';
+  return wrap(`  ${style('speaker', `${speakerOf(line)}>`)} ${apart}${lineText(get(line, 'text'))}${after}`, '      ');
+}
+
 export const talkTerminalPresenter: TerminalPresenter = p => {
   const node = isObject(p.node) ? p.node : {};
   const out = [p.style('heading', p.key)];
   const lines = ((get(node, 'lines') as Json[] | undefined) ?? []).filter(isObject);
   const said = lines.filter(line => get(line, 'status') !== 'writing');
   if (said.length === 0) out.push(`  ${p.style('dim', 'Nothing has been said yet.')}`);
-  for (const line of said) {
-    const status = get(line, 'status');
-    const reason = get(line, 'reason');
-    const only = get(line, 'only');
-    const after = status === 'failed' || status === 'cut' ? ` ${p.style('dim', `(${status === 'failed' ? 'it failed' : 'cut off'}${typeof reason === 'string' ? `: ${reason}` : ''})`)}` : '';
-    const apart = typeof only === 'string' ? `${p.style('dim', `(to ${only})`)} ` : '';
-    out.push(wrap(`  ${p.style('speaker', `${speakerOf(line)}>`)} ${apart}${lineText(get(line, 'text'))}${after}`, '      '));
-  }
+  for (const line of said) out.push(talkLine(line, p.style));
   if (lines.length > said.length) out.push(`  ${p.style('dim', 'A line is being written.')}`);
+  return [...out, ...talkControls(p)];
+};
+
+export const talkControls: TerminalPresenter = p => {
+  const node = isObject(p.node) ? p.node : {};
+  const out: string[] = [];
   const cards = ((get(node, 'cards') as Json[] | undefined) ?? []).filter(isObject);
   cards.forEach((card, index) => out.push(...p.draw('card', card, [...p.path, 'cards', typeof get(card, 'id') === 'string' ? get(card, 'id') as string : index]).map(line => `  ${line}`)));
   const say = get(node, 'say');
   if (get(node, 'open') === false) out.push(`  ${p.style('dim', 'The talk has ended.')}`);
   else if (isAction(say)) out.push(...p.draw('say', say, [...p.path, 'say']).map(line => `  ${line}`));
-  for (const name of keysOf(node).filter(each => ['lines', 'say', 'cards', 'open', 'error'].indexOf(each) < 0)) out.push(...p.draw(name, get(node, name), [...p.path, name]).map(line => `  ${line}`));
+  for (const name of keysOf(node).filter(each => ['lines', 'say', 'cards', 'open', 'error', 'title'].indexOf(each) < 0)) out.push(...p.draw(name, get(node, name), [...p.path, name]).map(line => `  ${line}`));
   const error = get(node, 'error');
   if (typeof error === 'string') out.push(`  ${p.style('refusal', error)}`);
   return out;

@@ -34,6 +34,12 @@ The HTML presenter remembers successfully submitted arguments for the same brows
 
 An HTTP-only session cookie with `SameSite=Lax` identifies the browser at this mount. Each HTML handler keeps up to 32 forms per browser and 256 browsers in memory. Forms larger than 8 KiB including their schema and key are skipped. Restarting the handler clears the saved values. With cookies disabled the forms still submit and use their schema defaults after a redirect.
 
+## Talks
+
+A talk shares a row with its sibling members. Talks in the same group share a pane with a tab for each. Narrow pages stack the two panes. Tabs work with JavaScript disabled.
+
+Submitting a talk's `say` form clears its message and redirects to a GET with the talk path in the `talk` query parameter. While a line there is being written, the handler briefly waits for it to finish. A longer reply gets a waiting page that refreshes the GET until the full reply is available. The page also links directly back to the scene.
+
 ## Custom presenters
 
 Supply a function under the scene name in `presenters`. It receives the concrete `address`, the current `tree`, `render(path?)` and `escape(text)`. Return an HTML fragment, synchronously or asynchronously. Calling `render()` gives the default layout. Calling `render(['increment'])` embeds that action's form with its controls, version and validation feedback. Use `escape` for scene text interpolated into custom markup.

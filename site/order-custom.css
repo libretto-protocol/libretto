@@ -19,6 +19,11 @@
 .receipt button.danger { background: var(--stamp); color: #fff; border-color: var(--ink); }
 .receipt button:disabled { opacity: .4; box-shadow: none; cursor: not-allowed; }
 .receipt .muted { color: var(--faint); }
-.receipt-desk { transform: rotate(.4deg); }
+.receipt { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); align-items: start; }
+.receipt-main { display: grid; gap: 14px; min-width: 0; }
+.receipt-desk { transform: rotate(.4deg); min-width: 0; border-inline-start: 2px dashed var(--rule); padding-inline-start: 12px; }
+.receipt-desk h3 { margin-top: 0; }
+.receipt-desk ol { padding-inline-start: 1.5rem; overflow-wrap: anywhere; }
+.receipt-desk input { box-sizing: border-box; max-width: 100%; }
 .receipt nav { display: flex; flex-wrap: wrap; gap: 12px; }
 .receipt-next { flex-wrap: wrap; }

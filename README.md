@@ -80,6 +80,12 @@ const server = serve(() => ({
 }));
 ```
 
+## Talking to the Order desk
+
+Open the Order showcase and choose **Sys Admins**. In the TUI, press `t` to focus the Desk, type your message and press Enter. The composer stays at the bottom while you scroll with the arrows or Page Up and Page Down. If a reply arrives while you are reading older lines, a new-message indicator appears. Esc keeps your draft and leaves typing mode. Then `t` or `T` cycles through the talks and the scene.
+
+In the CLI, `:t` lists the talks. Enter `:t desk` to see the conversation and send plain text at the `desk>` prompt. Each finished reply appears once above your current input. `:back` returns to the order. The web and HTML presenters show the Desk beside the order. The HTML binding can finish a reply with JavaScript disabled.
+
 ## Examples, end to end
 
 Each example is an app and every way to use it, with a README that says what runs where.

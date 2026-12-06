@@ -1,4 +1,5 @@
 import { get, isList, isObject, keysOf, kindOf, partName, same } from '../src/json.ts';
+import { directTalks, type Talk } from '../src/talks.ts';
 import { at } from '../src/path.ts';
 import { argumentsOf, linkLabel, type Schema } from '../src/presenter.ts';
 import type { Json, JsonGroup, Path, Refusal, Whole } from '../src/types.ts';
@@ -81,7 +82,7 @@ function control(name: string, schema: Schema, required: boolean, value: Json | 
 }
 
 export function htmlPage(address: string, scene: Whole, href: (address: string) => string | undefined, sent?: Submission,
-  recall?: (path: Path, schema: Json | undefined) => JsonGroup | undefined): HTMLPage {
+  recall?: (path: Path, schema: Json | undefined) => JsonGroup | undefined, preferredTalk?: Path): HTMLPage {
   const note = (kind: string, text?: string) => text === undefined ? '' : '<small data-kind="' + kind + '">' + escapeHTML(text) + '</small>';
   function form(action: JsonGroup, path: Path, liveValue?: Json): string {
     const label = escapeHTML(stringOf(action.title) ?? String(path.at(-1) ?? ''));
@@ -124,7 +125,8 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
       return '<table data-kind="rows"><thead><tr>' + [...columns].map(k => '<th>' + escapeHTML(k) + '</th>').join('') +
         (hasActions ? '<th></th>' : '') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table>';
     }
-    return '<ul data-kind="list">' + items.map((item, i) => '<li>' + draw(item, childPath(item, i)) + '</li>').join('') + '</ul>';
+    const members = items.flatMap((item, i) => isObject(item) && item.$ === 'talk' ? [] : ['<li>' + draw(item, childPath(item, i)) + '</li>']);
+    return splitTalks(members.length || !items.length ? '<ul data-kind="list">' + members.join('') + '</ul>' : '', directTalks(items, path), path);
   }
   function draw(node: Json, path: Path): string {
     if (isList(node)) return list(node, path);
@@ -147,14 +149,29 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
           '><span data-kind="speaker">' + escapeHTML(stringOf(line.speaker) ?? '') + '</span>' + note('only', stringOf(line.only)) +
           '<span data-kind="text">' + escapeHTML(stringOf(line.text) ?? '') + '</span>' + note('reason', stringOf(line.reason)) + '</li>').join('') +
         '</ol>' + note('error', stringOf(node.error)) + (node.open === false ? note('ended', 'The talk has ended.') : '') +
-        keysOf(node).filter(k => !['lines', 'open', 'error'].includes(k)).map(k => draw(get(node, k)!, [...path, k])).join('') + '</section>';
+        keysOf(node).filter(k => !['title', 'lines', 'open', 'error'].includes(k)).map(k => draw(get(node, k)!, [...path, k])).join('') + '</section>';
     }
-    return '<dl data-kind="group">' + keysOf(node).map(k => {
+    const talks = directTalks(node, path);
+    const members = keysOf(node).filter(k => !talks.some(talk => talk.key === k));
+    const membersHTML = '<dl data-kind="group">' + members.map(k => {
       const child = get(node, k)!;
       const kind = partName(child) ?? kindOf(child);
       const label = kind !== 'action' && kind !== 'field' && (kind !== 'link' || (isObject(child) && typeof child.title === 'string'));
       return '<div' + attr('data-member', kind) + '>' + (label ? '<dt>' + escapeHTML(k) + '</dt>' : '') + '<dd>' + draw(child, [...path, k]) + '</dd></div>';
     }).join('') + '</dl>';
+    return splitTalks(members.length || !talks.length ? membersHTML : '', talks, path);
+  }
+  function splitTalks(membersHTML: string, talks: Talk[], path: Path): string {
+    if (!talks.length) return membersHTML;
+    const preferred = sent?.path ?? preferredTalk;
+    const selected = talks.find(talk => preferred && talk.path.every((step, i) => step === preferred[i])) ?? talks[0];
+    const panes = talks.map(talk => {
+      const title = escapeHTML(talk.title);
+      const tab = talks.length === 1 ? '<h3>' + title + '</h3>' : '<label data-kind="talk-tab"><input type="radio"' +
+        attr('name', 'talk-' + JSON.stringify(path)) + (talk === selected ? ' checked' : '') + '>' + title + '</label>';
+      return tab + '<div data-kind="talk-panel">' + draw(talk.node, talk.path) + '</div>';
+    });
+    return '<section data-kind="talk-split">' + membersHTML + '<section data-kind="talks">' + panes.join('') + '</section></section>';
   }
   return { address, tree: scene.tree, escape: escapeHTML, render(path = []) {
     const node = at(scene.tree, path);

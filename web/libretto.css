@@ -18,13 +18,13 @@
 [data-kind="group"] > div { display: flex; gap: .75rem; align-items: baseline; margin: .25rem 0; }
 [data-kind="group"] dt { min-width: 6rem; color: var(--quiet); }
 [data-kind="group"] dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
-[data-kind="scene"] > dl { display: grid; gap: 14px; }
-[data-kind="scene"] > dl > div { display: block; margin: 0; }
-[data-kind="scene"] > dl > div:is([data-member="string"], [data-member="boolean"], [data-member="number"], [data-member="null"], [data-member="link"]) {
+:is([data-kind="scene"], [data-kind="talk-split"]) > dl { display: grid; gap: 14px; }
+:is([data-kind="scene"], [data-kind="talk-split"]) > dl > div { display: block; margin: 0; }
+:is([data-kind="scene"], [data-kind="talk-split"]) > dl > div:is([data-member="string"], [data-member="boolean"], [data-member="number"], [data-member="null"], [data-member="link"]) {
   display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px;
   background: var(--paper); border: 1px solid var(--edge); border-radius: 8px; padding: 8px 14px;
 }
-[data-kind="scene"] > dl > div > dt:has(+ dd > :is(dl, ul, table, section)) {
+:is([data-kind="scene"], [data-kind="talk-split"]) > dl > div > dt:has(+ dd > :is(dl, ul, table, section)) {
   margin: 0 0 7px; font-size: 15px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em;
 }
 [data-kind="scene"] dd > :is(dl, ul, table, section, form), [data-kind="scene"] [data-kind="card"] {
@@ -63,3 +63,21 @@
 [data-kind="line"]:is([data-status="failed"], [data-status="cut"]) [data-kind="text"] { color: var(--quiet); text-decoration: line-through; }
 [data-kind="image"] img { max-width: 100%; }
 [data-kind="ended"], [data-kind="error"] { color: var(--quiet); font-style: italic; }
+[data-kind="talk-split"] {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  align-items: start; gap: 1rem; min-width: 0;
+}
+[data-kind="talk-split"] > dl { overflow-x: auto; }
+[data-kind="group"] > div:has(> dd > [data-kind="talk-split"]) { display: block; }
+[data-kind="talks"] {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem;
+  min-width: 0; padding: .8rem; background: var(--paper); border: 1px solid var(--edge); border-radius: 8px;
+}
+[data-kind="talks"] h3 { margin: 0; font-size: 1rem; }
+[data-kind="talk-panel"] { order: 1; width: 100%; min-width: 0; overflow-wrap: anywhere; }
+[data-kind="talk-tab"] { position: relative; padding: .2em .6em; border-bottom: 2px solid transparent; cursor: pointer; }
+[data-kind="talk-tab"] input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+[data-kind="talk-tab"]:has(:checked) { color: var(--blue); border-color: currentColor; }
+[data-kind="talk-tab"]:focus-within { outline: 2px solid var(--blue); }
+[data-kind="talk-tab"]:not(:has(:checked)) + [data-kind="talk-panel"] { display: none; }
+[data-kind="talk-panel"] label { min-width: 0; }

@@ -71,7 +71,9 @@ Engage
                      watch
   messages           the requests as JSON, one per line
   tui                keyboard interface (interactive default)
+                     t / T cycle talks, Esc keeps the draft
   cli                slash commands (default for pipes)
+                     :t lists talks, :back leaves a talk
   terminal           alias for cli
   rest               HTTP shell and local Swagger UI for a module
                      or a REST mount (HTTP or Unix socket)
@@ -586,10 +588,10 @@ if (mode === 'rest') {
   const sessionApp: Pick<Libretto<unknown>, 'watch' | 'act'> = {
     watch: (...args) => app.watch(...args), act: (...args) => app.act(...args),
   };
+  const refresh = reached.kind === 'binding' && reached.transport.kind !== 'stdio' ? app.changed : undefined;
   if (mode === 'tui') {
-    const refresh = reached.kind === 'binding' && reached.transport.kind !== 'stdio' ? app.changed : undefined;
     await runTui(sessionApp, context, first()?.address, reload => swaps.push(reload), refresh).catch(error => fail(sentenceOf(error)));
-  } else await runTerminal(sessionApp, context, first()?.address);
+  } else await runTerminal(sessionApp, context, first()?.address, {}, refresh);
   await end();
 } else if (mode !== undefined) {
   const target = where(reached);

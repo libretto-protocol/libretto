@@ -158,10 +158,10 @@ await app.serve(url, binding, {limit, context: request => …})   // {url, swagg
   their input schema), links, `talk`, `card`, `field`, `image`; `off` and refusals with `issues` shown. It patches its
   element in place and listens on it alone (`data-act`, `data-set`, `data-to`). `mount(element, app, context,
   {renderers, scenes})` follows the hash and rereads on focus. `web/libretto.css` keys on `data-kind`.
-- **TUI** (`terminal/tui.ts`, `node/tui.ts`, `libretto <target> engage tui`): action fields sit beside their button. Tab visits each control, arrows or `hjkl` navigate, Enter edits or activates, and `H` opens help. Each action keeps its values for the session. Destructive actions ask for confirmation. HTTP scenes refresh every second; typing survives changes to other parts of the scene.
+- **TUI** (`terminal/tui.ts`, `node/tui.ts`, `libretto <target> engage tui`): action fields sit beside their button. Tab visits each control, arrows or `hjkl` navigate, Enter edits or activates, and `H` opens help. Each action keeps its values for the session. Destructive actions ask for confirmation. HTTP scenes refresh every second; typing survives changes to other parts of the scene. A group's talks share a pane with a pinned message field. `t` and `T` cycle through talks and back to the scene. Esc leaves typing. Scrolling up holds the reading position as replies arrive.
 - **CLI** (`terminal/`, `@viliai/libretto/terminal`; `node/terminal.ts`; `libretto <target> engage cli`):
   each action printed where the tree has it as the `/` command that takes it; a list's row actions once under it,
-  after a blank line, as `For any row, by its number or id:`; links with their command; a talk by speaker. The session
+  after a blank line, as `For any row, by its number or id:`; links with their command; each talk with its `:t` command. `:t desk` opens the transcript, accepts plain messages and prints each completed line once. `:back` returns to the same scene. The session
   watches its scene, prints the page whole, then only the blocks that changed; `:open`, `:back`, `:redraw`, `:help`,
   `:quit`; presenters of one's own for a scene or a named part (`TerminalLook`).
 

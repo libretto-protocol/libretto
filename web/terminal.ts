@@ -42,7 +42,12 @@ function keyboard<Context>(element: HTMLElement, app: SessionApp<Context>, conte
   const names: Record<string, string> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
   screen.onblur = () => tui.blur();
   screen.onkeydown = event => {
-    if (!tui.running || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+    if (!tui.running || event.altKey || event.metaKey || event.isComposing) return;
+    if (event.ctrlKey) {
+      const command = { t: 'cycle', j: 'scrolldown', k: 'scrollup' }[event.key.toLowerCase()];
+      if (command) { event.preventDefault(); void tui.key({ name: command, shift: event.shiftKey }); }
+      return;
+    }
     if (event.key === 'Tab' && !tui.canTab(event.shiftKey)) return;
     const key: TuiKey = { name: names[event.key] ?? event.key.toLowerCase(), shift: event.shiftKey };
     if (Array.from(event.key).length === 1) key.text = event.key;
@@ -67,26 +72,28 @@ function commands<Context>(element: HTMLElement, app: SessionApp<Context>, conte
   input.setAttribute('aria-label', 'Terminal command');
   input.autocomplete = 'off';
   input.spellcheck = false;
-  form.append('> ', input);
+  const prompt = document.createTextNode('> ');
+  form.append(prompt, input);
   element.append(screen, form);
   function say(text: string, kind = 'out'): void {
     const line = document.createElement('div');
     line.className = kind;
     line.textContent = text;
+    const atBottom = screen.scrollHeight - screen.scrollTop - screen.clientHeight <= 1;
     screen.append(line);
-    screen.scrollTop = screen.scrollHeight;
+    if (atBottom) screen.scrollTop = screen.scrollHeight;
   }
   let answer: ((accepted: boolean) => void) | undefined;
   let handling = false;
   const session = new Session(app, context, address, {
-    say, confirm: question => new Promise(resolve => { say(question, 'ask'); answer = resolve; }),
+    prompt: value => { prompt.data = value; }, say, confirm: question => new Promise(resolve => { say(question, 'ask'); answer = resolve; }),
   });
   form.onsubmit = async event => {
     event.preventDefault();
     const text = input.value;
     if (handling && !answer) return;
     input.value = '';
-    say('> ' + text, 'typed-line');
+    say(session.prompt + text, 'typed-line');
     if (answer) {
       answer(/^y(es)?$/i.test(text.trim()));
       answer = undefined;

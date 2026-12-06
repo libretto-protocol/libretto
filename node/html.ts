@@ -1,9 +1,12 @@
+import { setTimeout as delay } from 'node:timers/promises';
+import { isObject } from '../src/json.ts';
+import { linesOf } from '../src/talks.ts';
 import { readFile } from 'node:fs/promises';
 import { addressSteps, routesOf } from '../src/addresses.ts';
-import { actionAt } from '../src/path.ts';
+import { actionAt, at } from '../src/path.ts';
 import { pathOf, type HTTPHandler, type HTTPRequest, type HTTPResponse } from '../src/resources.ts';
 import type { Protocol } from '../src/scenes.ts';
-import type { JsonGroup, Refusal, Whole } from '../src/types.ts';
+import type { JsonGroup, Path, Refusal, Whole } from '../src/types.ts';
 import { HTMLFormMemory, recalled, remember } from './html-form-memory.ts';
 import { escapeHTML, formInput, htmlPage, type HTMLPresenter, type Submission } from './html-presenter.ts';
 
@@ -59,9 +62,9 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
   }, '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<title>' + escapeHTML(title) + '</title><link rel="stylesheet" href="' + escapeHTML(base + cssPath) + '"></head><body><main data-kind="scene">' + body + '</main></body></html>'];
   const problem = (status: number, text: string) => document(status, 'Libretto', '<p data-kind="refusal">' + escapeHTML(text) + '</p>');
-  const redirect = (address: string): HTTPResponse => {
+  const redirect = (address: string, talk?: Path): HTTPResponse => {
     const location = href(address);
-    return location ? [303, { location, 'cache-control': 'no-store' }, ''] : problem(502, 'The app returned an invalid scene address.');
+    return location ? [303, { location: location + (talk ? '?talk=' + encodeURIComponent(JSON.stringify(talk)) : ''), 'cache-control': 'no-store' }, ''] : problem(502, 'The app returned an invalid scene address.');
   };
 
   return async (context, req) => {
@@ -89,14 +92,36 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
     const { forms, cookie } = memory.browser(req, base);
     const withCookie = (response: HTTPResponse): HTTPResponse => cookie
       ? [response[0], { ...response[1], 'set-cookie': cookie }, response[2]] : response;
-    const show = async (whole: Whole, sent?: Submission): Promise<HTTPResponse> => {
-      const page = htmlPage(address, whole, href, sent, (path, schema) => recalled(forms, address, path, schema));
+    const show = async (whole: Whole, sent?: Submission, selected?: Path): Promise<HTTPResponse> => {
+      const page = htmlPage(address, whole, href, sent, (path, schema) => recalled(forms, address, path, schema), selected);
       const presenter = options.presenters && Object.hasOwn(options.presenters, found.scene.name) ? options.presenters[found.scene.name] : undefined;
       const content = presenter ? await presenter(page) : page.render();
       return withCookie(document(sent ? statusOf(sent.refusal) : 200, found.scene.name,
         (sent ? '<p data-kind="refusal">' + escapeHTML(sent.refusal.sentence) + '</p>' : '') + content));
     };
-    if (req.method === 'GET') return show(scene);
+    if (req.method === 'GET') {
+      const chosen = new URLSearchParams(req.path.slice(full.length)).get('talk');
+      if (!chosen) return show(scene);
+      let path: unknown;
+      try { path = JSON.parse(chosen); } catch { return problem(400, 'Invalid talk path.'); }
+      if (!Array.isArray(path) || !path.length || !path.every(step => typeof step === 'string')) return problem(400, 'Invalid talk path.');
+      let current = scene;
+      const until = Date.now() + 2400;
+      for (;;) {
+        const talk = at(current.tree, path);
+        if (!isObject(talk) || talk.$ !== 'talk' || !linesOf(talk).some(line => line.status === 'writing')) return show(current, undefined, path);
+        if (Date.now() >= until) {
+          const [status, headers, body] = document(200, 'Waiting for a reply', '<p>The reply is being written…</p><a href="' + escapeHTML(href(address)!) + '">Open scene</a>');
+          return withCookie([status, { ...headers, refresh: '1' }, body]);
+        }
+        await delay(200);
+        const next = await protocol.read(context, { address });
+        if ('moved' in next) return redirect(next.moved);
+        if ('sentence' in next) return problem(statusOf(next), next.sentence);
+        if (!('tree' in next)) throw new Error('A full read must give the scene tree.');
+        current = next;
+      }
+    }
 
     const fields = new URLSearchParams(req.body);
     if (fields.getAll('action').length !== 1 || fields.getAll('at').length !== 1) return problem(400, 'The form needs its action and version.');
@@ -112,6 +137,11 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
     catch (error) { return show(scene, { path, fields, refusal: { code: 'invalid', sentence: error instanceof Error ? error.message : String(error) } }); }
     const answer = await protocol.act(context, { address, path, at: version, input });
     if (answer.taken) {
+      const parent = path.slice(0, -1);
+      const talk = at(scene.tree, parent);
+      if (path.at(-1) === 'say' && isObject(talk) && talk.$ === 'talk') {
+        return withCookie(redirect(answer.moved ?? address, answer.moved ? undefined : parent));
+      }
       remember(forms, address, path, action.input, input);
       return withCookie(redirect(answer.moved ?? address));
     }

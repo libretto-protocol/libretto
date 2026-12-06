@@ -22,6 +22,7 @@
  * the input's arguments) takes the action at that path, `data-set` sets a field, and `data-to` opens a link. A
  * renderer that draws its own controls uses the same attributes.
  */
+import { directTalks, type Talk } from '../src/talks.ts';
 import { at } from '../src/path.ts';
 import { apply } from '../src/apply.ts';
 import { argumentsOf, linkLabel, schemaOf, type Schema } from '../src/presenter.ts';
@@ -84,6 +85,7 @@ export function h(tag: string, attributes: Attributes = {}, ...children: Array<N
   return element;
 }
 
+let nextFace = 0;
 const pathText = (path: Path): string => JSON.stringify(path);
 const kindAttribute = (kind: string): Attributes => ({ 'data-kind': kind });
 
@@ -104,6 +106,9 @@ function patch(from: Node, to: Node): void {
   const target = to as Element;
   for (const { name } of [...from.attributes]) if (!target.hasAttribute(name)) from.removeAttribute(name);
   for (const { name, value } of [...target.attributes]) if (from.getAttribute(name) !== value) from.setAttribute(name, value);
+  if (from instanceof HTMLInputElement && from.type === 'radio' && target.hasAttribute('data-talk-choice')) {
+    from.checked = target.hasAttribute('checked');
+  }
   // A control keeps what was typed, unless it shows a value of the tree (`data-value`) and is not being typed into.
   if (isControl(from) && target.hasAttribute('data-value') && document.activeElement !== from) {
     if (from instanceof HTMLInputElement && from.type === 'checkbox') from.checked = (target as HTMLInputElement).checked;
@@ -175,6 +180,8 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
   const refusals = new Map<string, JsonGroup>();
   const pending = new Set<string>();
   const acts = options.act !== undefined;
+  const face = ++nextFace;
+  const selectedTalk = new Map<string, string>();
   const href = options.href ?? (to => `#${to}`);
 
   /** The label of an action: its title, or its key. */
@@ -192,20 +199,36 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
     typeof refusalOf(path)?.sentence === 'string' ? h('small', kindAttribute('refusal'), refusalOf(path)?.sentence as string) : undefined,
   ];
 
+  function splitTalks(list: HTMLElement, talks: Talk[], at: At): HTMLElement {
+    if (!talks.length) return list;
+    const pane = h('section', kindAttribute('talks'));
+    const name = 'talk-' + face + '-' + pathText(at.path);
+    const selected = talks.find(talk => talk.key === selectedTalk.get(name)) ?? talks[0]!;
+    for (const talk of talks) {
+      pane.append(talks.length === 1 ? h('h3', {}, talk.title) :
+        h('label', { 'data-kind': 'talk-tab', 'data-key': 'tab:' + talk.key },
+          h('input', { type: 'radio', name, value: talk.key, checked: talk === selected, 'data-talk-choice': true }), talk.title));
+      pane.append(h('div', { 'data-kind': 'talk-panel', 'data-key': 'panel:' + talk.key }, at.draw(talk.node, talk.path.slice(-1), talk.key)));
+    }
+    return h('section', kindAttribute('talk-split'), list.childElementCount ? list : undefined, pane);
+  }
+
   const defaults: { [kindOrPart: string]: Renderer } = {
     value: node => h('span', kindAttribute('value'), node === null ? '—' : String(node)),
 
     group: (node, at) => {
       const group = node as JsonGroup;
       const list = h('dl', kindAttribute('group'));
+      const talks = directTalks(group, at.path);
       for (const key of keysOf(group)) {
+        if (talks.some(talk => talk.key === key)) continue;
         const child = get(group, key) as Json;
         const kind = kindOf(child);
         const part = partName(child);
         const labelled = kind !== 'action' && part !== 'field' && (part !== 'link' || (isObject(child) && typeof child.title === 'string'));
         list.append(h('div', { 'data-key': key, 'data-member': part ?? kind }, labelled ? h('dt', {}, key) : undefined, h('dd', {}, at.draw(child, key, key))));
       }
-      return list;
+      return splitTalks(list, talks, at);
     },
 
     list: (node, at) => {
@@ -232,9 +255,9 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
       const list = h('ul', kindAttribute('list'));
       (node as Json[]).forEach((item, index) => {
         const step = isObject(item) && typeof item.id === 'string' ? item.id : String(index);
-        list.append(h('li', { 'data-key': step }, at.draw(item, step)));
+        if (!isObject(item) || item.$ !== 'talk') list.append(h('li', { 'data-key': step }, at.draw(item, step)));
       });
-      return list;
+      return splitTalks(list, directTalks(items, at.path), at);
     },
 
     action: (node, at) => {
@@ -290,7 +313,7 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
       if (isList(talk.cards)) section.append(at.draw(talk.cards, 'cards', 'cards'));
       const say = get(talk, 'say');
       if (say !== undefined) section.append(at.draw(say, 'say', 'say'));
-      const rest = keysOf(talk).filter(key => !['lines', 'open', 'say', 'cards', 'error'].includes(key));
+      const rest = keysOf(talk).filter(key => !['title', 'lines', 'open', 'say', 'cards', 'error'].includes(key));
       for (const key of rest) section.append(h('div', { 'data-key': key }, h('span', {}, key), at.draw(get(talk, key) as Json, key, key)));
       return section;
     },
@@ -419,6 +442,10 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
     void take(path, input, form);
   };
   const onChange = (event: Event): void => {
+    if (event.target instanceof HTMLInputElement && event.target.closest('[data-kind="talk-tab"]')) {
+      selectedTalk.set(event.target.name, event.target.value);
+      return;
+    }
     const control = event.target instanceof Element ? event.target.closest('[data-set]') : null;
     const path = pathIn(control?.getAttribute('data-set') ?? null);
     if (control === null || path === undefined || !isControl(control)) return;

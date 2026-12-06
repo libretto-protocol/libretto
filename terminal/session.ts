@@ -14,15 +14,19 @@
  *     await session.handle('/increment 2')
  */
 import { isObject, partName } from '../src/json.ts';
+import { at } from '../src/path.ts';
+import { linesOf, talksIn, type Talk } from '../src/talks.ts';
+import { linkLabel } from '../src/presenter.ts';
 import type { Protocol } from '../src/scenes.ts';
 import type { ActAnswer, Json, JsonGroup, Path, ReadAnswer } from '../src/types.ts';
-import { ask, helpText, partPresenters, terminalPresenter, typedOf, type Style, type TerminalPresented, type TerminalPresenter } from './text.ts';
+import { ask, helpText, partPresenters, talkControls, talkLine, terminalPresenter, typedOf, type Style, type TerminalPresented, type TerminalPresenter } from './text.ts';
 
 export type SessionEdges = {
   /** Prints text, one or more lines. */
   readonly say: (text: string) => void;
   /** Asks a yes or no; where it is not given, an action that cannot be undone is taken without asking. */
   readonly confirm?: (question: string) => Promise<boolean>;
+  readonly prompt?: (prompt: string) => void;
   /** How the text is drawn in colour, where the screen has colour. */
   readonly style?: Style;
 };
@@ -37,6 +41,7 @@ export type TerminalLook = {
 /** What a session needs of an app: to watch a scene, and to act in it. */
 export type SessionApp<Context> = Pick<Protocol<Context>, 'watch' | 'act'>;
 
+const talkName = (path: Path): string => path.map(step => encodeURIComponent(String(step)).replace(/\./g, '%2E')).join('.');
 const noColour: Style = (_kind, text) => text;
 /** A printed line without its colour codes. */
 const bare = (text: string): string => text.replace(/\x1b\[[0-9;]*m/g, '');
@@ -74,6 +79,17 @@ export class Session<Context> {
   private tree: JsonGroup | undefined;
   private stop: (() => void) | undefined;
   private printed: readonly string[] | undefined;
+  private focused: Talk | undefined;
+  private readonly reported = new Set<Json>();
+  get inTalk(): boolean { return !!this.focused; }
+  get prompt(): string { return this.focused ? this.focused.key + '> ' : '> '; }
+
+  private focus(talk?: Talk): void {
+    this.focused = talk;
+    this.reported.clear();
+    this.edges.prompt?.(this.prompt);
+  }
+
   /** Whether the session still runs: `:quit` ends it. */
   running = true;
 
@@ -101,7 +117,8 @@ export class Session<Context> {
   /** The scene as lines: by its own presenter where it has one, and otherwise by the presenter of every scene. */
   private page(tree: JsonGroup, style: Style): string[] {
     const every = this.look.presenter ?? terminalPresenter;
-    const parts = { ...partPresenters, ...this.look.parts };
+    const summary: TerminalPresenter = p => [p.style('heading', isObject(p.node) && typeof p.node.title === 'string' ? p.node.title : linkLabel(p.key)) + ' (talk) · :t ' + talkName(p.path)];
+    const parts: Record<string, TerminalPresenter> = { ...partPresenters, talk: summary, ...this.look.parts };
     const presented = (key: string, node: Json | undefined, at: Path): TerminalPresented => ({
       address: this.address,
       key,
@@ -116,21 +133,45 @@ export class Session<Context> {
         return (own ?? every)(presented(name, inner, where));
       },
     });
+    if (this.focused) {
+      const { title, path, node } = this.focused;
+      // Keep controls in the usual change log. Transcript lines are printed once by ID.
+      return [style('heading', title), ...talkControls(presented(title, node, path))];
+    }
     return (this.look.scenes?.[this.address] ?? every)(presented('', tree, []));
+  }
+
+  private printReplies(): void {
+    if (!this.focused) return;
+    const fresh: string[] = [];
+    for (const line of linesOf(this.focused.node)) {
+      if (line.status === 'writing' || this.reported.has(line.id!)) continue;
+      this.reported.add(line.id!);
+      fresh.push(talkLine(line, this.style));
+    }
+    if (fresh.length) this.edges.say(fresh.join('\n'));
   }
 
   /** The page printed whole. */
   draw(): void {
     const tree = this.tree;
     if (tree === undefined) return;
+    this.reported.clear();
     this.printed = this.page(tree, noColour);
-    this.edges.say([this.style('heading', this.address), '', ...this.page(tree, this.style), '', this.style('dim', ':help for help.')].join('\n'));
+    this.edges.say([this.style('heading', this.address), '', ...this.page(tree, this.style), '', this.style('dim', this.focused ? 'Type a message. :back returns to the scene.' : ':help for help.')].join('\n'));
+    this.printReplies();
   }
 
   /** What changed since the page was last printed: each block whose text is new, and each that has gone. */
   refresh(): void {
     const tree = this.tree;
     if (tree === undefined || this.printed === undefined) return;
+    if (this.focused) {
+      const node = at(tree, this.focused.path);
+      if (!isObject(node) || node.$ !== 'talk') { this.focus(); return this.draw(); }
+      this.focused = { ...this.focused, node };
+      this.printReplies();
+    }
     const was = blocks(this.printed);
     const plainNow = this.page(tree, noColour);
     if (plainNow.join('\n') === this.printed.join('\n')) return;
@@ -149,15 +190,24 @@ export class Session<Context> {
     if (remember && this.tree !== undefined) this.behind.push(this.address);
     this.stop?.();
     this.stop = undefined;
+    this.focus();
     this.address = address;
     this.tree = undefined;
     this.printed = undefined;
     let moved: string | undefined;
+    let watching = false;
     const stop = await this.app.watch(this.context, { address }, given => {
       const answer = given as ReadAnswer & JsonGroup;
       if (!this.running || this.address !== address) return;
-      if (typeof answer.moved === 'string') return void (moved = answer.moved);
-      if (!isObject(answer.tree)) return this.edges.say(this.style('refusal', typeof answer.sentence === 'string' ? answer.sentence : 'This scene cannot be read.'));
+      if (typeof answer.moved === 'string') {
+        if (watching && answer.moved !== address) void this.open(answer.moved, false).catch(error => this.edges.say(String(error)));
+        else moved = answer.moved;
+        return;
+      }
+      if (!isObject(answer.tree)) {
+        this.tree = undefined; this.printed = undefined; this.focus();
+        return this.edges.say(this.style('refusal', typeof answer.sentence === 'string' ? answer.sentence : 'This scene cannot be read.'));
+      }
       const first = this.tree === undefined;
       this.tree = answer.tree;
       if (first) this.draw();
@@ -165,6 +215,7 @@ export class Session<Context> {
     });
     if (!this.running || this.address !== address) return stop();
     this.stop = stop;
+    watching = true;
     if (moved !== undefined) return this.open(moved, false);
   }
 
@@ -187,13 +238,31 @@ export class Session<Context> {
     if (line.trim() === '') return;
     const asked = ask(line, this.tree ?? {});
     if ('problem' in asked) return this.edges.say(this.style('refusal', asked.problem));
+    if ('say' in asked && this.focused) {
+      const say = this.focused.node.say;
+      if (this.focused.node.open === false || !isObject(say) || say.$ !== 'action' || typeof say.off === 'string') {
+        return this.edges.say(isObject(say) && typeof say.off === 'string' ? say.off : 'This talk is read-only.');
+      }
+      return this.act([...this.focused.path, 'say'], { line }, say.effect === 'destroy');
+    }
     if ('say' in asked) return this.edges.say(this.style('refusal', 'A line here starts with / for a command or : for the terminal. :help lists them.'));
     if ('open' in asked) return this.open(asked.open);
     if ('act' in asked) return this.act(asked.act, asked.input, asked.destroy);
     switch (asked.own) {
       case 'open':
         return asked.words[0] === undefined ? this.edges.say(this.style('refusal', ':open takes an address, such as :open /orders.')) : this.open(asked.words[0]);
+      case 't': {
+        const tree = this.tree ?? {};
+        const talks = talksIn(tree);
+        const name = (talk: Talk) => talkName(talk.path);
+        if (!asked.words.length) return this.edges.say(talks.map(talk => talk.title + ' · :t ' + name(talk)).join('\n') || 'No talks here.');
+        const talk = talks.find(talk => name(talk) === asked.words.join(' '));
+        if (!talk) return this.edges.say('No such talk. :t lists the talks here.');
+        this.focus(talk);
+        return this.draw();
+      }
       case 'back':
+        if (this.focused) { this.focus(); return this.draw(); }
         return this.behind.length === 0 ? this.edges.say(this.style('refusal', 'There is nothing to go back to.')) : this.open(this.behind.pop() as string, false);
       case 'redraw':
         return this.draw();
