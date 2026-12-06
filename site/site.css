@@ -130,3 +130,11 @@ pre.code { margin: 0; padding: 14px; background: #15171c; color: #dfe3ea; border
 #message-log pre:nth-child(odd) { color: #9ad; }
 .message-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .message-line textarea { flex: 1 1 20em; min-width: 0; font: 13px ui-monospace, monospace; }
+
+#rest-form label { display: grid; gap: 4px; }
+#rest-form select, #rest-form textarea { width: 100%; box-sizing: border-box; }
+#rest-parameters, #rest-post, #rest-exchange { display: grid; gap: 8px; }
+#rest-parameters { grid-template-columns: repeat(auto-fit, minmax(7em, 1fr)); }
+#rest-post[hidden], #rest-exchange[hidden] { display: none; }
+#rest-post label:last-child { display: flex; align-items: center; }
+pre.rest-output { max-height: 290px; }

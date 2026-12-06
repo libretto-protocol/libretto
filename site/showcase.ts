@@ -1,4 +1,5 @@
 import { show } from './highlight.ts';
+import { showRest } from './showcase-rest.ts';
 
 const apps = {
   counter: { folder: 'counter', source: 'app.ts', server: 'server.ts', address: '/' },
@@ -190,7 +191,7 @@ import scenes from './${apps[name].source}'
 
 const app = await libretto(scenes)`;
 const entryAddress = (name: AppName) => name === 'counter' ? '/counterOne' : apps[name].address;
-let program: 'messages' | 'protocol' | 'objects' = 'messages';
+let program: 'messages' | 'protocol' | 'objects' | 'rest' = 'messages';
 let closeShell: (() => void) | undefined;
 const callsLog = byId('calls-log');
 const callsForm = document.querySelector<HTMLFormElement>('#calls-form')!;
@@ -211,9 +212,16 @@ function showProgram(name: AppName): void {
   closeShell = undefined;
   const messages = program === 'messages';
   byId('messages-panel').hidden = !messages;
-  byId('calls-panel').hidden = messages;
-  byId('calls-panel').setAttribute('aria-labelledby', program + '-tab');
+  byId('calls-panel').hidden = messages || program === 'rest';
+  byId('rest-panel').hidden = program !== 'rest';
   const command = `libretto ./${apps[name].source} engage ${program}`;
+  if (program === 'rest') {
+    show(byId('rest-command'), command);
+    show(byId('rest-source'), localApp(name)
+      + "\n\nawait app.serve('http://127.0.0.1:8790/rest', 'rest', {\n    context: {},\n    swagger: true,\n})");
+    closeShell = showRest('/showcase/' + name + '/rest', entryAddress(name));
+    return;
+  }
   if (messages) {
     show(byId('messages-command'), command);
     show(byId('messages-source'), localApp(name, 'libretto, messages')
@@ -223,6 +231,7 @@ function showProgram(name: AppName): void {
   }
 
   const door = program;
+  byId('calls-panel').setAttribute('aria-labelledby', door + '-tab');
   const objects = door === 'objects';
   show(byId('calls-command'), command);
   const source = localApp(name);
@@ -351,8 +360,9 @@ tabGroup(audiences.map(id => byId(id + '-tab')), tab => {
   for (const id of audiences) byId(id).hidden = id !== audience;
   showDoor(picker.value as AppName);
 });
-tabGroup(['messages-tab', 'protocol-tab', 'objects-tab'].map(byId), tab => {
-  program = tab.id === 'objects-tab' ? 'objects' : tab.id === 'protocol-tab' ? 'protocol' : 'messages';
+const programTabs = ['messages', 'protocol', 'objects', 'rest'] as const;
+tabGroup(programTabs.map(id => byId(id + '-tab')), tab => {
+  program = programTabs.find(id => id + '-tab' === tab.id)!;
   showProgram(picker.value as AppName);
 });
 tabGroup(['html-tab', 'default-tab', 'custom-tab'].map(byId), tab => {

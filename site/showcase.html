@@ -92,6 +92,7 @@
       <button role="tab" id="messages-tab" aria-selected="true" aria-controls="messages-panel">Messages</button>
       <button role="tab" id="protocol-tab" aria-selected="false" aria-controls="calls-panel" tabindex="-1">Protocol</button>
       <button role="tab" id="objects-tab" aria-selected="false" aria-controls="calls-panel" tabindex="-1">Objects</button>
+      <button role="tab" id="rest-tab" aria-selected="false" aria-controls="rest-panel" tabindex="-1">REST</button>
     </div>
     <div id="messages-panel" role="tabpanel" aria-labelledby="messages-tab">
       <p><code>POST <span data-live-endpoint></span></code></p>
@@ -128,6 +129,35 @@
         <pre class="code" id="calls-command" tabindex="0"></pre>
         <div class="code-label">Use the Libretto library</div>
         <pre class="code" id="calls-code" tabindex="0"></pre>
+      </div>
+    </div>
+    <div id="rest-panel" class="door-pair" role="tabpanel" aria-labelledby="rest-tab" hidden>
+      <div class="door-main">
+        <p><a id="rest-swagger" target="_blank" rel="noopener">Swagger UI</a> · <a id="rest-openapi" target="_blank" rel="noopener">OpenAPI JSON</a></p>
+        <form id="rest-form" class="request">
+          <label for="rest-operation">Endpoint</label>
+          <select id="rest-operation" required></select>
+          <div id="rest-parameters"></div>
+          <div id="rest-post" hidden>
+            <label for="rest-body">JSON body</label>
+            <textarea id="rest-body" rows="4" spellcheck="false"></textarea>
+            <label><input id="rest-check" type="checkbox"> Check without taking the action</label>
+          </div>
+          <button id="rest-send" disabled>Send request</button>
+        </form>
+        <p id="rest-status" role="status"></p>
+      </div>
+      <div class="door-main">
+        <div id="rest-exchange" hidden>
+          <div class="code-label" id="rest-sent-label">Request</div>
+          <pre class="code rest-output" id="rest-sent" aria-labelledby="rest-sent-label" tabindex="0"></pre>
+          <div class="code-label" id="rest-received-label">Response</div>
+          <pre class="code rest-output" id="rest-received" aria-labelledby="rest-received-label" tabindex="0"></pre>
+        </div>
+        <div class="code-label">Run in your terminal</div>
+        <pre class="code" id="rest-command" tabindex="0"></pre>
+        <div class="code-label">Use the Libretto library</div>
+        <pre class="code" id="rest-source" tabindex="0"></pre>
       </div>
     </div>
   </section>

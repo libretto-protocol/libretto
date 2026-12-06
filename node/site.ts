@@ -9,7 +9,7 @@ import { stripTypeScriptTypes } from 'node:module';
 import mailScenes from '../examples/mail/app.js';
 import counterScenes from '../examples/counter/app.ts';
 import { app as order } from '../examples/shop/server.ts';
-import { html, http, libretto, messages, type HTTPHandler, type HTTPResponse, type Libretto } from './index.ts';
+import { html, http, libretto, messages, rest, type HTTPHandler, type HTTPResponse, type Libretto } from './index.ts';
 import { httpServerOf } from './http-server.ts';
 
 const PACKAGE = new URL('../', import.meta.url);
@@ -34,6 +34,9 @@ async function showcase(name: string, app: Libretto<Seat>): Promise<HTTPHandler<
     },
   });
   const handle = observed.handler(messages(), http({ path: base + '/messages' }));
+  const resources = observed.handler(rest({ swagger: true, info: {
+    title: { counter: 'Counter', order: 'Order', mail: 'Mail' }[name] ?? name,
+  } }), http({ path: base + '/rest' }));
   const pages = observed.handler(html(), http({ path: base + '/html' }));
   return async (seat, request) => {
     if (request.method === 'GET' && request.path === base + '/activity') {
@@ -50,7 +53,9 @@ async function showcase(name: string, app: Libretto<Seat>): Promise<HTTPHandler<
     }
     if (request.method === 'GET' && request.path === base + '/custom-presenter') return file('site/react-presenter.html', false);
     if (request.method === 'GET' && request.path === base + '/presenter') return file('site/presenter.html', false);
-    return await pages({ ...seat, door: 'Humans · Server-rendered HTML' }, request) ?? handle(seat, request);
+    return await pages({ ...seat, door: 'Humans · Server-rendered HTML' }, request)
+      ?? await resources({ ...seat, door: 'Programs · REST' }, request)
+      ?? handle(seat, request);
   };
 }
 
