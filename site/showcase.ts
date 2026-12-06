@@ -18,7 +18,8 @@ const status = document.querySelector<HTMLElement>('#activity-error')!;
 let selection = new AbortController();
 let size: ResizeObserver | undefined;
 let custom = false;
-let audience: 'humans' | 'admins' = 'humans';
+const audiences = ['humans', 'admins', 'programs'] as const;
+let audience: typeof audiences[number] = 'humans';
 let mode: 'tui' | 'cli' = 'tui';
 const terminal = document.querySelector<HTMLIFrameElement>('#terminal-preview')!;
 let presenterSource = new AbortController();
@@ -145,21 +146,65 @@ function showTerminal(name: AppName): void {
   terminal.src = 'terminal-preview.html?app=' + name + '&mode=' + mode + '#' + apps[name].address;
 }
 
+const readButton = document.querySelector<HTMLButtonElement>('#message-read')!;
+const actButton = document.querySelector<HTMLButtonElement>('#message-act')!;
+let messageId = 0;
+let messagesView: AbortController | undefined;
+
+function showMessages(name: AppName, signal: AbortSignal): void {
+  const counter = name === 'counter';
+  const address = counter ? '/counterOne' : apps.order.address;
+  const action = counter
+    ? { address, path: ['increment'], input: { step: 1 } }
+    : { address, path: ['add'], input: { name: 'Strainer', quantity: 1 } };
+  actButton.textContent = counter ? 'Increment by 1' : 'Add a strainer';
+
+  async function send(operation: 'read' | 'act'): Promise<void> {
+    const body = JSON.stringify({
+      id: ++messageId, [operation]: operation === 'read' ? { address } : action,
+    }, null, 2);
+    byId('message-request').textContent = body;
+    const answer = byId('message-answer');
+    answer.textContent = 'Waiting for the answer…';
+    readButton.disabled = actButton.disabled = true;
+    try {
+      const response = await fetch('/showcase/' + name + '/messages', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body, signal,
+      });
+      const text = await response.text();
+      if (!signal.aborted) answer.textContent = response.ok
+        ? JSON.stringify(JSON.parse(text), null, 2) : 'HTTP ' + response.status + '\n' + text;
+    } catch (error) {
+      if (!signal.aborted) answer.textContent = String(error);
+    } finally {
+      if (!signal.aborted) readButton.disabled = actButton.disabled = false;
+    }
+  }
+  readButton.onclick = () => void send('read');
+  actButton.onclick = () => void send('act');
+  void send('read');
+}
+
 function showDoor(name: AppName): void {
+  messagesView?.abort();
   if (audience === 'humans') {
     terminal.removeAttribute('src');
     showPresenter(name);
-  } else {
+  } else if (audience === 'admins') {
     preview.removeAttribute('src');
     showTerminal(name);
+  } else {
+    preview.removeAttribute('src');
+    terminal.removeAttribute('src');
+    messagesView = new AbortController();
+    showMessages(name, messagesView.signal);
   }
 }
 
 const byId = (id: string) => document.getElementById(id)!;
-tabGroup(['humans-tab', 'admins-tab'].map(byId), tab => {
-  audience = tab.id === 'humans-tab' ? 'humans' : 'admins';
-  byId('humans').hidden = audience !== 'humans';
-  byId('admins').hidden = audience !== 'admins';
+tabGroup(audiences.map(id => byId(id + '-tab')), tab => {
+  audience = audiences.find(id => id + '-tab' === tab.id)!;
+  for (const id of audiences) byId(id).hidden = id !== audience;
   showDoor(picker.value as AppName);
 });
 tabGroup(['default-tab', 'custom-tab'].map(byId), tab => {

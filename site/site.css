@@ -96,7 +96,7 @@ pre.code .kw { color: #c792ea; } pre.code .s { color: #b9e39b; } pre.code .n { c
 .door[role="tabpanel"] { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
 .door-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
 .door-pair[hidden] { display: none; }
-.door.web, .door.terminal-door { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.door.web, .door.terminal-door, .door.messages-door { grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .ladder { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .ladder p { margin: 0; }
 .tabs.switch { border: 0; gap: 0; width: max-content; max-width: 100%; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }

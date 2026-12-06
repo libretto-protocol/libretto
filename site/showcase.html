@@ -42,7 +42,7 @@
   <div class="tabs" role="tablist" aria-label="Audience">
     <button role="tab" id="humans-tab" aria-selected="true" aria-controls="humans">Humans</button>
     <button role="tab" id="admins-tab" aria-selected="false" aria-controls="admins" tabindex="-1">Sys Admins</button>
-    <button role="tab" aria-selected="false" disabled>Programs</button>
+    <button role="tab" id="programs-tab" aria-selected="false" aria-controls="programs" tabindex="-1">Programs</button>
     <button role="tab" aria-selected="false" disabled>Models</button>
   </div>
   <section class="door web" id="humans" role="tabpanel" aria-labelledby="humans-tab">
@@ -85,6 +85,24 @@
         <pre class="code" id="terminal-command" tabindex="0"></pre>
         <div class="code-label">The code for this door</div>
         <pre class="code" id="terminal-source" tabindex="0"></pre>
+      </div>
+    </div>
+  </section>
+  <section class="door messages-door" id="programs" role="tabpanel" aria-labelledby="programs-tab" hidden>
+    <h2>Messages</h2>
+    <p><code>POST <span data-live-endpoint></span></code></p>
+    <div>
+      <button type="button" id="message-read">Read scene</button>
+      <button type="button" id="message-act"></button>
+    </div>
+    <div class="door-pair">
+      <div class="door-main">
+        <div class="code-label" id="request-label">Request</div>
+        <pre class="code" id="message-request" aria-labelledby="request-label" tabindex="0"></pre>
+      </div>
+      <div class="door-main">
+        <div class="code-label" id="answer-label">Answer</div>
+        <pre class="code" id="message-answer" aria-labelledby="answer-label" tabindex="0"></pre>
       </div>
     </div>
   </section>
