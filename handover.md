@@ -1,6 +1,6 @@
 # Handover: Libretto, scenes, bindings, presenters and the command
 
-6 December 2026, seventh handover. The mail example is implemented. Read this file first, then `ROADMAP.md`.
+6 December 2026, eighth handover. The next work is the Programs and Models showcase, then the website. Read this file first, then `ROADMAP.md`.
 Earlier handovers are in git (`git log -- handover.md`).
 
 ## 1. Start here
@@ -16,9 +16,9 @@ Earlier handovers are in git (`git log -- handover.md`).
 - **How the author works:** one step at a time. Do one step, show it (the code that matters, what you tried and what it
   gave), commit it, and wait. Where the author weighs a decision, bring a pick, a runner-up and a short trade-off, and
   do not decide for them. Build when asked, or when the author has said to go ahead on that topic.
-- **Implementation checkpoint:** `140b0bd`. The built-in part is `sidebar` (spec 7.6). Shop uses an explicit
-  right sidebar for its Desk. The TUI, default browser, server-rendered HTML and React receipt showed a 60/40
-  split. A narrow sidebar takes 20% of the available width. All five non-test type checks passed.
+- **Implementation checkpoint:** `47c11cd`. Mail and the current UI round are complete. The browser, HTML and TUI
+  center sidebar content horizontally. The native TUI highlights the current row independently of keyboard focus.
+  All five non-test type checks passed.
 - **Composer and mail:** decision 31 is implemented. The line-oriented CLI accepts named arguments in a focused talk.
   Multiline talks in the TUI and browser use Enter for paragraphs and have an explicit submit control.
   Mail marks the current folder and thread independently with `sidebar.current` (spec 7.6).
@@ -26,7 +26,21 @@ Earlier handovers are in git (`git log -- handover.md`).
   for the native terminal, or `node examples/mail/browser.js` for the browser and server-rendered HTML.
   The latter serves both views of the same in-memory mailbox, at `/` and `/html/`. Select Save draft under Delivery
   to keep an unfinished message. Sending with missing fields keeps the draft and shows what it needs.
-- **Next:** discuss the live game in `ROADMAP.md`.
+- **Start the next session with Programs → Messages.** Programs and Models are disabled tabs in
+  `site/showcase.html`. The site already serves Counter and Order. Read `site/showcase.ts` for the app picker,
+  tab handling, example source display and activity feed. In `node/site.ts`, each app already exposes a messages
+  endpoint through its observed protocol. Use that same app instance. Give the visitor a working read and action,
+  show the actual request and answer, and verify that a change is visible through another door and in the activity
+  feed. Run the site locally with `node node/site.ts` on Node 26. Check both app choices and stop the server.
+  Show and commit this first slice, then wait for review.
+- **Following slices:** Programs also needs Protocol, Objects and HTTP (REST). Models needs the implemented MCP
+  tools (`read`, `check`, `act`, `destroy`). The showcase server currently mounts Messages; add the real bindings
+  to the observed app as needed. MCP Apps and WebMCP await library support. Live source editing follows working
+  clients. The live game, fetch adapter and React server-rendering experiment can wait.
+- **Website after the showcase:** review `site/index.html`, `site/library.html`, `site/compare.html` and the spec
+  navigation in `site/spec.ts` against what actually ships. Check examples and deep links end to end. In particular,
+  current copy advertises a fifth MCP tool, a retired face-app package and WebMCP support. The implementation and
+  binding documents describe which claims the site can make.
 
 ## 2. The author's rules
 

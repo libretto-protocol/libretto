@@ -3,27 +3,25 @@
 Libretto keeps no issue tracker. This file is the list of what comes next, in order, and what waits. A piece of work
 that is done leaves it; the history says when.
 
-## Mail and a live game
-
-- Discuss a simple live game, with poker as one candidate. What should each player see update when another player acts?
-
 ## Next, in this order
 
 1. **The showcase:** connect Messages, Protocol, Objects and HTTP under Programs, and MCP tools under Models. MCP App and WebMCP
    await library support. Live source editing follows the working clients.
-2. **A fetch adapter:** a Web `Request` in and a `Response` out around `app.handler`, the shape Next.js route handlers,
+2. **The website:** update the public pages to match the working showcase, current library and supported bindings.
+3. **A fetch adapter:** a Web `Request` in and a `Response` out around `app.handler`, the shape Next.js route handlers,
    Remix, Hono, Bun, Deno and Cloudflare Workers expect.
-3. **A React experiment with server rendering:** the counter in Next.js, a server component
+4. **A React experiment with server rendering:** the counter in Next.js, a server component
    reading the scene in-process and a client component going on from the same tree and version, to see whether one
    definition for the interface, an agent and an API holds up in a framework. It needs a way to start a client from a
    given tree. Prior art: `git show fec378e:examples/react/src/libretto.ts`.
-4. **The docs and the site:** the README, `open-questions.md` (decisions 17 to 22 are the unmerged branch's) and the
-   site still describe the layer that was deleted, and describe the earlier showcase. Talk and card stay in the core
-   (decision 23): any document about them that went with decision 16 comes back.
-5. **Tests,** designed last, which end this round: none are written, run or changed before then. Whether
+5. **Remaining docs:** reconcile the README and earlier decisions with the current library. Talk and card stay in
+   the core (decision 23). Restore any documentation removed with decision 16 that still describes them.
+6. **Tests,** designed last, which end this round: none are written, run or changed before then. Whether
    `conformance` comes back is decided with them (a test of Vili's imports it).
 
 ## Waiting
+
+- Discuss a simple live game, with poker as one candidate. What should each player see update when another player acts?
 
 - **Reads of one part** (`part`) and of a long list's last rows (`last`), which the spec has and the scene protocol
   does not honour. The MCP binding's `read` tool still describes them.
