@@ -3,8 +3,22 @@ import type { JsonGroup } from '../src/types.ts';
 import { linesOf, type Talk } from '../src/talks.ts';
 import type { TuiKey } from './tui.ts';
 
-export const clean = (text: string): string => text.replace(/[\x00-\x1f\x7f-\x9f]/g, ' ');
-export type Line = { text: string; anchor?: string; selection?: { start: number; end: number }; focused?: boolean };
+import { clean, editLine } from './edit-line.ts';
+export type Tone = 'heading' | 'link' | 'label' | 'button' | 'disabled';
+export type Span = { start: number; end: number; tone: Tone };
+export type Line = { spans?: Span[]; text: string; anchor?: string; selection?: { start: number; end: number }; focused?: boolean };
+/** Split the measured line only after layout, so styling never changes its width. */
+export function styledRuns(line: Line): { text: string; tone: Tone | 'focus' | undefined }[] {
+  const runs: { text: string; tone: Tone | 'focus' | undefined }[] = [];
+  Array.from(line.text).forEach((char, i) => {
+    const focus = line.selection && i >= line.selection.start && i < line.selection.end;
+    const tone = focus ? 'focus' : line.spans?.find(span => i >= span.start && i < span.end)?.tone;
+    const last = runs[runs.length - 1];
+    if (last && last.tone === tone) last.text += char;
+    else runs.push({ text: char, tone });
+  });
+  return runs;
+}
 type Fragment = { id: string; column: number; text: string };
 
 /** A draft and a reading position belong to one talk, across watch updates and tab changes. */
@@ -45,8 +59,15 @@ export class TalkPane {
       let column = 0;
       for (const paragraph of paragraphs) {
         const chars = Array.from(clean(paragraph));
-        for (let start = 0; start < Math.max(1, chars.length); start += width) {
-          fragments.push({ id, column: column + start, text: chars.slice(start, start + width).join('') });
+        if (!chars.length) fragments.push({ id, column, text: '' });
+        for (let start = 0; start < chars.length;) {
+          let end = Math.min(start + width, chars.length);
+          if (end < chars.length && chars[end] !== ' ') {
+            const space = chars.slice(start, end).lastIndexOf(' ');
+            if (space > 0) end = start + space + 1;
+          }
+          fragments.push({ id, column: column + start, text: chars.slice(start, end).join('') });
+          start = end;
         }
         column += chars.length + 1;
       }
@@ -82,22 +103,9 @@ export class TalkPane {
   }
 
   edit(key: TuiKey): void {
-    const chars = Array.from(this.draft);
-    switch (key.name) {
-      case 'left': this.cursor = Math.max(0, this.cursor - 1); break;
-      case 'right': this.cursor = Math.min(chars.length, this.cursor + 1); break;
-      case 'home': this.cursor = 0; break;
-      case 'end': this.cursor = chars.length; break;
-      case 'backspace': if (this.cursor) chars.splice(--this.cursor, 1); break;
-      case 'delete': chars.splice(this.cursor, 1); break;
-      default:
-        if (key.text) {
-          const typed = Array.from(clean(key.text));
-          chars.splice(this.cursor, 0, ...typed);
-          this.cursor += typed.length;
-        }
-    }
-    this.draft = chars.join('');
+    const next = editLine(this.draft, this.cursor, key);
+    this.draft = next.text;
+    this.cursor = next.cursor;
   }
 
   composer(width: number, focused: boolean, editing: boolean): Line {

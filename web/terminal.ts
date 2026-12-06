@@ -1,3 +1,5 @@
+import { styledRuns, type Line } from '../terminal/talk-pane.ts';
+import { deletionKey } from '../terminal/edit-line.ts';
 import type { Protocol } from '../src/scenes.ts';
 import { Session, Tui } from '../terminal/index.ts';
 import type { SessionApp, TuiKey } from '../terminal/index.ts';
@@ -11,30 +13,29 @@ function keyboard<Context>(element: HTMLElement, app: SessionApp<Context>, conte
   screen.tabIndex = 0;
   screen.setAttribute('role', 'application');
   screen.setAttribute('aria-label', 'Interactive terminal. Use Tab or arrows to navigate, Enter to act, and uppercase H for help.');
-  const help = document.createElement('div');
-  help.className = 'line';
-  element.append(screen, help);
+  element.append(screen);
 
-  const highlight = (before: string, selected: string, after: string) => {
-    const mark = document.createElement('mark');
-    mark.textContent = selected;
-    const line = document.createDocumentFragment();
-    line.append(before, mark, after);
-    return line;
+  const paint = (line: Line) => {
+    const fragment = document.createDocumentFragment();
+    for (const { text, tone } of styledRuns(line)) {
+      if (!tone) { fragment.append(text); continue; }
+      const span = document.createElement(tone === 'focus' ? 'mark' : 'span');
+      span.className = 'tui-' + tone;
+      span.textContent = text;
+      fragment.append(span);
+    }
+    return fragment;
   };
   const draw = () => {
     if (!tui.running) {
       screen.textContent = 'Session closed.';
-      help.textContent = '';
       return;
     }
     const style = getComputedStyle(screen);
     const width = screen.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
     const height = screen.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-    // Help occupies its own grid row outside the measured screen.
-    const lines = tui.frame(Math.max(4, 1 + Math.floor(height / parseFloat(style.lineHeight))),
-      Math.max(12, Math.floor(width / (parseFloat(style.fontSize) * 0.61))), highlight);
-    help.replaceChildren(lines.pop() ?? '');
+    const lines = tui.frame(Math.max(4, Math.floor(height / parseFloat(style.lineHeight))),
+      Math.max(12, Math.floor(width / (parseFloat(style.fontSize) * 0.61))), undefined, paint);
     screen.replaceChildren(...lines.flatMap((line, index) => index ? ['\n', line] : [line]));
   };
   const tui = new Tui(app, context, draw);
@@ -45,7 +46,7 @@ function keyboard<Context>(element: HTMLElement, app: SessionApp<Context>, conte
   screen.onkeydown = event => {
     if (!tui.running || event.altKey || event.metaKey || event.isComposing) return;
     if (event.ctrlKey) {
-      const command = { t: 'cycle', j: 'scrolldown', k: 'scrollup' }[event.key.toLowerCase()];
+      const command = (tui.editing && deletionKey(event.key.toLowerCase(), event.shiftKey)) || { t: 'cycle', j: 'scrolldown', k: 'scrollup' }[event.key.toLowerCase()];
       if (command) { event.preventDefault(); void tui.key({ name: command, shift: event.shiftKey }); }
       return;
     }
