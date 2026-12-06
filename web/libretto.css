@@ -80,6 +80,14 @@
 [data-kind="sidebar"] > ul { display: flex; gap: .75rem; margin: 0; padding: 0; list-style: none; }
 [data-kind="sidebar"] > ul > li { flex: none; }
 [data-kind="sidebar"][data-beside] > ul { flex-direction: column; }
+[data-kind="sidebar"] > ul > li[aria-current="true"] {
+  box-shadow: inset 3px 0 var(--ink);
+}
+[data-kind="sidebar"] > ul > li[aria-current="true"] > [data-kind="action"] button {
+  color: var(--ink); background: var(--paper); border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+[data-kind="sidebar"] > ul > li[aria-current="true"] > a { font-weight: 700; text-decoration: underline double; }
 /* Button-only sidebar lists share the width of their widest control. */
 [data-kind="sidebar"] > ul:not(:has(> li > :not([data-kind="action"]), label)) {
   display: grid;

@@ -1,5 +1,5 @@
 import { get, isList, isObject, jsonValueKey, keysOf, same } from '../src/json.ts';
-import { argumentsOf, sidebarAction, linkLabel } from '../src/presenter.ts';
+import { argumentsOf, currentSidebarRow, mainConversation, sidebarAction, linkLabel } from '../src/presenter.ts';
 import type { Json, JsonGroup, Path } from '../src/types.ts';
 import type { SessionApp } from './session.ts';
 import type { Talk } from '../src/talks.ts';
@@ -37,13 +37,19 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
         const action = sidebarAction(item);
         if (action) visit(lines, action.node, [...path, action.key], action.key, 0);
         else visit(lines, item, path, String(itemStep), 0);
+        if (currentSidebarRow(child.current, item)) {
+          const first = lines[0];
+          if (first?.talk) first.talk.title = '● ' + first.talk.title;
+          else if (first && !first.sidebar) first.text = '● ' + first.text;
+          else lines.unshift({ text: '● Current' });
+        }
         return lines;
       });
       if (child.beside === true) content.push(...items.flat());
       else content.push({ text: '', across: items });
     } else visit(content, value, valuePath, label, 0);
     for (const key of keysOf(child)) {
-      if (!['value', 'beside', 'after', 'narrow'].includes(key)) visit(content, get(child, key)!, [...path, key], key, 0);
+      if (!['value', 'beside', 'after', 'narrow', 'current'].includes(key)) visit(content, get(child, key)!, [...path, key], key, 0);
     }
     return { narrow: child.narrow === true, beside: child.beside === true, after: child.after === true, content, main: [] };
   }
@@ -85,6 +91,7 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
         rows.push({ text: (folded ? '▸ ' : '▾ ') + label, control: { path, node: {}, label, indent: pad, fields: [], folded } });
         if (folded) return;
       }
+      const conversation = isObject(node) ? mainConversation(node) : undefined;
       let main = rows;
       const members: Row[] = [];
       const visitMember = (child: Json, step: string | number) => {
@@ -94,6 +101,11 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
           main.push({ text: '', path: childPath, sidebar });
           main = sidebar.main;
         } else {
+          if (conversation?.key === step) {
+            const item = conversation.item;
+            if (item) visit(members, item.node, [...childPath, item.id], item.id, depth);
+            return;
+          }
           if (members.length && (!path.length || isList(node))) members.push({ text: '' });
           visit(members, child, childPath, String(step), depth + Number(!!label || isList(node)));
         }

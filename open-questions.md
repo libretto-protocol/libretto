@@ -94,6 +94,10 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     The TUI separates a horizontal bar with a rule. Left and Right or h and l move along its controls.
     Tab reaches talk actions and composer fields from the scene. Panes support forward, reverse and numbered focus.
 
+35. **Current sidebar row** (6 December 2026). A sidebar may identify the current row of its list with
+    `current` (spec 7.6). Mail marks the folder and thread independently. Keyboard focus can move anywhere
+    while both remain marked. Its keyed conversation occupies the main region directly.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.

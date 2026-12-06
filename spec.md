@@ -672,6 +672,7 @@ A region that keeps its content in view while the rest of the scene scrolls.
 | `value` | The content of the sidebar. Required. Any node (3.1). |
 | `beside` | A boolean. Absent or `false` places the sidebar above or below the main area. `true` places it to the left or right. |
 | `after` | A boolean. Absent or `false` places the sidebar before the main area (above or left). `true` places it after (below or right). |
+| `current` | Optional string. The ID of the current row in `value`. A face marks the matching row, independently of keyboard focus. With no match or no current ID, it marks none. Selection leaves the row’s actions and links available according to their usual rules. |
 | `narrow` | An optional boolean. With `beside: true`, `true` requests a narrower sidebar. Absent or `false` requests the usual width. Top and bottom bars size to their content with either value. |
 
 A face that draws regions lays out a list of sidebar items in order, across a top or bottom bar or down a left or right sidebar.

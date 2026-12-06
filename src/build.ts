@@ -125,11 +125,12 @@ export const field = (members: BuiltObject & { readonly value: Built; readonly s
 export const image = (members: BuiltObject & { readonly description: string }): Named => new Named('image', members);
 
 /** A sidebar keeps its value in view on one edge of the scene (spec 7.6). */
-export const sidebar = (members: BuiltObject & { readonly value: Built; readonly beside?: boolean; readonly after?: boolean; readonly narrow?: boolean }): Named => {
+export const sidebar = (members: BuiltObject & { readonly value: Built; readonly beside?: boolean; readonly after?: boolean; readonly narrow?: boolean; readonly current?: string }): Named => {
   if (members.value === undefined) throw new Error('A sidebar needs a value.');
   for (const flag of ['beside', 'after', 'narrow'] as const) {
     if (members[flag] !== undefined && typeof members[flag] !== 'boolean') throw new Error(`A sidebar's ${flag} is a boolean.`);
   }
+  if (members.current !== undefined && typeof members.current !== 'string') throw new Error("A sidebar's current row ID is a string.");
   return new Named('sidebar', members);
 };
 

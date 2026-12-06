@@ -1,6 +1,6 @@
 import { get, isList, isObject, keysOf, kindOf, partName, same } from '../src/json.ts';
 import { at } from '../src/path.ts';
-import { argumentsOf, sidebarAction, linkLabel, type Schema } from '../src/presenter.ts';
+import { argumentsOf, currentSidebarRow, mainConversation, sidebarAction, linkLabel, type Schema } from '../src/presenter.ts';
 import type { Json, JsonGroup, Path, Refusal, Whole } from '../src/types.ts';
 
 export type HTMLPage = {
@@ -105,7 +105,7 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
       '<fieldset' + (typeof action.off === 'string' ? ' disabled' : '') + '>' + (args.length ? '<legend>' + label + '</legend>' : '') + controls +
       '<button type="submit"' + attr('data-effect', stringOf(action.effect)) + '>' + label + '</button></fieldset>' + note('off', stringOf(action.off)) + '</form>';
   }
-  function list(items: readonly Json[], path: Path, inSidebar = false): string {
+  function list(items: readonly Json[], path: Path, inSidebar = false, current?: Json): string {
     const childPath = (row: Json, i: number): Path => [...path, isObject(row) && typeof row.id === 'string' ? row.id : i];
     const plain = (row: Json): row is JsonGroup => isObject(row) && kindOf(row) === 'group' && keysOf(row).every(k => {
       const item = get(row, k);
@@ -130,7 +130,7 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
     return '<ul data-kind="list">' + items.map((item, i) => {
       const at = childPath(item, i);
       const action = inSidebar ? sidebarAction(item) : undefined;
-      return '<li>' + (action ? draw(action.node, [...at, action.key]) : draw(item, at)) + '</li>';
+      return '<li' + (currentSidebarRow(current, item) ? ' aria-current="true"' : '') + '>' + (action ? draw(action.node, [...at, action.key]) : draw(item, at)) + '</li>';
     }).join('') + '</ul>';
   }
   function draw(node: Json, path: Path, key = String(path.at(-1) ?? '')): string {
@@ -149,9 +149,9 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
     if (part === 'sidebar') {
       const value = get(node, 'value') ?? null;
       const at = [...path, 'value'];
-      const extras = keysOf(node).filter(k => !['value', 'beside', 'after', 'narrow'].includes(k));
+      const extras = keysOf(node).filter(k => !['value', 'beside', 'after', 'narrow', 'current'].includes(k));
       return '<section data-kind="sidebar"' + (node.beside === true ? ' data-beside' : '') + '>' +
-        (isList(value) ? list(value, at, true) : draw(value, at, key)) +
+        (isList(value) ? list(value, at, true, node.current) : draw(value, at, key)) +
         extras.map(k => draw(get(node, k)!, [...path, k])).join('') + '</section>';
     }
     if (part === 'talk') {
@@ -164,11 +164,16 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
         keysOf(node).filter(k => !['id', 'title', 'lines', 'open', 'error', 'multiline'].includes(k)).map(k => draw(get(node, k)!, [...path, k])).join('') + '</section>';
     }
     const sidebars: { key: string; node: JsonGroup }[] = [];
+    const conversation = mainConversation(node);
     let content = '<dl data-kind="group">' + keysOf(node).map(k => {
       const child = get(node, k)!;
       if (isObject(child) && child.$ === 'sidebar') {
         sidebars.push({ key: k, node: child });
         return '';
+      }
+      if (conversation?.key === k) {
+        const item = conversation.item;
+        return item ? '<div data-member="talk"><dd>' + draw(item.node, [...path, k, item.id]) + '</dd></div>' : '';
       }
       const kind = partName(child) ?? kindOf(child);
       const label = kind !== 'action' && kind !== 'field' && kind !== 'talk' && (kind !== 'link' || (isObject(child) && typeof child.title === 'string'));

@@ -21,6 +21,7 @@ Earlier handovers are in git (`git log -- handover.md`).
   split. A narrow sidebar takes 20% of the available width. All five non-test type checks passed.
 - **Composer and mail:** decision 31 is implemented. The line-oriented CLI accepts named arguments in a focused talk.
   Multiline talks in the TUI and browser use Enter for paragraphs and have an explicit submit control.
+  Mail marks the current folder and thread independently with `sidebar.current` (spec 7.6).
   Decision 33 is implemented in `examples/mail/app.js`. Run `node node/cli.ts examples/mail/app.js engage tui`
   for the native terminal, or `node examples/mail/browser.js` for the browser and server-rendered HTML.
   The latter serves both views of the same in-memory mailbox, at `/` and `/html/`. Select Save draft under Delivery
@@ -52,7 +53,7 @@ These come from the author's own instructions, which a fresh agent does not see 
 - **Verify before claiming;** say plainly what was not verified. Stop every server you start, by its process ID; never
   `pkill` a pattern that can match the author's processes or your own shell.
 - **Commit after each piece of work.** Never commit the author's own uncommitted files or experiments.
-- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 34). A decision the author makes that
+- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 35). A decision the author makes that
   reverses or settles one goes there.
 
 ## 3. Vili

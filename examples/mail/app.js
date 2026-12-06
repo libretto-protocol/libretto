@@ -111,15 +111,22 @@ const
     }
 
 export const home = scene('home', () => ({
-    threads: sidebar({beside: true, narrow: true, value:
-        entries(view.folder).map(([id, title]) =>
+    threads: sidebar({
+        beside: true, narrow: true,
+        ...(view.thread ? {current: view.thread}
+            : drafts.has(view.draft?.id) ? {current: view.draft.id} : {}),
+        value: entries(view.folder).map(([id, title]) =>
             button(id, title, () => select(view.folder, id))),
     }),
-    navigation: sidebar({value: [
-        ...folders.map(name => button(name, name, () => openFolder(name))),
-        button('compose', 'New mail', fresh),
-    ]}),
-    folder: view.folder,
+    navigation: sidebar({
+        current: view.draft && !drafts.has(view.draft.id)
+            ? 'compose' : view.folder,
+        value: [
+            ...folders.map(name =>
+                button(name, name, () => openFolder(name))),
+            button('compose', 'New mail', fresh),
+        ],
+    }),
     reading: view.draft ? [compose(view.draft)]
         : view.thread ? [conversation(view.thread)] : [],
 }))

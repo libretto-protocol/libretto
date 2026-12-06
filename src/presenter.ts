@@ -29,3 +29,25 @@ export function sidebarAction(row: Json): { key: string; node: Schema } | undefi
   const node = get(row, key);
   if (isObject(node) && node.$ === 'action') return { key, node };
 }
+
+/** A sidebar layout can show its sole keyed conversation directly, keeping its path. */
+export function mainConversation(group: Schema): { key: string; item?: { id: string; node: Schema } } | undefined {
+  const keys = keysOf(group);
+  const main = keys.filter(key => {
+    const member = get(group, key);
+    return !isObject(member) || member.$ !== 'sidebar';
+  });
+  const key = main[0];
+  if (main.length !== 1 || main.length === keys.length || key === undefined) return;
+  const list = get(group, key);
+  if (!isList(list)) return;
+  if (!list.length) return { key };
+  const node = list[0];
+  if (list.length === 1 && isObject(node) && node.$ === 'talk' && typeof node.id === 'string' && typeof node.title === 'string') {
+    return { key, item: { id: node.id, node } };
+  }
+}
+
+export function currentSidebarRow(current: Json | undefined, row: Json): boolean {
+  return typeof current === 'string' && isObject(row) && row.id === current;
+}

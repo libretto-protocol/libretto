@@ -24,7 +24,7 @@
  */
 import { at as nodeAt } from '../src/path.ts';
 import { apply } from '../src/apply.ts';
-import { argumentsOf, sidebarAction, linkLabel, schemaOf, type Schema } from '../src/presenter.ts';
+import { argumentsOf, currentSidebarRow, mainConversation, sidebarAction, linkLabel, schemaOf, type Schema } from '../src/presenter.ts';
 import { get, isList, isObject, keysOf, kindOf, partName } from '../src/json.ts';
 import type { ActAnswer, Change, Json, JsonGroup, Path } from '../src/types.ts';
 
@@ -197,12 +197,19 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
 
     group: (node, at) => {
       const group = node as JsonGroup;
+      const conversation = mainConversation(group);
       const list = h('dl', kindAttribute('group'));
       const sidebars: { key: string; node: JsonGroup }[] = [];
       for (const key of keysOf(group)) {
         const child = get(group, key) as Json;
         if (isObject(child) && child.$ === 'sidebar') {
           sidebars.push({ key, node: child });
+          continue;
+        }
+        if (conversation?.key === key) {
+          const item = conversation.item;
+          if (item) list.append(h('div', { 'data-key': pathText([key, item.id]), 'data-member': 'talk' },
+            h('dd', {}, at.draw(item.node, [key, item.id], item.id))));
           continue;
         }
         const kind = kindOf(child);
@@ -291,14 +298,14 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
         value.forEach((item, index) => {
           const step = isObject(item) && typeof item.id === 'string' ? item.id : index;
           const action = sidebarAction(item);
-          items.append(h('li', { 'data-key': String(step) }, action
+          items.append(h('li', { 'data-key': String(step), 'aria-current': currentSidebarRow(sidebar.current, item) ? 'true' : undefined }, action
             ? at.draw(action.node, ['value', step, action.key], action.key)
             : at.draw(item, ['value', step], String(step))));
         });
         region.append(items);
       } else region.append(at.draw(value, 'value', at.key));
       for (const key of keysOf(sidebar)) {
-        if (!['value', 'beside', 'after', 'narrow'].includes(key)) region.append(at.draw(get(sidebar, key)!, key, key));
+        if (!['value', 'beside', 'after', 'narrow', 'current'].includes(key)) region.append(at.draw(get(sidebar, key)!, key, key));
       }
       return region;
     },
