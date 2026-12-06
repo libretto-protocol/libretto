@@ -25,6 +25,28 @@ const id = (control?: Control) => JSON.stringify(control?.path);
 function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Field[], paneFor: (path: Path) => TalkPane,
   foldedAt: (path: Path, kind: 'lists' | 'groups') => boolean): Row[] {
   const rows: Row[] = [];
+  function sidebarOf(child: JsonGroup, path: Path, label: string): Sidebar {
+    const content: Row[] = [];
+    const value = get(child, 'value') ?? null;
+    const valuePath = [...path, 'value'];
+    if (isList(value)) {
+      const items = value.map((item, index) => {
+        const itemStep = isObject(item) && typeof item.id === 'string' ? item.id : index;
+        const lines: Row[] = [];
+        const path = [...valuePath, itemStep];
+        const action = sidebarAction(item);
+        if (action) visit(lines, action.node, [...path, action.key], action.key, 0);
+        else visit(lines, item, path, String(itemStep), 0);
+        return lines;
+      });
+      if (child.beside === true) content.push(...items.flat());
+      else content.push({ text: '', across: items });
+    } else visit(content, value, valuePath, label, 0);
+    for (const key of keysOf(child)) {
+      if (!['value', 'beside', 'after', 'narrow'].includes(key)) visit(content, get(child, key)!, [...path, key], key, 0);
+    }
+    return { narrow: child.narrow === true, beside: child.beside === true, after: child.after === true, content, main: [] };
+  }
   function visit(rows: Row[], node: Json, path: Path, label: string, depth: number): void {
     const pad = '  '.repeat(depth);
     if (isObject(node) && (node.$ === 'action' || node.$ === 'link' && typeof node.to === 'string')) {
@@ -33,6 +55,8 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
       const off = typeof node.off === 'string';
       if (off) rows.push({ path, tone: 'disabled', text: pad + text + '  ' + node.off });
       else rows.push({ text, control: { node, path, label: title, indent: pad, fields: fieldsFor(node, path) } });
+    } else if (isObject(node) && node.$ === 'sidebar') {
+      rows.push({ path, text: '', sidebar: sidebarOf(node, path, label) });
     } else if (isObject(node) && node.$ === 'talk') {
       const extras: Row[] = [];
       for (const key of keysOf(node)) {
@@ -66,26 +90,7 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
       const visitMember = (child: Json, step: string | number) => {
         const childPath = [...path, step];
         if (isObject(child) && child.$ === 'sidebar') {
-          const content: Row[] = [];
-          const value = get(child, 'value') ?? null;
-          const valuePath = [...childPath, 'value'];
-          if (isList(value)) {
-            const items = value.map((item, index) => {
-              const itemStep = isObject(item) && typeof item.id === 'string' ? item.id : index;
-              const lines: Row[] = [];
-              const path = [...valuePath, itemStep];
-              const action = sidebarAction(item);
-              if (action) visit(lines, action.node, [...path, action.key], action.key, 0);
-              else visit(lines, item, path, String(itemStep), 0);
-              return lines;
-            });
-            if (child.beside === true) content.push(...items.flat());
-            else content.push({ text: '', across: items });
-          } else visit(content, value, valuePath, String(step), 0);
-          for (const key of keysOf(child)) {
-            if (!['value', 'beside', 'after', 'narrow'].includes(key)) visit(content, get(child, key)!, [...childPath, key], key, 0);
-          }
-          const sidebar: Sidebar = { narrow: child.narrow === true, beside: child.beside === true, after: child.after === true, content, main: [] };
+          const sidebar = sidebarOf(child, childPath, String(step));
           main.push({ text: '', path: childPath, sidebar });
           main = sidebar.main;
         } else {
@@ -100,6 +105,34 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
   }
   visit(rows, tree, [], '', 0);
   return rows;
+}
+
+/** Follow the bottom-left corner through any splits inside the chosen sidebar. */
+function helpRegion(group: Row[], width: number, insideSidebar = false): Row[] | undefined {
+  for (let i = group.length - 1; i >= 0; i--) {
+    const row = group[i]!;
+    if (row.across) {
+      for (const item of row.across) {
+        const nested = helpRegion(item, width, insideSidebar);
+        if (nested) return nested;
+      }
+    }
+    const bar = row.sidebar;
+    if (!bar) continue;
+    const beside = bar.beside && width >= 7;
+    const sideWidth = beside ? sidebarColumns(bar, width) : width;
+    const mainInCorner = beside ? bar.after : !bar.after;
+    if (mainInCorner) {
+      const inMain = helpRegion(bar.main, beside ? width - sideWidth - 3 : width, insideSidebar);
+      if (inMain) return inMain;
+      if (insideSidebar) return bar.main;
+    }
+    return helpRegion(bar.content, sideWidth, true) ?? bar.content;
+  }
+}
+
+function sidebarColumns(bar: Sidebar, width: number): number {
+  return Math.max(1, Math.floor((width - 3) * (bar.narrow ? .2 : .4)));
 }
 
 function checkedValues(field: Field): Json[] {
@@ -552,8 +585,9 @@ export class Tui<Context> {
     paint?: (line: Line) => T): (string | T)[] {
     if (height <= 3) return ['', clean(this.address), 'H Help'].slice(3 - Math.max(0, height));
     const columns = Math.max(1, width);
-    const status = height > 4 ? [this.help ? '' : clean(this.message)] : [];
-    const pageSize = this.pageSize = Math.max(1, height - 3 - status.length);
+    const helpBar = this.help ? undefined : helpRegion(this.rows, columns);
+    const status = !helpBar && height > 4 ? [this.help ? '' : clean(this.message)] : [];
+    const pageSize = this.pageSize = Math.max(1, height - 2 - Number(!helpBar) - status.length);
     this.scrollRegion = '';
     const wrap = (text: string, size: number, start = -1, length = 0, caret = start, spans: Span[] = []): Line[] => {
       const chars = Array.from(clean(text));
@@ -680,6 +714,11 @@ export class Tui<Context> {
       });
     };
 
+    const appendHelp = (lines: Line[], height: number, width: number) => {
+      while (lines.length < height - 1) lines.push({ text: '' });
+      lines.push({ text: 'H Help'.slice(0, width) });
+    };
+
     const rows = (group: Row[], size: number, height = pageSize, fill = false): Line[] => {
       const out: Line[] = [];
       for (const row of group) {
@@ -689,15 +728,21 @@ export class Tui<Context> {
         if (row.sidebar) {
           const { beside, after, content, main } = row.sidebar;
           const side = beside && size >= 7;
-          const sidebarWidth = side ? Math.max(1, Math.floor((size - 3) * (row.sidebar.narrow ? .2 : .4))) : size;
-          const sidebarLines = rows(content, sidebarWidth, remaining, fillsEnd && side);
-          const sidebarHeight = side ? remaining : Math.min(sidebarLines.length, Math.max(1, Math.floor(remaining / 2)));
+          const sidebarWidth = side ? sidebarColumns(row.sidebar, size) : size;
+          const limit = side ? remaining : Math.max(1, Math.floor(remaining / 2));
+          const hasHelp = content === helpBar;
+          const contentHeight = Math.max(0, limit - Number(hasHelp));
+          const sidebarLines = contentHeight ? rows(content, sidebarWidth, contentHeight, fillsEnd && side) : [];
           const key = JSON.stringify(row.path);
-          const sidebar = viewport(sidebarLines, sidebarHeight, 'main:sidebar:' + key);
+          const sidebar = viewport(sidebarLines, contentHeight, 'main:sidebar:' + key);
+          if (hasHelp) appendHelp(sidebar, side ? limit : sidebar.length + 1, sidebarWidth);
+          const sidebarHeight = side ? remaining : sidebar.length;
           const bodyWidth = side ? size - sidebarWidth - 3 : size;
           const divider = !side && sidebar.length && remaining > 2 ? [{ text: '─'.repeat(size) }] : [];
           const bodyHeight = side ? remaining : Math.max(1, remaining - sidebarHeight - divider.length);
-          const body = viewport(rows(main, bodyWidth, bodyHeight, fillsEnd), bodyHeight, 'main:body:' + key);
+          const bodyRows = bodyHeight - Number(main === helpBar);
+          const body = bodyRows ? viewport(rows(main, bodyWidth, bodyRows, fillsEnd), bodyRows, 'main:body:' + key) : [];
+          if (main === helpBar) appendHelp(body, bodyHeight, bodyWidth);
           if (after && !side) while (body.length < bodyHeight) body.push({ text: '' });
           if (side) out.push(...(after ? joinPanes(body, sidebar, bodyWidth) : joinPanes(sidebar, body, sidebarWidth)));
           else out.push(...(after ? [...body, ...divider, ...sidebar] : [...sidebar, ...divider, ...body]));
@@ -773,16 +818,21 @@ export class Tui<Context> {
     });
     const scenePane = (group: Row[], size: number, region: string): Line[] => {
       const content = this.help ? helpLines(size) : rows(group, size, pageSize, true);
+      let notice: Line = { text: Array.from(clean(this.message)).slice(0, size).join('') };
       if (!this.help && (this.confirming || this.location !== undefined)) {
         const chars = Array.from(this.location ?? '');
         chars.splice(this.locationCursor, 0, '│');
         const prompt = this.confirming ? 'This cannot be undone. Confirm? [y/N]' : 'Open address  [' + chars.join('') + ']';
-        content.push(...wrap(prompt, size, 0, Array.from(prompt).length));
+        const promptLines = wrap(prompt, size, 0, Array.from(prompt).length, this.location === undefined ? 0 : 'Open address  ['.length + this.locationCursor);
+        if (helpBar) notice = promptLines.find(line => line.focused) ?? promptLines[0]!;
+        else content.push(...promptLines);
       }
       const shown = viewport(content, pageSize, this.help ? '' : region);
       while (shown.length < pageSize) shown.push({ text: '' });
       const clip = (text: string): Line => ({ text: Array.from(clean(text)).slice(0, size).join('') });
-      return [clip(this.help ? 'Help' : this.address || 'Open a scene'), { text: '' }, ...shown, ...status.map(clip), clip('H Help')];
+      const header = clip(this.help ? 'Help' : this.address || 'Open a scene');
+      if (helpBar) return [header, notice, ...shown];
+      return [header, { text: '' }, ...shown, ...status.map(clip), clip('H Help')];
     };
     const frame = scenePane(this.rows, columns, '');
     return frame.map(line => {
