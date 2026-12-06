@@ -114,13 +114,13 @@ function rowsOf(tree: JsonGroup, fieldsFor: (node: JsonGroup, path: Path) => Fie
   return rows;
 }
 
-/** Follow the bottom-left corner through any splits inside the chosen sidebar. */
-function helpRegion(group: Row[], width: number, insideSidebar = false): Row[] | undefined {
+/** Follow the bottom-left corner through the sidebar layout. */
+function helpRegion(group: Row[], width: number): Row[] | undefined {
   for (let i = group.length - 1; i >= 0; i--) {
     const row = group[i]!;
     if (row.across) {
       for (const item of row.across) {
-        const nested = helpRegion(item, width, insideSidebar);
+        const nested = helpRegion(item, width);
         if (nested) return nested;
       }
     }
@@ -130,11 +130,9 @@ function helpRegion(group: Row[], width: number, insideSidebar = false): Row[] |
     const sideWidth = beside ? sidebarColumns(bar, width) : width;
     const mainInCorner = beside ? bar.after : !bar.after;
     if (mainInCorner) {
-      const inMain = helpRegion(bar.main, beside ? width - sideWidth - 3 : width, insideSidebar);
-      if (inMain) return inMain;
-      if (insideSidebar) return bar.main;
+      return helpRegion(bar.main, beside ? width - sideWidth - 3 : width) ?? bar.main;
     }
-    return helpRegion(bar.content, sideWidth, true) ?? bar.content;
+    return helpRegion(bar.content, sideWidth) ?? bar.content;
   }
 }
 
