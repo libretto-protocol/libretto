@@ -166,7 +166,7 @@ await app.serve(url, binding, {limit, context: request => …})   // {url, swagg
 
 ### The command (`node/cli.ts`)
 
-`libretto <target> [engage [objects|protocol|messages|terminal|mcp|rest]]`, `libretto <target> serve <target>...`, `libretto
+`libretto <target> [engage [objects|protocol|messages|terminal|mcp|rest|html]]`, `libretto <target> serve <target>...`, `libretto
 types`, `libretto help`. A target is an app module, or a transport followed by an optional binding: `http://host:port/path`,
 `http+unix://%2Fa.sock/path`, `stdio://cmd args/` (the first word ending in `/` ends the command), or `stdio://`, this
 process's own. Serve targets on one port share a server, longest path first. Terminal is the default engage mode. Options: `--context` (flat key=value pairs, JSON, or a module

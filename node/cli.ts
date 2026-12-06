@@ -6,6 +6,8 @@
  * A local app is a module whose default export is its list of scenes. It is given the types its code says
  * (generator.ts), and with `--watch` it is loaded again when its files change, its state starting again.
  */
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, readFileSync, watch, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { registerHooks } from 'node:module';
@@ -71,6 +73,8 @@ Engage
                      where the tree has them
   rest               HTTP shell and local Swagger UI for a module
                      or a REST mount (HTTP or Unix socket)
+  html               opens a module on a temporary local server
+                     or an existing HTML URL in the browser
   mcp                opens MCP Inspector for a local module,
                      HTTP endpoint or stdio program. The first
                      launch downloads Inspector through npm.
@@ -118,10 +122,10 @@ Every binding and transport
   Any HTTP or MCP client reaches what is served.
 `;
 
-const fail = (sentence: string): never => {
+function fail(sentence: string): never {
   process.stderr.write(`${sentence}\nlibretto help says how the command is used.\n`);
   process.exit(2);
-};
+}
 const sentenceOf = (error: unknown): string => error instanceof Error ? error.message : String(error);
 
 const words = process.argv.slice(2);
@@ -222,6 +226,25 @@ const reached = targetOf(take());
 const action = take();
 let mode: 'rest' | 'objects' | 'protocol' | 'messages' | 'terminal' | undefined;
 const served: Target[] = [];
+let previewHTML = false;
+
+/** Use the desktop URL handler and keep the printed URL available on headless machines. */
+async function openHTML(url: string): Promise<boolean> {
+  process.stderr.write('Open in browser: ' + url + '\n');
+  const windows = process.platform === 'win32';
+  const opener = windows ? 'rundll32.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open';
+  const args = windows ? ['url.dll,FileProtocolHandler', url] : [url];
+  try {
+    const child = spawn(opener, args, { stdio: 'ignore', detached: true });
+    const [code] = await once(child, 'close');
+    if (code === 0) return true;
+  } catch (error) {
+    process.stderr.write(opener + ': ' + sentenceOf(error) + '\n');
+  }
+  process.stderr.write('Could not open the browser automatically. Use the URL above.\n');
+  return false;
+}
+
 function inspectorArgs(target: Target): string[] {
   if (options.limit || options.swagger) return fail('--limit and --swagger apply when serving HTTP.');
   if (target.kind === 'module') {
@@ -249,14 +272,29 @@ function inspectorArgs(target: Target): string[] {
 }
 
 if (action === undefined || action === 'engage') {
-  if (reached.kind === 'binding' && reached.binding === 'html') fail('Open the HTML endpoint in a browser.');
   const defaultMode = reached.kind === 'binding' && reached.binding !== 'messages' ? reached.binding : 'terminal';
   const given = (action === 'engage' ? take() : undefined) ?? defaultMode;
   if (take() !== undefined) fail('engage takes one mode.');
-  if (options.presenter !== undefined) fail('--presenter applies when serving HTML.');
-  if (given === 'mcp') process.exit(await inspectMcp(inspectorArgs(reached)).catch(error => fail(sentenceOf(error))));
-  if (!['rest', 'objects', 'protocol', 'messages', 'terminal'].includes(given)) fail(`Unknown engage mode: ${given}.`);
-  mode = given as typeof mode;
+  if (given === 'html') {
+    if (options.headers.length) fail('A browser supplies its own request headers.');
+    if (options.name !== undefined || options.version !== undefined || options.swagger) fail('HTML takes its own presenter and context options.');
+    if (reached.kind === 'binding') {
+      if (reached.transport.kind !== 'http' || reached.binding === 'rest' || reached.binding === 'mcp') {
+        fail('Give the browser an app module or an HTTP(S) HTML endpoint.');
+      }
+      if (options.context !== undefined || options.presenter !== undefined || options.watch || options.limit !== undefined) {
+        fail('Set server options when launching the app module.');
+      }
+      process.exit(await openHTML(reached.transport.url) ? 0 : 1);
+    }
+    served.push({ kind: 'binding', binding: 'html', transport: transportOf(0) });
+    previewHTML = true;
+  } else {
+    if (options.presenter !== undefined) fail('--presenter applies when serving HTML.');
+    if (given === 'mcp') process.exit(await inspectMcp(inspectorArgs(reached)).catch(error => fail(sentenceOf(error))));
+    if (!['rest', 'objects', 'protocol', 'messages', 'terminal'].includes(given)) fail(`Unknown engage mode: ${given}.`);
+    mode = given as typeof mode;
+  }
 } else if (action === 'serve') {
   for (let word = take(); word !== undefined; word = take()) served.push(targetOf(word, true));
   if (served.length === 0) fail('Give serve a transport, optionally followed by its binding.');
@@ -616,6 +654,11 @@ if (served.length > 0) {
     const listening = server.address();
     const origin = listening && typeof listening !== 'string'
       ? place.origin.replace(/:\d+$/, ':' + listening.port) : place.origin;
+    if (previewHTML) {
+      const entry = first();
+      if (entry) void openHTML(origin + entry.address);
+      else process.stderr.write('Open a concrete scene address under ' + origin + '. Scenes:\n' + sceneLines() + '\n');
+    }
     for (const each of targets) {
       told.push(`${each.binding.padEnd(9)} ${origin}${each.path === '' ? '/' : each.path}`);
       if (each.binding === 'rest' && options.swagger) told.push(`          Swagger UI: ${origin}${each.path}/.libretto/api`);

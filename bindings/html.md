@@ -2,6 +2,14 @@
 
 The HTML binding presents a scene as a complete page over HTTP. Links navigate to other scenes. Each action is a native form. The browser can read and act with JavaScript disabled.
 
+## Opening an app in the browser
+
+```sh
+libretto examples/counter/app.ts engage html --context userName=Reader
+```
+
+The command starts the app on an available loopback port, prints its URL and opens the first scene with a concrete address in the default browser. If all scenes take address parameters, the command lists their templates so you can open a concrete URL. Ctrl+C stops the server. Use `--presenter` and `--watch` as with `serve`. For an already running HTML endpoint, `libretto http://127.0.0.1:8793/demo engage html` opens that URL directly.
+
 ## Serving an app
 
 ```sh
