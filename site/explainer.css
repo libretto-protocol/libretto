@@ -78,3 +78,5 @@ table.compare th { color: var(--soft); font-weight: 600; }
   .side .stick { position: static; }
   .prose h1 { font-size: 37px; }
     }
+
+td code { white-space: normal; overflow-wrap: anywhere; }
