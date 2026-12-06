@@ -1,5 +1,6 @@
-import {useEffect, useState, useSyncExternalStore} from 'react'
+import {useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
+import {HashRouter, Link, Navigate, useLocation, useNavigate} from 'react-router'
 import {http, libretto, messages} from '@viliai/libretto'
 import {useScene} from '@viliai/libretto/react'
 
@@ -7,14 +8,7 @@ const app = await libretto(messages(), http('/showcase/order/messages', {
     headers: () => ({'showcase-door': 'custom-presenter'}),
 }))
 const context = {}
-const readAddress = () => location.hash.slice(1) || '/'
-const firstAddress = readAddress()
 
-function subscribeToHash(notify) {
-    window.addEventListener('hashchange', notify)
-    return () => window.removeEventListener('hashchange', notify)
-}
-const href = link => '#' + link.to
 
 function Desk({desk, act, pending}) {
     const [line, setLine] = useState('')
@@ -45,8 +39,8 @@ function Receipt({tree, act, pending}) {
     const next = order.status === 'open' ? 'pay' : 'ship'
     return <article className="receipt">
         <nav aria-label="Order navigation">
-            <a href={href(tree.customer)}>{tree.customer.title}</a>
-            <a href={href(tree.orders)}>{tree.orders.title}</a>
+            <Link to={tree.customer.to}>{tree.customer.title}</Link>
+            <Link to={tree.orders.to}>{tree.orders.title}</Link>
         </nav>
         <div className="receipt-head">
             <span className="receipt-number">Order {order.number}</span>
@@ -78,22 +72,20 @@ function Receipt({tree, act, pending}) {
 
 function OrderList({orders}) {
     return <ul>{orders.map(order => <li key={order.id}>
-        <a href={href(order.open)}>{order.open.title}</a>
+        <Link to={order.open.to}>{order.open.title}</Link>
         {' · '}{order.status}
     </li>)}</ul>
 }
 
 function SceneView({scene, children}) {
-    useEffect(() => {
-        if (scene.status === 'moved') location.replace('#' + scene.to)
-    }, [scene.status, scene.to])
-
+    if (scene.status === 'moved') return <Navigate to={scene.to} replace />
     if (scene.status === 'error') return <p role="alert">{scene.sentence}</p>
     if (scene.status !== 'ready') return <p role="status">Opening scene…</p>
     return <Actions scene={scene}>{children}</Actions>
 }
 
 function Actions({scene, children}) {
+    const navigate = useNavigate()
     const [pending, setPending] = useState(false)
     const [error, setError] = useState('')
     async function act(path, input) {
@@ -102,7 +94,7 @@ function Actions({scene, children}) {
         try {
             const answer = await scene.act(path, input)
             if (!answer.taken) setError(answer.sentence)
-            else if (answer.moved) location.hash = answer.moved
+            else if (answer.moved) navigate(answer.moved)
             return answer.taken
         } catch (error) {
             setError(error.message)
@@ -117,41 +109,25 @@ function Actions({scene, children}) {
 }
 
 function App({address}) {
-    const scene = useScene(app, context, address)
-    return <SceneView key={address} scene={scene}>
-        {(tree, act, pending) => tree.order
-            ? <Receipt tree={tree} act={act} pending={pending} />
-            : <>
-                {tree.home && <p><a href={href(tree.home)}>{tree.home.title}</a></p>}
-                {tree.name && <h2>{tree.name}</h2>}
-                <OrderList orders={tree.orders} />
-            </>}
-    </SceneView>
+    const scene = useScene(app, context, address, {refreshInterval: 1000})
+    return <>
+        {scene.refreshError && <p role="alert">{scene.refreshError}</p>}
+        <SceneView key={address} scene={scene}>
+            {(tree, act, pending) => tree.order
+                ? <Receipt tree={tree} act={act} pending={pending} />
+                : <>
+                    {tree.home && <p><Link to={tree.home.to}>{tree.home.title}</Link></p>}
+                    {tree.name && <h2>{tree.name}</h2>}
+                    <OrderList orders={tree.orders} />
+                </>}
+        </SceneView>
+    </>
 }
 
 function Preview() {
-    const address = useSyncExternalStore(subscribeToHash, readAddress)
-    const [error, setError] = useState('')
-
-    // The HTTP client refreshes scenes watched by useScene.
-    useEffect(() => {
-        let active = true
-        let timer = setTimeout(refresh, 1000)
-        async function refresh() {
-            try {
-                if (!document.hidden) await app.changed()
-                if (active) setError('')
-            } catch (error) {
-                if (active) setError(error.message)
-            } finally {
-                if (active) timer = setTimeout(refresh, 1000)
-            }
-        }
-        return () => {
-            active = false
-            clearTimeout(timer)
-        }
-    }, [])
+    const {pathname: address, key} = useLocation()
+    const firstEntry = useRef(key)
+    const navigate = useNavigate()
 
     return <>
         <link rel="stylesheet" href="/site/site.css" precedence="base" />
@@ -159,13 +135,14 @@ function Preview() {
             precedence="presenter" />
         <header className="scene-bar">
             <button type="button" aria-label="Back"
-                disabled={address === firstAddress}
-                onClick={() => history.back()}>←</button>
+                disabled={key === firstEntry.current || key === 'default'}
+                onClick={() => navigate(-1)}>←</button>
             <code>{address}</code>
         </header>
         <main aria-label="Scene"><App address={address} /></main>
-        {error && <p role="alert">{error}</p>}
     </>
 }
 
-createRoot(document.getElementById('root')).render(<Preview />)
+createRoot(document.getElementById('root')).render(
+    <HashRouter><Preview /></HashRouter>,
+)

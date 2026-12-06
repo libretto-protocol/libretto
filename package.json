@@ -30,7 +30,7 @@
     "./terminal": "./terminal/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json && tsc -p test/tsconfig.json && tsc -p node/tsconfig.json && tsc -p site/tsconfig.json && tsc -p web/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p test/tsconfig.json && tsc -p node/tsconfig.json && tsc -p site/tsconfig.json && tsc -p web/tsconfig.json && tsc -p react/tsconfig.json",
     "site": "node node/site.ts",
     "test": "node --test --test-reporter=spec test/*.test.ts"
   },
@@ -38,7 +38,9 @@
     "react": "^18 || ^19"
   },
   "peerDependenciesMeta": {
-    "react": { "optional": true }
+    "react": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
@@ -47,6 +49,7 @@
     "esbuild": "^0.28.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-router": "7.18.7",
     "typescript": "^7.0.2",
     "typescript-6": "npm:typescript@6.0.3"
   }

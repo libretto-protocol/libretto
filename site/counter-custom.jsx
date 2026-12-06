@@ -1,5 +1,6 @@
-import {useEffect, useState, useSyncExternalStore} from 'react'
+import {useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
+import {HashRouter, Link, Navigate, useLocation, useNavigate} from 'react-router'
 import {http, libretto, messages} from '@viliai/libretto'
 import {useScene} from '@viliai/libretto/react'
 
@@ -7,13 +8,7 @@ const app = await libretto(messages(), http('/showcase/counter/messages', {
     headers: () => ({'showcase-door': 'custom-presenter'}),
 }))
 const context = {}
-const readAddress = () => location.hash.slice(1) || '/'
-const firstAddress = readAddress()
 
-function subscribeToHash(notify) {
-    window.addEventListener('hashchange', notify)
-    return () => window.removeEventListener('hashchange', notify)
-}
 
 function Counter({tree, act, pending}) {
     const action = tree.increment ? 'increment' : 'decrement'
@@ -33,21 +28,19 @@ function Counter({tree, act, pending}) {
             </button>
         </form>
         <button disabled={pending} onClick={() => act(['reset'])}>Reset</button>
-        <p><a href={'#' + tree.homeScene.to}>Home Scene</a></p>
+        <p><Link to={tree.homeScene.to}>Home Scene</Link></p>
     </section>
 }
 
 function SceneView({scene, children}) {
-    useEffect(() => {
-        if (scene.status === 'moved') location.replace('#' + scene.to)
-    }, [scene.status, scene.to])
-
+    if (scene.status === 'moved') return <Navigate to={scene.to} replace />
     if (scene.status === 'error') return <p role="alert">{scene.sentence}</p>
     if (scene.status !== 'ready') return <p role="status">Opening scene…</p>
     return <Actions scene={scene}>{children}</Actions>
 }
 
 function Actions({scene, children}) {
+    const navigate = useNavigate()
     const [pending, setPending] = useState(false)
     const [error, setError] = useState('')
     async function act(path, input) {
@@ -56,7 +49,7 @@ function Actions({scene, children}) {
         try {
             const answer = await scene.act(path, input)
             if (!answer.taken) setError(answer.sentence)
-            else if (answer.moved) location.hash = answer.moved
+            else if (answer.moved) navigate(answer.moved)
             return answer.taken
         } catch (error) {
             setError(error.message)
@@ -71,44 +64,28 @@ function Actions({scene, children}) {
 }
 
 function App({address}) {
-    const scene = useScene(app, context, address)
-    return <SceneView key={address} scene={scene}>
-        {(tree, act, pending) => 'counter' in tree
-            ? <Counter tree={tree} act={act} pending={pending} />
-            : <>
-                <p>{tree.greeting}</p>
-                <nav>
-                    <a href={'#' + tree.counterOneScene.to}>Counter One Scene</a>
-                    {' · '}
-                    <a href={'#' + tree.counterTwoScene.to}>Counter Two Scene</a>
-                </nav>
-            </>}
-    </SceneView>
+    const scene = useScene(app, context, address, {refreshInterval: 1000})
+    return <>
+        {scene.refreshError && <p role="alert">{scene.refreshError}</p>}
+        <SceneView key={address} scene={scene}>
+            {(tree, act, pending) => 'counter' in tree
+                ? <Counter tree={tree} act={act} pending={pending} />
+                : <>
+                    <p>{tree.greeting}</p>
+                    <nav>
+                        <Link to={tree.counterOneScene.to}>Counter One Scene</Link>
+                        {' · '}
+                        <Link to={tree.counterTwoScene.to}>Counter Two Scene</Link>
+                    </nav>
+                </>}
+        </SceneView>
+    </>
 }
 
 function Preview() {
-    const address = useSyncExternalStore(subscribeToHash, readAddress)
-    const [error, setError] = useState('')
-
-    // The HTTP client refreshes scenes watched by useScene.
-    useEffect(() => {
-        let active = true
-        let timer = setTimeout(refresh, 1000)
-        async function refresh() {
-            try {
-                if (!document.hidden) await app.changed()
-                if (active) setError('')
-            } catch (error) {
-                if (active) setError(error.message)
-            } finally {
-                if (active) timer = setTimeout(refresh, 1000)
-            }
-        }
-        return () => {
-            active = false
-            clearTimeout(timer)
-        }
-    }, [])
+    const {pathname: address, key} = useLocation()
+    const firstEntry = useRef(key)
+    const navigate = useNavigate()
 
     return <>
         <link rel="stylesheet" href="/site/site.css" precedence="base" />
@@ -116,13 +93,14 @@ function Preview() {
             precedence="presenter" />
         <header className="scene-bar">
             <button type="button" aria-label="Back"
-                disabled={address === firstAddress}
-                onClick={() => history.back()}>←</button>
+                disabled={key === firstEntry.current || key === 'default'}
+                onClick={() => navigate(-1)}>←</button>
             <code>{address}</code>
         </header>
         <main aria-label="Scene"><App address={address} /></main>
-        {error && <p role="alert">{error}</p>}
     </>
 }
 
-createRoot(document.getElementById('root')).render(<Preview />)
+createRoot(document.getElementById('root')).render(
+    <HashRouter><Preview /></HashRouter>,
+)

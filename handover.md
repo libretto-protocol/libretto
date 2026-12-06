@@ -11,10 +11,10 @@ sessions before it and cannot message the other agent sessions on this machine: 
   on `scenes`; fast-forward `main` (`git -C ../libretto merge --ff-only scenes`) only when the author says so. Never
   push.
 - **Node 26:** `source ~/.nvm/nvm.sh && nvm use 26`. Dependencies are installed in both folders (`pnpm install`).
-- **Checks:** there are five TypeScript projects. `tsconfig.json`, `node/tsconfig.json`, `site/tsconfig.json` and
-  `web/tsconfig.json` pass; `test/tsconfig.json` fails, because the tests still use the API that was deleted. That is
+- **Checks:** there are six TypeScript projects. `tsconfig.json`, `node/tsconfig.json`, `site/tsconfig.json`,
+  `web/tsconfig.json` and `react/tsconfig.json` pass; `test/tsconfig.json` fails, because the tests still use the API that was deleted. That is
   expected: do not fix it (section 2, tests). `pnpm typecheck` joins them with `&&` and so stops at the test project:
-  check the other four one by one, `npx tsc -p <project>`.
+  check the other five one by one, `npx tsc -p <project>`.
 - **How the author works:** one step at a time. Do one step, show it (the code that matters, what you tried and what it
   gave), commit it, and wait. Where the author weighs a decision, bring a pick, a runner-up and a short trade-off, and
   do not decide for them. Build when asked, or when the author has said to go ahead on that topic.

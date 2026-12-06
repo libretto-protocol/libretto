@@ -1,11 +1,18 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { followRefresh } from './refresh.ts';
 import { apply } from '../src/apply.ts';
 import type { Libretto } from '../src/libretto.ts';
 import type { ActAnswer, Json, JsonGroup, Path, ReadAnswer, Whole } from '../src/types.ts';
 
-type SceneApp<Context> = Pick<Libretto<Context>, 'watch' | 'act'>;
+type SceneApp<Context> = Pick<Libretto<Context>, 'watch' | 'act'>
+  & Partial<Pick<Libretto<Context>, 'changed'>>;
+
+export type SceneOptions = {
+  /** Refresh watches while visible, in milliseconds. Omit to leave scheduling to the app. */
+  readonly refreshInterval?: number;
+};
 type SceneState =
   | { status: 'loading' }
   | { status: 'ready'; tree: JsonGroup; version: string; busy: boolean }
@@ -13,16 +20,30 @@ type SceneState =
   | { status: 'error'; sentence: string };
 
 export type Scene = SceneState & {
+  readonly refreshError?: string;
   act(path: Path, input?: Json): Promise<ActAnswer>;
 };
 
 /** Follows an address while mounted. Keep app and context stable between renders. */
 export function useScene<Context>(
-  app: SceneApp<Context>, context: Context, address: string,
+  app: SceneApp<Context>, context: Context, address: string, options: SceneOptions = {},
 ): Scene {
   const [seen, setSeen] = useState<{
     app: SceneApp<Context>; context: Context; address: string; state: SceneState;
   }>();
+
+  const [refreshError, setRefreshError] = useState<string>();
+  const { refreshInterval } = options;
+  useEffect(() => {
+    setRefreshError(undefined);
+    if (refreshInterval === undefined || !Number.isFinite(refreshInterval) || refreshInterval <= 0) return;
+    const changed = app.changed?.bind(app);
+    if (changed === undefined) {
+      setRefreshError('Refreshing scenes requires app.changed().');
+      return;
+    }
+    return followRefresh(app, changed, refreshInterval, setRefreshError);
+  }, [app, refreshInterval]);
 
   useEffect(() => {
     let active = true;
@@ -76,6 +97,7 @@ export function useScene<Context>(
   return {
     ...(seen?.app === app && Object.is(seen.context, context) && seen.address === address
       ? seen.state : { status: 'loading' }),
+    ...(refreshError === undefined ? {} : { refreshError }),
     act: (path, input) => app.act(context, { address, path, ...(input === undefined ? {} : { input }) }),
   };
 }
