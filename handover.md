@@ -79,7 +79,7 @@ what is on `main` is what Vili builds against.
 ## 4. Address parameters
 
 The shop has a list of orders at `/`, orders at `/orders/{number}` and customers at `/customers/{number}`.
-A scene handler takes `(context, params)` and can return `refused(sentence, 'gone' | 'forbidden')`.
+A scene handler takes `(context, params)` and can return `refused(sentence, 'gone' | 'forbidden')`, or `busy(tree)` while work it knows of is under way (decision 38).
 `scene()` takes `address`, the parameter schemas in `params`, and optional representative `shapeParams`.
 The library takes string parameters and safe decimal integers. Query matching and multi-segment parameters are out
 of this step. The decisions are in `open-questions.md` (24).

@@ -37,8 +37,20 @@ type SceneRefusal = { readonly [REFUSAL]: true; readonly answer: { readonly sent
 export const refused = (sentence: string, code: SceneRefusal['answer']['code']): SceneRefusal =>
   ({ [REFUSAL]: true, answer: { sentence, code } });
 
+const BUSY = Symbol('libretto.scene.busy');
+type SceneBusy = { readonly [BUSY]: true; readonly tree: Tree };
+
+/**
+ * The scene's tree, while work the app knows of is under way that may change it without any seat acting: a reply that
+ * is being written (spec 6.4). The answer says `busy`, and a read with `settled` waits for one that does not.
+ */
+export const busy = (tree: Tree): SceneBusy => ({ [BUSY]: true, tree });
+
 /** What a handler gives for a context and the values in its address. */
-export type Handler<Context, Params = any> = (context: Context, params: Params) => Tree | SceneRefusal | Promise<Tree | SceneRefusal>;
+export type Handler<Context, Params = any> = (context: Context, params: Params) => Tree | SceneBusy | SceneRefusal | Promise<Tree | SceneBusy | SceneRefusal>;
+
+/** A handler's tree, out of `busy` where it is in one. */
+const treeOf = (given: Tree | SceneBusy): Tree => BUSY in given ? (given as SceneBusy).tree : given as Tree;
 
 /** What a scene says beyond its name and handler. */
 export type SceneOptions = {
@@ -243,7 +255,7 @@ function shapeOf<Context>(scene: Scene<Context>): Promise<{ shape: SceneShape; s
         }
         const given = await scene.handler(example, params);
         if (REFUSAL in given) return { shape: { ...description, unknown: 'its handler refused the example context or address parameters' } };
-        const tree = long(given, '', scene.inputs) as BuiltGroup;
+        const tree = long(treeOf(given), '', scene.inputs) as BuiltGroup;
         written(scene, tree);
         return { shape: { ...description, ...shapeOfTree(tree, traced) }, skeleton: skeletonOf(tree) };
       } catch (error) {
@@ -258,15 +270,15 @@ function shapeOf<Context>(scene: Scene<Context>): Promise<{ shape: SceneShape; s
 /** A scene's tree, built and written, with its version. A scene with a shape is held to it. */
 async function build<Context>(
   scene: Scene<Context>, context: Context, params: AddressParams,
-): Promise<SceneRefusal['answer'] | { tree: BuiltGroup; json: JsonGroup; version: string }> {
+): Promise<SceneRefusal['answer'] | { tree: BuiltGroup; json: JsonGroup; version: string; busy: boolean }> {
   const given = await scene.handler(context, params);
   if (REFUSAL in given) return given.answer;
-  const tree = long(given, '', scene.inputs) as BuiltGroup;
+  const tree = long(treeOf(given), '', scene.inputs) as BuiltGroup;
   const json = written(scene, tree);
   const { skeleton } = await shapeOf(scene);
   const problem = skeleton === undefined ? undefined : fitsSkeleton(tree, skeleton);
   if (problem !== undefined) throw new Error(`The scene ${scene.name} built a tree that does not keep its shape: ${problem}`);
-  return { tree, json, version: versionOf(json) };
+  return { tree, json, version: versionOf(json), busy: BUSY in given };
 }
 
 /** The longest a read with `wait` is held, in seconds. */
@@ -321,12 +333,13 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
     const found = sceneAt(address);
     if (found === undefined) return gone(address);
     const built = await build(found.scene, context, found.params);
-    return 'sentence' in built ? built : { version: built.version, tree: built.json };
+    return 'sentence' in built ? built : { version: built.version, tree: built.json, ...(built.busy ? { busy: true } : {}) };
   };
 
   // The watches, each with the version it was last told. Rereads run one after another, so a watcher is never told an
   // older scene after a newer one.
-  type Watch = { readonly context: Context; readonly address: string; readonly watcher: Watcher; told: string | undefined };
+  // A watch kept for a read with `settled` is told once the scene is not busy, whether or not its version moved.
+  type Watch = { readonly context: Context; readonly address: string; readonly watcher: Watcher; told: string | undefined; readonly settled?: true };
   const watches = new Set<Watch>();
   let rereading: Promise<void> = Promise.resolve();
   const versionIn = (answer: ReadAnswer): string | undefined => 'version' in answer ? answer.version : undefined;
@@ -335,7 +348,7 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
       await Promise.all([...watches].map(async each => {
         const answer = await read(each.context, each.address);
         const version = versionIn(answer);
-        if (!watches.has(each) || version === each.told) return;
+        if (!watches.has(each) || (each.settled ? 'busy' in answer : version === each.told)) return;
         each.told = version;
         each.watcher(answer);
       }));
@@ -350,14 +363,16 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
     shape: async () => Promise.all(scenes.map(async each => (await shapeOf(each)).shape)),
 
     // A read that holds the version now is told that nothing changed (spec 6.1); any other is answered whole. With
-    // `wait`, such a read is held until the scene's version moves or the time is up, at most HOLD seconds.
+    // `wait`, such a read is held until the scene's version moves or the time is up; with `settled`, while the scene is
+    // busy (6.4). Either is held at most HOLD seconds.
     async read(context, request) {
       const { since } = request;
       let answer = await read(context, request.address);
-      const seconds = timers.setTimeout === undefined ? 0 : Math.min(request.wait ?? 0, HOLD);
-      if (since !== undefined && versionIn(answer) === since && seconds > 0) {
+      const settled = request.settled === true && 'busy' in answer;
+      const seconds = timers.setTimeout === undefined ? 0 : Math.min(request.wait ?? (settled ? HOLD : 0), HOLD);
+      if (seconds > 0 && (settled || (since !== undefined && versionIn(answer) === since))) {
         answer = await new Promise<ReadAnswer>(resolve => {
-          const watch: Watch = { context, address: request.address, told: since, watcher: given => done(given) };
+          const watch: Watch = { context, address: request.address, told: versionIn(answer), watcher: given => done(given), ...(settled ? { settled: true } : {}) };
           const timer = timers.setTimeout!(() => done(undefined), seconds * 1000);
           const done = (given: ReadAnswer | undefined): void => {
             timers.clearTimeout?.(timer);
@@ -405,6 +420,7 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
         ...('version' in now ? { version: now.version } : {}),
         ...(value === undefined ? {} : { value: toJson(value) }),
         ...(changes === undefined ? {} : { since: request.at, changes }),
+        ...('busy' in now ? { busy: true } : {}),
       };
     },
 

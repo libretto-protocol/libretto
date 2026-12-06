@@ -1,7 +1,7 @@
 // A small shop: its orders, their customers and items, and a desk whose
 // replies are written word by word. The reader may pay and the clerk may
 // ship. The context says who is asking, {"seat": "clerk"} for the clerk.
-import {action, link, sidebar, refused, scene, talk} from '@viliai/libretto'
+import {action, busy, link, sidebar, refused, scene, talk} from '@viliai/libretto'
 
 const
     PRICES = {'Tea, 250 g': 950, Teapot: 1900, Strainer: 450},
@@ -131,7 +131,7 @@ export const
                 }),
             })
 
-            return {
+            const tree = {
                 customer: link(customerScene, {
                     params: {number: order.customer},
                     title: customers.get(order.customer),
@@ -170,6 +170,8 @@ export const
                         : undefined,
                 }),
             }
+
+            return order.replying ? busy(tree) : tree
         }, {
             address: '/orders/{number}',
             params: {number: NUMBER},
