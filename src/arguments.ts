@@ -13,7 +13,7 @@
 import { entriesOf, isList, isObject, jsonValueKey, memberOf, namesOf, same } from './json.ts';
 import type { Issues, Json, JsonGroup, Refusal } from './types.ts';
 
-/** A validator a caller gives for schemas this file does not cover: a sentence for each argument that did not fit, or nothing where all fit. An issue under the empty name is about the arguments as a whole. */
+/** A validator a caller gives for schemas this file does not cover: a sentence for each argument that did not fit, or nothing where all fit. An issue under the empty name is about the arguments as a whole, and goes in the sentence only (spec 6.3). */
 export type Validator = (schema: JsonGroup, input: JsonGroup) => Issues | undefined;
 
 const TYPES: readonly string[] = ['string', 'number', 'integer', 'boolean', 'array', 'object', 'null'];
@@ -244,5 +244,7 @@ export function fits(schema: JsonGroup | undefined, input: Json | undefined, val
   else throw new Error('This action\'s `input` asks more than the library checks. Give a validator, or check the arguments yourself.');
   const names = issues === undefined ? [] : Object.keys(issues);
   if (issues === undefined || names.length === 0) return undefined;
-  return { sentence: `The arguments do not fit. ${names.map(name => name === '' ? issues[name] : `${name}: ${issues[name]}`).join(' ')}`, code: 'invalid', issues };
+  const sentence = `The arguments do not fit. ${names.map(name => name === '' ? issues[name] : `${name}: ${issues[name]}`).join(' ')}`;
+  const named = Object.fromEntries(Object.entries(issues).filter(([name]) => name !== ''));
+  return { sentence, code: 'invalid', ...(Object.keys(named).length === 0 ? {} : { issues: named }) };
 }

@@ -53,6 +53,8 @@ export class Action<Attached = unknown> {
       if (problem !== undefined) throw new Error(problem);
     }
     if (fields.more !== undefined) for (const field of Object.keys(fields.more)) if (FIELDS.indexOf(field) >= 0 || field === MARK) throw new Error(`\`${field}\` is not a field to give under \`more\`.`);
+    // A reader keeps an `effect` of a later version (spec 3.4); a writer of this version says one of these two.
+    if (fields.effect !== undefined && fields.effect !== 'read' && fields.effect !== 'destroy') throw new Error('An action\'s `effect` is "read" or "destroy".');
     this.title = fields.title;
     this.description = fields.description;
     this.input = fields.input;
