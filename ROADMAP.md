@@ -5,10 +5,7 @@ that is done leaves it; the history says when.
 
 ## Next, in this order
 
-1. **CLI and server bindings:** HTML with native forms and custom presenters.
-
-   **The showcase:** connect the terminal under
-   Sys Admins, Messages, Protocol, Objects and HTTP under Programs, and MCP tools under Models. MCP App and WebMCP
+1. **The showcase:** connect the terminal under Sys Admins, Messages, Protocol, Objects and HTTP under Programs, and MCP tools under Models. MCP App and WebMCP
    await library support. Live source editing follows the working clients.
 2. **A fetch adapter:** a Web `Request` in and a `Response` out around `app.handler`, the shape Next.js route handlers,
    Remix, Hono, Bun, Deno and Cloudflare Workers expect.
@@ -35,4 +32,3 @@ that is done leaves it; the history says when.
 - **An integer type for TypeScript inputs:** `number` lets `1.5` pass.
 - **The generator on TypeScript 7's own API,** once one exists.
 - **Choosing HTTP methods per action** (`DELETE` for `effect: 'destroy'`), which only the app could make REST.
-- **Whether a server offers a `page`** for its scenes.

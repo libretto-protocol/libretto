@@ -668,6 +668,7 @@ A binding says how the requests of section 6 are written; a transport carries wh
 
 - **[Messages](bindings/messages.md):** each request a JSON object named by its one member, `{"id": 1, "read": {"address": "/"}}`, and each answer the protocol's own with the request's `id`. It carries every request of section 6, a watch's notices included where its transport can send them.
 - **[HTTP](bindings/http.md):** a scene is a resource at its address, read with a `GET`, and each of its actions a resource under it, taken with a `POST` whose body is the action's arguments. A refusal is a problem document (RFC 9457). An OpenAPI document is made from the scenes' shapes (6.9).
+- **[HTML](bindings/html.md)** presents the scene as a page. Links read scenes and native forms post actions with their arguments and version. A successful submission redirects to a new read.
 - **[The Model Context Protocol](bindings/mcp.md):** four tools that are the same in every app carry read, act and check, so that a model in any host reads a scene and acts in it.
 - **[WebMCP](bindings/webmcp.md):** a page registers the open scene's actions as its tools, and takes them back as the scene changes, beside three that are always there: read the scene, open another, and act by a path.
 

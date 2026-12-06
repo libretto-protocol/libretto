@@ -18,7 +18,7 @@ sessions before it and cannot message the other agent sessions on this machine: 
 - **How the author works:** one step at a time. Do one step, show it (the code that matters, what you tried and what it
   gave), commit it, and wait. Where the author weighs a decision, bring a pick, a runner-up and a short trade-off, and
   do not decide for them. Build when asked, or when the author has said to go ahead on that topic.
-- **What is next:** The HTML binding with native forms and server-side presenters comes next. Counter and Order run over HTTP messages in both web presenters. The custom views use React and `useObjectScene` from `@viliai/libretto/react`.
+- **What is next:** Counter and Order run over HTTP messages in both web presenters. The custom views use React and `useObjectScene` from `@viliai/libretto/react`.
   Run `pnpm site` and open `/site/showcase.html`. The next showcase door is the terminal under Sys Admins. The remaining work is in `ROADMAP.md`.
 
 ## 2. The author's rules
@@ -145,6 +145,8 @@ await app.serve(url, binding, {limit, context: request => …})   // {url, swagg
 - **`rest`** (`src/resources.ts`, `bindings/http.md`): `GET` a scene's address, `POST` an action's path under it
   with the arguments as the body; `If-Match` strict (the scene is read before acting); `Libretto-Request: check`;
   `moved` as 200; refusals as problem documents; a mount path from the transport; OpenAPI under `/.libretto/`, alongside Swagger UI when `swagger: true`. It reaches listed scenes and their templates, without queries.
+- **`html`** (`node/html.ts`, `bindings/html.md`): scene GET, native form POST with the version and action path, and
+  a 303 to the next read. Node's `presenters` option and the CLI's `--presenter` module customize individual scenes.
 - **`mcp`** (`src/mcp.ts`, `bindings/mcp.md`): four tools (`read`, `act`, `destroy`, `check`), questions to the person
   through `asking`; over HTTP POST only, 202, 400, 405, and the `Origin` rule (`origins`).
 
@@ -168,7 +170,7 @@ await app.serve(url, binding, {limit, context: request => …})   // {url, swagg
 types`, `libretto help`. A target is an app module, or a transport followed by an optional binding: `http://host:port/path`,
 `http+unix://%2Fa.sock/path`, `stdio://cmd args/` (the first word ending in `/` ends the command), or `stdio://`, this
 process's own. Serve targets on one port share a server, longest path first. Terminal is the default engage mode. Options: `--context` (flat key=value pairs, JSON, or a module
-whose default export is the context or a function of each request), `--header`, `--limit`, `--swagger`, `--watch`,
+whose default export is the context or a function of each request), `--header`, `--limit`, `--swagger`, `--presenter`, `--watch`,
 `--name`, `--version`. Engage greets and prompts only on a terminal; messages are indented and coloured there.
 
 ### Examples

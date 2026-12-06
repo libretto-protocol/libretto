@@ -1,0 +1,115 @@
+import { readFile } from 'node:fs/promises';
+import { addressSteps, routesOf } from '../src/addresses.ts';
+import { actionAt } from '../src/path.ts';
+import { pathOf, type HTTPHandler, type HTTPRequest, type HTTPResponse } from '../src/resources.ts';
+import type { Protocol } from '../src/scenes.ts';
+import type { JsonGroup, Refusal, Whole } from '../src/types.ts';
+import { escapeHTML, formInput, htmlPage, type HTMLPresenter, type Submission } from './html-presenter.ts';
+
+export type { HTMLPage, HTMLPresenter } from './html-presenter.ts';
+
+export type HTMLOptions = {
+  /** A scene's name selects its server-side presenter. A presenter returns a trusted HTML fragment. */
+  readonly presenters?: Readonly<Record<string, HTMLPresenter>>;
+};
+export type HTML = { readonly binding: 'html'; readonly options: HTMLOptions };
+export const html = (options: HTMLOptions = {}): HTML => ({ binding: 'html', options });
+
+const cssPath = '/.libretto/presenter.css';
+const styles = new URL('../web/libretto.css', import.meta.url);
+const statusOf = (r: Refusal) => {
+  switch (r.code) {
+    case 'gone': return 404;
+    case 'forbidden': return 403;
+    case 'off': return 409;
+    case 'stale': return 412;
+    default: return 422;
+  }
+};
+
+/** Native browser form submissions carry an Origin or same-origin fetch metadata. */
+function sameOrigin(request: HTTPRequest): boolean {
+  const headers = request.headers ?? {};
+  if (headers['sec-fetch-site'] === 'cross-site' || headers['sec-fetch-site'] === 'same-site') return false;
+  const source = headers.origin ?? headers.referer;
+  if (source === undefined) return headers['sec-fetch-site'] === 'same-origin';
+  if (typeof source !== 'string' || typeof headers.host !== 'string') return false;
+  try {
+    const url = new URL(source);
+    return ['http:', 'https:'].includes(url.protocol) && url.host === headers.host.toLowerCase();
+  } catch { return false; }
+}
+
+export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLOptions, mount = ''): HTTPHandler<Context> {
+  const base = pathOf(mount);
+  const routes = routesOf(protocol.scenes);
+  const href = (address: string): string | undefined => {
+    const steps = addressSteps(address);
+    if (!steps || steps.some(step => !step || step === '.' || step === '..' || /[\\/\x00-\x1f\x7f]/.test(step))) {
+      return undefined;
+    }
+    return (base + (steps.length ? '/' + steps.map(encodeURIComponent).join('/') : '')) || '/';
+  };
+  const document = (status: number, title: string, body: string): HTTPResponse => [status, {
+    'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
+    'content-security-policy': "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https: http: data:; form-action 'self'; base-uri 'none'; frame-ancestors 'self'",
+    'x-content-type-options': 'nosniff',
+  }, '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<title>' + escapeHTML(title) + '</title><link rel="stylesheet" href="' + escapeHTML(base + cssPath) + '"></head><body><main data-kind="scene">' + body + '</main></body></html>'];
+  const problem = (status: number, text: string) => document(status, 'Libretto', '<p data-kind="refusal">' + escapeHTML(text) + '</p>');
+  const redirect = (address: string): HTTPResponse => {
+    const location = href(address);
+    return location ? [303, { location, 'cache-control': 'no-store' }, ''] : problem(502, 'The app returned an invalid scene address.');
+  };
+
+  return async (context, req) => {
+    const full = req.path.split('?')[0]!;
+    if (base && full !== base && !full.startsWith(base + '/')) return undefined;
+    const local = full.slice(base.length) || '/';
+    if (local === cssPath && req.method === 'GET') return [200, { 'content-type': 'text/css; charset=utf-8' }, await readFile(styles, 'utf8')];
+    const steps = addressSteps(local);
+    const found = steps && routes.match(steps, true);
+    if (!found) return undefined;
+    if (!found.params) return problem(404, 'There is no scene here.');
+    const address = found.address;
+    if (req.method !== 'GET' && req.method !== 'POST') return [405, { allow: 'GET, POST' }, ''];
+    if (req.method === 'POST') {
+      if (!sameOrigin(req)) return problem(403, 'Submit the form from its own origin.');
+      if (String(req.headers?.['content-type']).split(';')[0]!.trim().toLowerCase() !== 'application/x-www-form-urlencoded') {
+        return problem(415, 'Submit URL-encoded form fields.');
+      }
+    }
+    const scene = await protocol.read(context, { address });
+    if ('moved' in scene) return redirect(scene.moved);
+    if ('sentence' in scene) return problem(statusOf(scene), scene.sentence);
+    if (!('tree' in scene)) throw new Error('A full read must give the scene tree.');
+
+    const show = async (whole: Whole, sent?: Submission): Promise<HTTPResponse> => {
+      const page = htmlPage(address, whole, href, sent);
+      const presenter = options.presenters && Object.hasOwn(options.presenters, found.scene.name) ? options.presenters[found.scene.name] : undefined;
+      const content = presenter ? await presenter(page) : page.render();
+      return document(sent ? statusOf(sent.refusal) : 200, found.scene.name,
+        (sent ? '<p data-kind="refusal">' + escapeHTML(sent.refusal.sentence) + '</p>' : '') + content);
+    };
+    if (req.method === 'GET') return show(scene);
+
+    const fields = new URLSearchParams(req.body);
+    if (fields.getAll('action').length !== 1 || fields.getAll('at').length !== 1) return problem(400, 'The form needs its action and version.');
+    let path: unknown;
+    try { path = JSON.parse(fields.get('action')!); } catch { return problem(400, 'Invalid action path.'); }
+    if (!Array.isArray(path) || !path.length || !path.every(step => typeof step === 'string')) return problem(400, 'Invalid action path.');
+    const version = fields.get('at')!;
+    if (version !== scene.version) return show(scene, { path, fields, refusal: { code: 'stale', sentence: 'The scene has changed. Review it and submit again.' } });
+    const action = actionAt(scene.tree, path);
+    if (!action) return problem(404, 'There is no such action in this scene.');
+    let input: JsonGroup;
+    try { input = formInput(action, fields); }
+    catch (error) { return show(scene, { path, fields, refusal: { code: 'invalid', sentence: error instanceof Error ? error.message : String(error) } }); }
+    const answer = await protocol.act(context, { address, path, at: version, input });
+    if (answer.taken) return redirect(answer.moved ?? address);
+    const current = await protocol.read(context, { address });
+    if ('moved' in current) return redirect(current.moved);
+    if ('sentence' in current) return problem(statusOf(current), current.sentence);
+    return show('tree' in current ? current : scene, { path, fields, refusal: answer });
+  };
+}

@@ -1,0 +1,43 @@
+# Libretto as HTML
+
+The HTML binding presents a scene as a complete page over HTTP. Links navigate to other scenes. Each action is a native form. The browser can read and act with JavaScript disabled.
+
+## Serving an app
+
+```sh
+libretto examples/counter/app.ts serve 8793 html --context userName=Reader
+```
+
+Open `http://127.0.0.1:8793/`. To mount the same app under a path, use `127.0.0.1:8793/demo` as the target. Links, forms, redirects and the presenter stylesheet stay under the mount.
+
+In Node, use `await app.serve(8793, 'html', {context})`. A server that already listens can call `app.handler(html(), http({path: '/demo'}))` with its context and HTTP request. The context is resolved for each read and submission.
+
+## Pages and forms
+
+A `GET` to a listed scene's concrete address reads the scene and returns UTF-8 HTML. Address parameters use the same decoding and route precedence as the protocol. A moved scene returns a `303` to its new local address. The default presenter uses the web presenter's stylesheet, served at `/.libretto/presenter.css` below the mount.
+
+Each action posts `application/x-www-form-urlencoded` to the current scene's address. The hidden `action` field carries the action path as a JSON array of strings, including row IDs. The hidden `at` field carries the rendered scene's version. Each argument has its own control named `arg.` followed by the argument name. This keeps names such as `action` available to applications.
+
+The server reads the scene for the current context and looks up the action's input schema. Numeric controls supply numbers, checkboxes supply booleans, choice controls supply the selected schema value by its zero-based index, and object or array controls accept JSON. Optional blank text and number fields are omitted. The protocol validates the decoded arguments and checks the submitted version before acting. The binding accepts same-origin form submissions.
+
+A taken action returns `303 See Other` to the current or moved scene. The next request reads its new state. Refreshing that page repeats the read. A refusal displays the sentence and any field issues with the submitted values. Invalid inputs return `422`, a stale version `412`, a disabled action `409`, a missing action or scene `404`, and a forbidden action `403`. A malformed form returns `400` and an unsupported form encoding returns `415`.
+
+## Custom presenters
+
+Supply a function under the scene name in `presenters`. It receives the concrete `address`, the current `tree`, `render(path?)` and `escape(text)`. Return an HTML fragment, synchronously or asynchronously. Calling `render()` gives the default layout. Calling `render(['increment'])` embeds that action's form with its controls, version and validation feedback. Use `escape` for scene text interpolated into custom markup.
+
+```js
+import presenters from './html-presenter.js'
+
+await app.serve(8793, 'html', {
+    context: {userName: 'Reader'},
+    presenters,
+})
+```
+
+Try the Counter example with the command below. Follow the Counter One Scene link to see its custom page. The other two scenes use the default presenter.
+
+```sh
+libretto examples/counter/app.ts serve 8793 html \
+    --presenter examples/counter/html-presenter.js --context userName=Reader
+```

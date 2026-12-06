@@ -24,7 +24,7 @@ import type { HTTPHandler, HTTPRequest } from '../src/resources.ts';
 import { Scene } from '../src/scenes.ts';
 import type { Json } from '../src/types.ts';
 import { typesOf } from './generator.ts';
-import { http, libretto, mcp, messages, rest, stdio, type Libretto } from './index.ts';
+import { html, http, libretto, mcp, messages, rest, stdio, type HTMLPresenter, type Libretto } from './index.ts';
 import { httpServerOf, LIMIT } from './http-server.ts';
 import { serveStdio } from './stdio.ts';
 import { runTerminal } from './terminal.ts';
@@ -47,6 +47,7 @@ Targets
     messages   JSON messages, one request each
     rest       HTTP: each scene a resource, each action one
                under it
+    html       pages with links and native action forms
     mcp        the Model Context Protocol, for a model's host
   Objects, protocol and terminal use a messages endpoint.
 
@@ -87,6 +88,8 @@ Options
   --header <h: v>   a header every HTTP call carries
   --limit <bytes>   the most a request's body holds: 1048576
   --swagger         serve Swagger UI beside rest
+  --presenter <file>  HTML presenters keyed by scene name, the
+                      module's default export
   --watch           reload an app module when its files change
   --name <name>     what mcp calls itself: its folder's name
   --version <v>     and its version: 0
@@ -105,6 +108,7 @@ Every binding and transport
                http://, http+unix://   stdio://
   messages     reach, serve            reach, serve
   rest         serve                   -
+  html         serve                   -
   mcp          serve                   serve
 
   reach: the first target; serve: a target after serve.
@@ -152,11 +156,11 @@ if (words[0] === 'types') {
 
 // ---- Reading the words ---------------------------------------------------------------------------------------------
 
-const BINDINGS = ['messages', 'rest', 'mcp'] as const;
+const BINDINGS = ['messages', 'rest', 'mcp', 'html'] as const;
 type BindingName = typeof BINDINGS[number];
 type Target = { readonly kind: 'module'; readonly path: string } | { readonly kind: 'binding'; readonly binding: BindingName; readonly transport: Transport };
 
-const options = { context: undefined as string | undefined, headers: [] as string[], watch: false, name: undefined as string | undefined, version: undefined as string | undefined, limit: undefined as string | undefined, swagger: false };
+const options = { presenter: undefined as string | undefined, context: undefined as string | undefined, headers: [] as string[], watch: false, name: undefined as string | undefined, version: undefined as string | undefined, limit: undefined as string | undefined, swagger: false };
 let at = 0;
 
 /** The next word that is not an option, the options before it taken. A stdio command's words are read raw instead. */
@@ -165,6 +169,7 @@ function take(): string | undefined {
     const option = words[at++] as string;
     const value = (): string => at < words.length ? words[at++] as string : fail(`${option} is given a value.`);
     if (option === '--context') options.context = value();
+    else if (option === '--presenter') options.presenter = value();
     else if (option === '--header') options.headers.push(value());
     else if (option === '--watch') options.watch = true;
     else if (option === '--name') options.name = value();
@@ -227,7 +232,7 @@ function inspectorArgs(target: Target): string[] {
     if (options.watch) command.push('--watch');
     return ['--', ...command];
   }
-  if (target.binding === 'rest') return fail('Give Inspector the URL of an MCP endpoint.');
+  if (target.binding === 'rest' || target.binding === 'html') return fail('Give Inspector the URL of an MCP endpoint.');
   if (options.context !== undefined || options.watch || options.name !== undefined || options.version !== undefined) {
     return fail('Set the context, name, version and watch options on the app module being served.');
   }
@@ -243,9 +248,11 @@ function inspectorArgs(target: Target): string[] {
 }
 
 if (action === undefined || action === 'engage') {
+  if (reached.kind === 'binding' && reached.binding === 'html') fail('Open the HTML endpoint in a browser.');
   const defaultMode = reached.kind === 'binding' && reached.binding !== 'messages' ? reached.binding : 'terminal';
   const given = (action === 'engage' ? take() : undefined) ?? defaultMode;
   if (take() !== undefined) fail('engage takes one mode.');
+  if (options.presenter !== undefined) fail('--presenter applies when serving HTML.');
   if (given === 'mcp') process.exit(await inspectMcp(inspectorArgs(reached)).catch(error => fail(sentenceOf(error))));
   if (!['rest', 'objects', 'protocol', 'messages', 'terminal'].includes(given)) fail(`Unknown engage mode: ${given}.`);
   mode = given as typeof mode;
@@ -255,7 +262,7 @@ if (action === undefined || action === 'engage') {
 } else fail(`${action} is no action: engage and serve are.`);
 
 if (reached.kind === 'binding') {
-  if (mode === 'rest' && (reached.binding === 'mcp' || reached.transport.kind === 'stdio')) fail('Give the REST shell an HTTP mount or an app module.');
+  if (mode === 'rest' && (reached.binding === 'mcp' || reached.binding === 'html' || reached.transport.kind === 'stdio')) fail('Give the REST shell an HTTP mount or an app module.');
   if (mode !== 'rest' && reached.binding !== 'messages') fail(`Only messages can reach an app: ${reached.binding} serves one.`);
   if (reached.transport.kind === 'stdio' && reached.transport.command.length === 0) fail('stdio:// alone is this process\'s own: reach an app a program serves as stdio://node server.js/.');
   if (options.watch) fail('--watch reloads an app module, and this app is not one.');
@@ -264,9 +271,20 @@ for (const each of served) {
   if (each.kind === 'module') fail(`${where(each)} is an app module: an app is served at a binding and a transport.`);
   if (each.kind !== 'binding') continue;
   if (each.transport.kind === 'stdio' && each.transport.command.length > 0) fail(`An app is served on stdio:// alone, this process's own: not on ${where(each)}.`);
-  if (each.binding === 'rest' && each.transport.kind === 'stdio') fail('rest rides only HTTP: it needs a method, a path and a status.');
+  if ((each.binding === 'rest' || each.binding === 'html') && each.transport.kind === 'stdio') fail(each.binding + ' needs HTTP.');
 }
 if (served.filter(each => each.kind === 'binding' && each.transport.kind === 'stdio').length > 1) fail('This process has one input and output, so one target on stdio://.');
+
+let presenters: Record<string, HTMLPresenter> | undefined;
+if (options.presenter !== undefined) {
+  if (!served.some(target => target.kind === 'binding' && target.binding === 'html')) fail('--presenter applies when serving HTML.');
+  const module = await import(pathToFileURL(resolve(options.presenter)).href).catch(error => fail(sentenceOf(error)));
+  const mapping: unknown = module.default;
+  if (mapping === null || typeof mapping !== 'object' || Array.isArray(mapping) || Object.values(mapping).some(value => typeof value !== 'function')) {
+    fail('Export an object of HTML presenter functions, keyed by scene name, as the default.');
+  }
+  presenters = mapping as Record<string, HTMLPresenter>;
+}
 
 // The context: JSON, or a module whose default export is the context, or a function that makes it from each HTTP
 // request. Elsewhere (engaging, stdio) such a function is called once, with no request.
@@ -560,7 +578,7 @@ if (mode === 'rest') {
 const mcpOptions = { name: options.name ?? (reached.kind === 'module' ? basename(folder) : 'libretto'), version: options.version ?? '0' };
 
 /** A binding by its name. */
-const bindingOf = (name: BindingName) => name === 'rest' ? rest({ swagger: options.swagger }) : name === 'mcp' ? mcp(mcpOptions) : messages();
+const bindingOf = (name: BindingName) => name === 'html' ? html(presenters && { presenters }) : name === 'rest' ? rest({ swagger: options.swagger }) : name === 'mcp' ? mcp(mcpOptions) : messages();
 
 /** An HTTP URL's place and path: where it listens, and under which path. */
 function placeOf(transport: Exclude<Transport, { kind: 'stdio' }>) {
