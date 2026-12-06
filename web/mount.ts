@@ -7,6 +7,7 @@
  */
 import { offerWebMcp } from './webmcp.ts';
 import type { Libretto } from '../src/libretto.ts';
+import { wholeAnswers } from '../src/whole.ts';
 import type { JsonGroup, ReadAnswer } from '../src/types.ts';
 import { h, present, type Face, type PresentOptions, type Renderer } from './present.ts';
 
@@ -20,7 +21,7 @@ export type MountOptions = Pick<PresentOptions, 'renderers'> & {
 /** A mounted app: its scene follows the hash until `close`. */
 export type Mounted = { readonly close: () => void };
 
-export async function mount<Context>(element: HTMLElement, app: Pick<Libretto<Context>, 'watch' | 'act' | 'changed'>, context: Context, options: MountOptions = {}): Promise<Mounted> {
+export async function mount<Context>(element: HTMLElement, app: Pick<Libretto<Context>, 'watch' | 'act' | 'read' | 'changed'>, context: Context, options: MountOptions = {}): Promise<Mounted> {
   const addressNow = (): string => location.hash.slice(1) || '/';
   let address = addressNow();
   let face: Face | undefined;
@@ -68,9 +69,9 @@ export async function mount<Context>(element: HTMLElement, app: Pick<Libretto<Co
     address = addressNow();
     last = undefined;
     register?.update(undefined);
-    const off = await app.watch(context, { address }, answer => {
+    const off = await app.watch(context, { address }, wholeAnswers(app.read, context, address, answer => {
       if (current === generation) shown(answer);
-    });
+    }));
     if (current === generation) stop = off;
     else off();
   };

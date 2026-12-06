@@ -18,6 +18,7 @@ import { at } from '../src/path.ts';
 import { linesOf, talksIn, type Talk } from '../src/talks.ts';
 import { linkLabel } from '../src/presenter.ts';
 import type { Protocol } from '../src/scenes.ts';
+import { wholeAnswers } from '../src/whole.ts';
 import type { ActAnswer, Json, JsonGroup, Path, ReadAnswer } from '../src/types.ts';
 import { ask, helpText, partPresenters, talkControls, talkLine, terminalPresenter, typedOf, type Style, type TerminalPresented, type TerminalPresenter } from './text.ts';
 
@@ -39,7 +40,7 @@ export type TerminalLook = {
 };
 
 /** What a session needs of an app: to watch a scene, and to act in it. */
-export type SessionApp<Context> = Pick<Protocol<Context>, 'watch' | 'act'>;
+export type SessionApp<Context> = Pick<Protocol<Context>, 'watch' | 'act' | 'read'>;
 
 const talkName = (path: Path): string => path.map(step => encodeURIComponent(String(step)).replace(/\./g, '%2E')).join('.');
 const noColour: Style = (_kind, text) => text;
@@ -196,7 +197,7 @@ export class Session<Context> {
     this.printed = undefined;
     let moved: string | undefined;
     let watching = false;
-    const stop = await this.app.watch(this.context, { address }, given => {
+    const stop = await this.app.watch(this.context, { address }, wholeAnswers(this.app.read, this.context, address, given => {
       const answer = given as ReadAnswer & JsonGroup;
       if (!this.running || this.address !== address) return;
       if (typeof answer.moved === 'string') {
@@ -212,7 +213,7 @@ export class Session<Context> {
       this.tree = answer.tree;
       if (first) this.draw();
       else this.refresh();
-    });
+    }));
     if (!this.running || this.address !== address) return stop();
     this.stop = stop;
     watching = true;

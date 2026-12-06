@@ -23,6 +23,7 @@ import { isList, isObject, partName } from './json.ts';
 import { addressOf, type AddressParams } from './addresses.ts';
 import type { Protocol } from './scenes.ts';
 import type { ActAnswer, CheckAnswer, Json, JsonGroup, Path, ReadAnswer } from './types.ts';
+import { wholeAnswers } from './whole.ts';
 
 /** A refusal of a read, as an error: its sentence, and its code. */
 export class Refused extends Error {
@@ -69,7 +70,7 @@ async function live<Context>(opener: Opener<Context>, context: Context, address:
   let ready = false;
   let first: ReadAnswer & JsonGroup | undefined;
 
-  const stop = await protocol.watch(context, { address }, given => {
+  const stop = await protocol.watch(context, { address }, wholeAnswers(protocol.read, context, address, given => {
     const answer = given as ReadAnswer & JsonGroup;
     if (!ready) { first = answer; return; }
     // A scene that is no longer there keeps what it last held.
@@ -77,7 +78,7 @@ async function live<Context>(opener: Opener<Context>, context: Context, address:
     version = answer.version;
     update(root, answer.tree as Json, []);
     for (const callback of callbacks) callback();
-  });
+  }));
   const answer = first as ReadAnswer & JsonGroup;
   // Where the scene moved, or is not there, nothing is open at this address.
   if (typeof answer.moved === 'string') { stop(); forget(); return opener.open(answer.moved, context); }

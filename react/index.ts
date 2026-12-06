@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { useSceneRefresh } from './refresh.ts';
-import { apply } from '../src/apply.ts';
+import { wholeAnswers } from '../src/whole.ts';
 import type { Libretto } from '../src/libretto.ts';
-import type { ActAnswer, Json, JsonGroup, Path, ReadAnswer, Whole } from '../src/types.ts';
+import type { ActAnswer, Json, JsonGroup, Path } from '../src/types.ts';
 
-type SceneApp<Context> = Pick<Libretto<Context>, 'watch' | 'act'>
+type SceneApp<Context> = Pick<Libretto<Context>, 'watch' | 'act' | 'read'>
   & Partial<Pick<Libretto<Context>, 'changed'>>;
 
 export type SceneOptions = {
@@ -37,36 +37,17 @@ export function useScene<Context>(
   useEffect(() => {
     let active = true;
     let stop: (() => void) | undefined;
-    let whole: Whole | undefined;
     const show = (state: SceneState): void => {
       if (active) setSeen({ app, context, address, state });
     };
     show({ status: 'loading' });
 
-    const receive = (answer: ReadAnswer): void => {
+    const receive = wholeAnswers(app.read, context, address, answer => {
       if (!active) return;
-      if ('moved' in answer || 'sentence' in answer) {
-        whole = undefined;
-        show('moved' in answer
-          ? { status: 'moved', to: answer.moved }
-          : { status: 'error', sentence: answer.sentence });
-        return;
-      }
-      if ('tree' in answer) whole = answer;
-      else {
-        if (whole?.version !== answer.since) {
-          show({ status: 'error', sentence: 'The scene update has no matching version.' });
-          return;
-        }
-        const next = apply(whole.tree, answer.changes);
-        if (!next.ok) {
-          show({ status: 'error', sentence: next.sentence });
-          return;
-        }
-        whole = { version: answer.version, tree: next.value, ...(answer.busy ? { busy: true } : {}) };
-      }
-      show({ status: 'ready', tree: whole.tree, version: whole.version, busy: whole.busy === true });
-    };
+      if ('moved' in answer) return show({ status: 'moved', to: answer.moved });
+      if ('sentence' in answer) return show({ status: 'error', sentence: answer.sentence });
+      show({ status: 'ready', tree: answer.tree, version: answer.version, busy: answer.busy === true });
+    });
 
     void (async () => {
       try {

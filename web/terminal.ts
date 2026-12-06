@@ -138,7 +138,7 @@ function commands<Context>(element: HTMLElement, app: SessionApp<Context>, conte
 }
 
 /** Attach the same terminal presenter as the command to a page. The caller owns the app. */
-export async function mountTerminal<Context>(element: HTMLElement, app: Pick<Protocol<Context>, 'act' | 'watch' | 'changed'>,
+export async function mountTerminal<Context>(element: HTMLElement, app: Pick<Protocol<Context>, 'act' | 'read' | 'watch' | 'changed'>,
   context: Context, { address, mode, refreshInterval }: Options): Promise<{ close(): void }> {
   element.replaceChildren();
   element.classList.add('libretto-terminal');

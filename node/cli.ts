@@ -600,8 +600,8 @@ if (mode === 'rest') {
   process.exit(0);
 } else if (mode === 'cli' || mode === 'terminal' || mode === 'tui') {
   // Forward each call to the current app when --watch reloads a module.
-  const sessionApp: Pick<Libretto<unknown>, 'watch' | 'act'> = {
-    watch: (...args) => app.watch(...args), act: (...args) => app.act(...args),
+  const sessionApp: Pick<Libretto<unknown>, 'watch' | 'act' | 'read'> = {
+    watch: (...args) => app.watch(...args), act: (...args) => app.act(...args), read: (...args) => app.read(...args),
   };
   const refresh = reached.kind === 'binding' && reached.transport.kind !== 'stdio' ? app.changed : undefined;
   if (mode === 'tui') {
