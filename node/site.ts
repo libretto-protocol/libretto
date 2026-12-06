@@ -11,11 +11,16 @@ import counterScenes from '../examples/counter/app.ts';
 import { app as order } from '../examples/shop/server.ts';
 import { html, http, libretto, mcp, messages, rest, type HTTPHandler, type HTTPResponse, type Libretto } from './index.ts';
 import { httpServerOf } from './http-server.ts';
+import { localInspector } from './inspector.ts';
 
 const PACKAGE = new URL('../', import.meta.url);
 const port = Number(process.argv[2] ?? process.env.PORT ?? '8788');
-const pageOrigins = [`http://127.0.0.1:${port}`, `http://localhost:${port}`];
-if (process.env.SHOWCASE_ORIGIN) pageOrigins.push(new URL(process.env.SHOWCASE_ORIGIN).origin);
+const loopbackOrigins = [`http://127.0.0.1:${port}`, `http://localhost:${port}`];
+const inspector = localInspector();
+const pageOrigins = [...loopbackOrigins];
+const configuredOrigin = process.env.SHOWCASE_ORIGIN ? new URL(process.env.SHOWCASE_ORIGIN).origin : undefined;
+if (configuredOrigin) pageOrigins.push(configuredOrigin);
+const localPreview = !configuredOrigin || loopbackOrigins.includes(configuredOrigin);
 const TYPES: Record<string, string> = { md: 'text/plain; charset=utf-8', html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', ts: 'text/javascript; charset=utf-8', js: 'text/javascript; charset=utf-8', jsx: 'text/plain; charset=utf-8', json: 'application/json', svg: 'image/svg+xml' };
 type Seat = { door: string; userName: string; seat: string };
 type Entry = { door: string; address: string; action: string; taken: boolean; outcome: string };
@@ -42,6 +47,25 @@ async function showcase(name: string, app: Libretto<Seat>): Promise<HTTPHandler<
   const tools = observed.handler(mcp<Seat>({ name, version: '0', origins: pageOrigins }), http({ path: base + '/mcp' }));
   const pages = observed.handler(html(), http({ path: base + '/html' }));
   return async (seat, request) => {
+    if (request.path === base + '/inspector') {
+      const { host, referer } = request.headers ?? {};
+      const localOrigin = 'http://' + host;
+      const headers = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' };
+      if (request.method !== 'GET') return [405, { ...headers, allow: 'GET' }, ''];
+      if (!localPreview || !loopbackOrigins.includes(localOrigin) || referer !== localOrigin + '/'
+        || request.headers?.['sec-fetch-site'] !== 'same-origin'
+        || request.headers?.['sec-fetch-mode'] !== 'navigate'
+        || request.headers?.['sec-fetch-user'] !== '?1') {
+        return [403, headers, 'Open MCP Inspector from the local showcase.'];
+      }
+      try {
+        const location = await inspector.urlFor(loopbackOrigins[0]! + base + '/mcp');
+        return [303, { ...headers, location }, ''];
+      } catch (error) {
+        process.stderr.write(String(error) + '\n');
+        return [503, headers, 'MCP Inspector could not start. Run the terminal command shown in the showcase.'];
+      }
+    }
     if (request.method === 'GET' && request.path === base + '/activity') {
       return [200, { 'content-type': 'application/json', 'cache-control': 'no-store' }, JSON.stringify(entries)];
     }
@@ -113,7 +137,7 @@ const site: HTTPHandler<Seat> = async (_seat, request) => {
 const counter = await libretto<Seat>(counterScenes);
 const mail = await libretto<Seat>(mailScenes);
 const handlers = [await showcase('counter', counter), await showcase('order', order), await showcase('mail', mail), site];
-httpServerOf(() => handlers, request => {
+const server = httpServerOf(() => handlers, request => {
   const door = request.headers?.['showcase-door'];
   return {
     door: door === 'custom-presenter' ? 'Humans · Custom React app'
@@ -126,3 +150,11 @@ httpServerOf(() => handlers, request => {
 }).listen(port, '127.0.0.1', () => {
   process.stderr.write(`The site is on http://127.0.0.1:${port}.\n`);
 });
+
+function stop(): void {
+  inspector.close();
+  server.close();
+  server.closeAllConnections();
+}
+process.once('SIGINT', stop);
+process.once('SIGTERM', stop);

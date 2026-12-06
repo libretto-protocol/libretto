@@ -354,7 +354,10 @@ ${librettoImport}
 await mount(document.querySelector('main'), await libretto(8080), {}, {webmcp: true})`);
     return;
   }
-  (byId('mcp-inspector') as HTMLAnchorElement).href = 'showcase.html?app=' + name + '&view=mcp';
+  const inspector = byId('mcp-inspector') as HTMLAnchorElement;
+  inspector.href = '/showcase/' + name + '/inspector';
+  inspector.parentElement!.hidden = location.protocol !== 'http:'
+    || !['127.0.0.1', 'localhost'].includes(location.hostname);
   show(byId('mcp-command'), 'libretto localhost:8080/mcp mcp');
   show(byId('mcp-source'), requestSource('/mcp', {
     jsonrpc: '2.0', id: 1, method: 'tools/call',
@@ -443,10 +446,4 @@ picker.onchange = () => {
 };
 const query = new URLSearchParams(location.search);
 const requested = query.get('app');
-if (query.get('view') === 'mcp') {
-  document.title = 'MCP Inspector · Libretto';
-  document.body.dataset.view = 'mcp';
-  picker.value = requested === 'order' || requested === 'mail' ? requested : 'counter';
-  byId('models-tab').click();
-}
 selectApp(requested === 'order' || requested === 'mail' ? requested : 'counter');

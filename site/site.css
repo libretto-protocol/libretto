@@ -126,8 +126,3 @@ pre.rest-output { max-height: 290px; }
 #webmcp-preview { width: 100%; height: 570px; border: 1px solid var(--line); border-radius: 8px; }
 
 .example-or { color: var(--muted); }
-body[data-view="mcp"] #mcp-inspector,
-body[data-view="mcp"] [aria-label="Audience"],
-body[data-view="mcp"] [aria-label="Model clients"],
-body[data-view="mcp"] .show-app,
-body[data-view="mcp"] .wide { display: none; }
