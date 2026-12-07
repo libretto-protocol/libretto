@@ -160,6 +160,14 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     kept the app's order, and section 7's tables had none. Runner-up, not taken: no order for words, which would
     have left two trees that say the same with different versions.
 
+44. **A shape says what is known ahead, and may grow** (8 December 2026, spec 6.9). A shape is made from what the
+    server can see before any seat reads, which in the library is one run of the scene on an example: an action that
+    comes later, a talk's `say` once the talk opens, or a row's action in a list that was empty then, is not in it.
+    Inside a named part or a row a tree may hold what its shape does not show, a server may add it to the shape, and
+    a reader takes such an action by its path. Found when the library was read against the spec, which promised every
+    action the scene could ever offer. Runner-up, not taken: an app declaring such actions ahead, which asks every app
+    for what most never need.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.

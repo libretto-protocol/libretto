@@ -586,7 +586,7 @@ with no schema is a string. Every parameter supplies a value in the concrete add
 server MAY list other addresses only by links. A seat uses concrete addresses in requests and receives concrete
 addresses in links. A listed scene may still be absent or refused to the seat.
 
-**Shape** says, for each listed scene, what its tree can ever hold and offer:
+**Shape** says, for each listed scene, what its tree can hold and offer, as far as the server knows ahead:
 
 ```json
 { "shape": [{ "name": "increment", "address": "/increment", "tree": { "type": "object", … }, "actions": { "increment": { "path": ["increment"], "input": { … } } } }] }
@@ -596,13 +596,14 @@ addresses in links. A listed scene may still be absent or refused to the seat.
 | --- | --- |
 | `name`, `address`, `params` | As `scenes` gives them. |
 | `tree` | A JSON Schema of the scene's tree as section 4 writes it, with each node as an object whose `$` is a constant. |
-| `actions` | Each action the scene can ever offer, by a key made of its path's steps joined by `.`, with `[]` after a list's key where a row's `id` is: `items[].remove`. Each has `path`, its steps with `null` where a row's `id` goes, and the fields an action says of itself (3.5) but `off`, which only the tree can say, now. |
+| `actions` | Each action the server knows the scene can offer, by a key made of its path's steps joined by `.`, with `[]` after a list's key where a row's `id` is: `items[].remove`. Each has `path`, its steps with `null` where a row's `id` goes, and the fields an action says of itself (3.5) but `off`, which only the tree can say, now. |
 | `unknown` | In place of `tree` and `actions`, where the server cannot say the scene's shape ahead: why, as a sentence. |
 
 Rules:
 
 - **The shape is the same for every seat.** It says what could exist, never what a seat may do: a server refuses what a seat may not do whatever the shape showed. So an app keeps out of a shape what is not for all to know.
-- Every tree a server gives at a scene's address fits that scene's shape, where it has one. A template's shape applies across its concrete addresses.
+- Every tree a server gives at a scene's address fits that scene's shape, where it has one, but for what the shape could not know ahead: inside a named part or a row, a tree MAY hold members and actions the shape does not show, such as a talk's `say` that comes when the talk opens, or the actions of rows in a list that was empty when the shape was made. A template's shape applies across its concrete addresses.
+- **A shape MAY grow.** A server MAY add to it what it has since seen, and a reader that finds an action in a tree that the shape does not list takes it by its path as any other. Nothing a shape listed is taken out of it.
 - A reader uses the shape to know a scene before reading it: to make a typed client, an API's document, or a list of tools.
 
 ## 7. The named parts
