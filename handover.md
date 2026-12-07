@@ -142,7 +142,9 @@ await app.serve(url, binding, {limit, context: request => …})   // {url, swagg
 - **An action's handler is given `{changed}`** beside its arguments (`ActionTools`): for what it goes on changing after
   it answers, as the shop's desk writing its reply word by word.
 - **The protocol** (`protocolOf`): stateless; a version is a hash of the tree; a read is whole, or an empty difference
-  where `since` is the version now. Act and check judge alike: `stale`, `gone`, `off`, `invalid`. `watch` tells a
+  where `since` is the version now; a read held from the version now is answered with the changes from it. A read and
+  an act honour `part` and `last` (spec 6.6, `src/view.ts`): the answer is a view with `part` and `cut`, a held read
+  waits until its view changes, and an act with `at` is answered with the changes between two views. Act and check judge alike: `stale`, `gone`, `off`, `invalid`. `watch` tells a
   watcher at once and each time the version moves; a taken act rereads every watch before it answers; rereads run one
   after another.
 - **Shapes** (`src/shape.ts`): a scene's handler is run once on an example of its context; every later tree keeps its

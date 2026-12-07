@@ -22,8 +22,6 @@ that is done leaves it; the history says when.
 
 - Discuss a simple live game, with poker as one candidate. What should each player see update when another player acts?
 
-- **Reads of one part** (`part`) and of a long list's last rows (`last`), which the spec has and the scene protocol
-  does not honour. The MCP binding's `read` tool still describes them.
 - **What the `rest` binding lacks:** `since` and held reads, `Idempotency-Key`, `HEAD` and `304`, and CORS.
 - **Value types in shapes:** a number and a string are the same kind to the skeleton.
 - **Asking before an action that cannot be undone** in the web presenter, as the terminal does.

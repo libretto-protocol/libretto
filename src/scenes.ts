@@ -18,7 +18,8 @@ import { NODE_MEMBERS, fieldsOf } from './apply.ts';
 import { Action, Named, NodeWith, Raw, actionAt, link, toJson, type Built, type BuiltGroup } from './build.ts';
 import { check } from './check.ts';
 import { fits } from './arguments.ts';
-import type { ActAnswer, ActRequest, Change, CheckAnswer, CheckRequest, Issues, Json, JsonGroup, Path, ReadAnswer, ReadRequest } from './types.ts';
+import type { ActAnswer, ActRequest, Change, CheckAnswer, CheckRequest, Issues, Json, JsonGroup, Path, ReadAnswer, ReadRequest, ViewOf, Whole } from './types.ts';
+import { asksView, view, viewProblem, viewed } from './view.ts';
 import { versionOf } from './version.ts';
 import { difference } from './difference.ts';
 import { contextFromDefaults, inputOf } from './defaults.ts';
@@ -307,6 +308,18 @@ function changesOf(before: JsonGroup, after: JsonGroup): readonly Change[] {
   return JSON.stringify(changes).length > JSON.stringify(after).length ? [{ path: [], set: after }] : changes;
 }
 
+/** The view a request asks for of a whole answer (spec 6.6): the answer as it is where none is asked, or why there is none. */
+function viewing(answer: ReadAnswer, of: ViewOf): ReadAnswer {
+  if (!asksView(of) || !('tree' in answer)) return answer;
+  const made = view(answer.tree, of);
+  if (!made.ok) return { sentence: made.sentence, code: 'gone' };
+  return { ...answer, tree: made.value.tree, ...viewed(of, made.value) };
+}
+
+/** The part and the last rows a request asks for, and nothing else of it. */
+const viewOf = (request: ViewOf): ViewOf =>
+  ({ ...(request.part === undefined ? {} : { part: request.part }), ...(request.last === undefined ? {} : { last: request.last }) });
+
 /** The protocol of scenes. An address that is no scene's is refused as `gone`. */
 export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol<Context> {
   const routes = routesOf(scenes);
@@ -380,28 +393,46 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
 
     shape: async () => Promise.all(scenes.map(async each => (await shapeOf(each)).shape)),
 
-    // A read that holds the version now is told that nothing changed (spec 6.1); any other is answered whole. With
-    // `wait`, such a read is held until the scene's version moves or the time is up; with `settled`, while the scene is
-    // busy (6.4). Either is held at most HOLD seconds.
+    // A read that holds the version now is told what changed since, nothing where nothing did (spec 6.1); any other is
+    // answered whole. With `wait`, such a read is held until what it reads changes, its view where it asked for one
+    // (6.6), or the time is up; with `settled`, while the scene is busy (6.4). Either is held at most HOLD seconds.
     async read(context, request) {
       const { since } = request;
-      let answer = await read(context, request.address);
-      const settled = request.settled === true && 'busy' in answer;
+      const problem = viewProblem(request);
+      if (problem !== undefined) return { sentence: problem, code: 'invalid' };
+      const of = viewOf(request);
+      const first = viewing(await read(context, request.address), of);
+      // The view at `since`, where the scene is still there: what a difference is made from.
+      const base = since !== undefined && versionIn(first) === since && 'tree' in first ? first as Whole : undefined;
+      let answer = first;
+      const settled = request.settled === true && 'busy' in first;
       const seconds = timers.setTimeout === undefined ? 0 : Math.min(request.wait ?? (settled ? HOLD : 0), HOLD);
-      if (seconds > 0 && (settled || (since !== undefined && versionIn(answer) === since))) {
+      if (seconds > 0 && (settled || base !== undefined)) {
         answer = await new Promise<ReadAnswer>(resolve => {
-          const watch: Watch = { context, address: request.address, told: versionIn(answer), watcher: given => done(given), ...(settled ? { settled: true } : {}) };
-          const timer = timers.setTimeout!(() => done(undefined), seconds * 1000);
-          const done = (given: ReadAnswer | undefined): void => {
+          let latest = first;
+          const watcher = (given: ReadAnswer): void => {
+            latest = viewing(given, of);
+            // The scene moved and its view did not: the read is held on.
+            if (!settled && base !== undefined && 'tree' in latest && JSON.stringify(latest.tree) === JSON.stringify(base.tree)) return;
+            done();
+          };
+          const watch: Watch = { context, address: request.address, told: versionIn(first), watcher, ...(settled ? { settled: true } : {}) };
+          const timer = timers.setTimeout!(() => done(), seconds * 1000);
+          const done = (): void => {
             timers.clearTimeout?.(timer);
             watches.delete(watch);
-            resolve(given ?? answer);
+            resolve(latest);
           };
           watches.add(watch);
         });
       }
-      if (since !== undefined && versionIn(answer) === since) return { version: since, since, changes: [] };
-      return answer;
+      if (base === undefined || !('tree' in answer)) return answer;
+      const now = answer as Whole;
+      return {
+        version: now.version, since: base.version, changes: changesOf(base.tree, now.tree),
+        ...(now.part === undefined ? {} : { part: now.part }), ...(now.cut === undefined ? {} : { cut: now.cut }),
+        ...(now.busy ? { busy: true } : {}),
+      };
     },
 
     async watch(context, request, watcher) {
@@ -422,23 +453,33 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
     close: async () => { watches.clear(); },
 
     async act(context, request) {
+      const problem = viewProblem(request);
+      if (problem !== undefined) return { taken: false, sentence: problem, code: 'invalid' };
+      const of = viewOf(request);
       const judged = await judge(context, request.address, request.path, request.input, request.at);
       if ('sentence' in judged) return { taken: false, ...judged };
       const { scene, action, input, json } = judged;
+      // Where the act gave `at` and a view, the changes it is answered are between two views (spec 6.6), so the view it
+      // acted on must be there.
+      const before = request.at === undefined ? undefined : viewing({ version: request.at, tree: json }, of);
+      if (before !== undefined && !('tree' in before)) return { taken: false, ...(before as { sentence: string; code: string }) };
       if (typeof action.attached !== 'function') throw new Error(`The action at ${JSON.stringify(request.path)} of ${scene.name} has nothing that does it.`);
       // Beside its arguments, an action is given `changed`, for what it goes on changing after it answers: a reply that
       // a timer writes word by word reads every watched scene again as each word is written.
       const value = await (action.attached as (input: JsonGroup, tools: ActionTools) => Built | void | Promise<Built | void>)(input, { changed: reread });
-      const now = await read(context, request.address);
+      const whole = await read(context, request.address);
+      const now = viewing(whole, of);
       await reread();
-      // Where the act gave `at`, the answer brings the seat from it to the version now (spec 6.2).
-      const changes = request.at === undefined || !('tree' in now) ? undefined : changesOf(json, now.tree);
+      // Where the act gave `at`, the answer brings the seat from it to the version now (spec 6.2); where what it viewed
+      // is no longer there, it reads again.
+      const changes = before === undefined || !('tree' in before) || !('tree' in now) ? undefined : changesOf(before.tree, now.tree);
       return {
         taken: true,
-        ...('version' in now ? { version: now.version } : {}),
+        ...('version' in whole ? { version: whole.version } : {}),
         ...(value === undefined ? {} : { value: toJson(value) }),
         ...(changes === undefined ? {} : { since: request.at, changes }),
-        ...('busy' in now ? { busy: true } : {}),
+        ...(changes === undefined || !('tree' in now) ? {} : viewed(of, { tree: now.tree, cut: (now as Whole).cut ?? [] })),
+        ...('busy' in whole ? { busy: true } : {}),
       };
     },
 
