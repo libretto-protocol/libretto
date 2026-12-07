@@ -1,64 +1,22 @@
-import { addressSteps, routesOf, splitAddress } from './addresses.ts';
-import { nameOf } from './apply.ts';
-import { get, isList, isObject, keysOf } from './json.ts';
-import type { SceneShape } from './shape.ts';
-import type { Json, JsonGroup, Path } from './types.ts';
+import { get, isList, isObject, keysOf, partName } from './json.ts';
+import type { Words } from './build.ts';
+import type { Json } from './types.ts';
 
-/** What a value of the state says of itself (spec 3.7), as a scene's shape carries it. */
-export type Words = { readonly title?: string; readonly description?: string; readonly format?: string };
+export type { Words };
 
-function wordsIn(schema: Json | undefined): Words | undefined {
-  if (!isObject(schema)) return undefined;
-  const found = Object.fromEntries(['title', 'description', 'format']
-    .filter(word => typeof schema[word] === 'string').map(word => [word, schema[word] as string]));
-  return Object.keys(found).length === 0 ? undefined : found;
-}
+/** The parts that give a value, a group or a list words of its own (spec 7.7), each with the member that holds it. */
+const HOLDS: ReadonlyMap<string, string> = new Map([['value', 'value'], ['group', 'members'], ['list', 'items']]);
 
-const memberSchema = (schema: JsonGroup, step: string): Json | undefined => {
-  const properties = schema.properties;
-  const name = nameOf(step);
-  return isObject(properties) && Object.prototype.hasOwnProperty.call(properties, name) ? properties[name] : undefined;
-};
-
-/** Whether a schema in a shape is an action's or a link's, whose own words are not a value's. */
-const isMarked = (schema: JsonGroup): boolean => {
-  const mark = isObject(schema.properties) ? schema.properties.$ : undefined;
-  return isObject(mark) && (mark.const === 'action' || mark.const === 'link');
-};
-
-/** The schema of the scene's tree at `address`, from the app's shapes, where it has one. */
-export function shapeTreeAt(shapes: readonly SceneShape[], address: string): JsonGroup | undefined {
-  const split = splitAddress(address);
-  const steps = split === undefined ? undefined : addressSteps(split.path);
-  return steps === undefined ? undefined : routesOf(shapes).match(steps, true)?.scene.tree;
-}
-
-/** The words a scene's shape gives the value at `path` (spec 3.7). A row is passed by its list's `items`. */
-export function wordsAt(tree: JsonGroup | undefined, path: Path): Words | undefined {
-  let here: Json | undefined = tree;
-  for (const step of path) {
-    if (!isObject(here)) return undefined;
-    here = here.type === 'array' ? here.items : memberSchema(here, String(step));
-  }
-  return isObject(here) && isMarked(here) ? undefined : wordsIn(here);
-}
-
-/** Every value's words in a scene's shape, by key: `order.total`, and `items[].name` for a row's. */
-export function wordsOf(tree: JsonGroup | undefined): { [key: string]: Words } {
-  const found: { [key: string]: Words } = {};
-  const walk = (schema: Json | undefined, key: string): void => {
-    if (!isObject(schema) || isMarked(schema)) return;
-    const words = key === '' ? undefined : wordsIn(schema);
-    if (words !== undefined) found[key] = words;
-    if (schema.type === 'array') return walk(schema.items, `${key}[]`);
-    if (isObject(schema.properties)) {
-      for (const name of Object.keys(schema.properties)) {
-        if (name !== '$') walk(schema.properties[name], key === '' ? name : `${key}.${name}`);
-      }
-    }
-  };
-  walk(tree, '');
-  return found;
+/**
+ * A node out of the part that gives it words (spec 7.7): the value, group or list it holds, the step to it, and its
+ * words. Any other node is itself, with no step and no words.
+ */
+export function unworded(node: Json): { readonly node: Json; readonly step?: string; readonly words?: Words } {
+  const step = HOLDS.get(partName(node) ?? '');
+  if (step === undefined || !isObject(node)) return { node };
+  const words = Object.fromEntries(['title', 'description', 'format']
+    .filter(word => typeof node[word] === 'string').map(word => [word, node[word] as string]));
+  return { node: get(node, step) ?? null, step, words };
 }
 
 export function linkLabel(key: string): string {

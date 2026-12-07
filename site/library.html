@@ -71,7 +71,7 @@ export default [homeScene, counterOneScene, counterTwoScene]</pre>
     <h2>Scenes</h2>
     <p><code>scene(name, handler, options)</code> makes a scene. Its handler takes the reader's context and the values in its address, and returns the tree as things stand. It is called on every read, so it is a function of the app's state, and the library makes versions and differences from what it returns (<a href="spec.html#5-versions-and-differences">spec 5</a>).</p>
     <ul>
-      <li><strong>Values</strong> are plain JSON. <code>state(value, {title, description, format})</code> gives a value words of its own, which travel in the scene's shape (<a href="spec.html#37-a-parts-words">spec 3.7</a>).</li>
+      <li><strong>Values</strong> are plain JSON. <code>value(v, words)</code>, <code>group(members, words)</code> and <code>list(items, words)</code> give one words of its own, a title and a description, and a value's format, which travel in the tree (<a href="spec.html#37-a-parts-words">spec 3.7</a>).</li>
       <li><strong>Actions</strong> are functions. Written short, <code>increment: ({step = 1}) =&gt; …</code>, a function's input comes from its defaults or its TypeScript types. <code>action(fn, {title, description, input, effect, off})</code> says more, with its input as a JSON Schema.</li>
       <li><strong>Links</strong> are scenes, or <code>link(scene, {params, title})</code>.</li>
       <li><strong>Named parts:</strong> <code>talk</code>, <code>card</code>, <code>field</code>, <code>image</code> and <code>sidebar</code> (<a href="spec.html#7-the-named-parts">spec 7</a>).</li>

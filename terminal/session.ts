@@ -16,7 +16,7 @@
 import { get, isObject, keysOf, kindOf, partName } from '../src/json.ts';
 import { at } from '../src/path.ts';
 import { linesOf, talksIn, type Talk } from '../src/talks.ts';
-import { linkLabel } from '../src/presenter.ts';
+import { linkLabel, unworded } from '../src/presenter.ts';
 import type { Protocol } from '../src/scenes.ts';
 import { wholeAnswers } from '../src/whole.ts';
 import type { ActAnswer, Json, JsonGroup, Path, ReadAnswer } from '../src/types.ts';
@@ -133,8 +133,14 @@ export class Session<Context> {
       tree,
       style,
       typed: where => typedOf(tree, where),
-      draw: (name, inner, where) => rendererOf(inner)(presented(name, inner, where)),
+      draw: (name, inner, where) => drawn(name, inner, where),
     });
+    // A value, a group or a list with words is drawn as what it holds, through the part, under its title (spec 7.7).
+    const drawn = (name: string, inner: Json | undefined, where: Path): string[] => {
+      const own = inner === undefined ? undefined : unworded(inner);
+      return own?.step === undefined ? rendererOf(inner)(presented(name, inner, where))
+        : drawn(own.words?.title ?? name, own.node, [...where, own.step]);
+    };
     if (this.focused) {
       const { title, path, node } = this.focused;
       // Keep controls in the usual change log. Transcript lines are printed once by ID.
@@ -143,7 +149,7 @@ export class Session<Context> {
     // A scene is its members a blank line apart, unless it is drawn its own way.
     const own = this.look.scenes?.[this.address];
     if (own !== undefined) return own(presented('', tree, []));
-    const blocks = keysOf(tree).map(name => rendererOf(get(tree, name))(presented(name, get(tree, name), [name])));
+    const blocks = keysOf(tree).map(name => drawn(name, get(tree, name), [name]));
     return blocks.flatMap((block, index) => index === 0 ? block : ['', ...block]);
   }
 

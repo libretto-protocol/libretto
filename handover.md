@@ -56,7 +56,7 @@ These come from the author's own instructions, which a fresh agent does not see 
 - **Verify before claiming;** say plainly what was not verified. Stop every server you start, by its process ID; never
   `pkill` a pattern that can match the author's processes or your own shell.
 - **Commit after each piece of work.** Never commit the author's own uncommitted files or experiments.
-- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 40). A decision the author makes that
+- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 41). A decision the author makes that
   reverses or settles one goes there.
 
 ## 3. Vili
@@ -127,8 +127,11 @@ await app.serve(url, binding, {limit, context: request => …})   // {url, swagg
 
 - **`scene(name, handler, {address, context, inputs})`** (`src/scenes.ts`): the handler takes the context and returns
   a tree. The address is `/` plus the name; the scene named `home` is at `/`.
-- **Trees** (`src/build.ts`): plain values, or `state(value, {title, description, format})` for data with words of its own; `action(fn, {title, description, input, output,
-  effect, off})`, the handler first; `link(sceneOrAddress, {title, description})`; `talk`, `card`, `field`, `image`.
+- **Trees** (`src/build.ts`): plain values, groups and lists, or `value(v, words)`, `group(members, words)` and
+  `list(items, words)` for one with words of its own (spec 7.7, decision 41; given none, the node as it is);
+  `action(fn, {title, description, input, output, effect, off})`, the handler first; `link(sceneOrAddress, {title,
+  description})`; `talk`, `card`, `field` (with its own `title` and `description`), `image`. Every node's words are
+  in the tree; none travel in the shape.
   A function is an action and a scene a link, as short forms. A short-form function with a parameter takes its input
   from the scene's `inputs`, the generator, or its own defaults (`src/defaults.ts` reads `fn.toString()`).
 - **An action's handler is given `{changed}`** beside its arguments (`ActionTools`): for what it goes on changing after

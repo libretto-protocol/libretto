@@ -58,7 +58,7 @@ await app.serve(8080, 'mcp', {context: {}})
 
 | Entry | What it holds |
 | --- | --- |
-| `@viliai/libretto` | `libretto`, `scene`, the tree's builders (`action`, `link`, `state`, `talk`, `card`, `field`, `image`, `sidebar`), the bindings (`messages`, `rest`, `mcp`, `http`); under Node also `html`, `htmlPresenter` and `stdio` |
+| `@viliai/libretto` | `libretto`, `scene`, the tree's builders (`action`, `link`, `value`, `group`, `list`, `talk`, `card`, `field`, `image`, `sidebar`), the bindings (`messages`, `rest`, `mcp`, `http`); under Node also `html`, `htmlPresenter` and `stdio` |
 | `@viliai/libretto/web` | `mount`, `present` and `webPresenter`; `mountTerminal` with `tuiPresenter` and `cliPresenter`; and `web/libretto.css`, `web/terminal.css` |
 | `@viliai/libretto/react` | `useScene` and `useObjectScene` |
 | `@viliai/libretto/terminal` | `Session` and `Tui`, the command line and the keyboard terminal, with their presenters |

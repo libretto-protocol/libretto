@@ -8,7 +8,6 @@ import { pathOf, type HTTPHandler, type HTTPRequest, type HTTPResponse } from '.
 import type { Protocol } from '../src/scenes.ts';
 import type { JsonGroup, Path, Refusal, Whole } from '../src/types.ts';
 import { HTMLFormMemory, recalled, remember } from './html-form-memory.ts';
-import { shapeTreeAt, wordsAt } from '../src/presenter.ts';
 import { escapeHTML, formInput, htmlPage, type HTMLPresenter, type HTMLScene, type Submission } from './html-presenter.ts';
 
 export { htmlPresenter, type HTMLAt, type HTMLPage, type HTMLPresenter, type HTMLRenderer, type HTMLScene } from './html-presenter.ts';
@@ -73,8 +72,6 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
     return location ? [303, { location: location + (talk ? '?talk=' + encodeURIComponent(JSON.stringify(talk)) : ''), 'cache-control': 'no-store' }, ''] : problem(502, 'The app returned an invalid scene address.');
   };
 
-  // The app's shapes, read once, give each value's words (spec 3.7).
-  const shapes = protocol.shape().catch(() => []);
   return async (context, req) => {
     const full = req.path.split('?')[0]!;
     if (base && full !== base && !full.startsWith(base + '/')) return undefined;
@@ -101,8 +98,7 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
     const withCookie = (response: HTTPResponse): HTTPResponse => cookie
       ? [response[0], { ...response[1], 'set-cookie': cookie }, response[2]] : response;
     const show = async (whole: Whole, sent?: Submission): Promise<HTTPResponse> => {
-      const tree = shapeTreeAt(await shapes, address);
-      const page = htmlPage(address, whole, href, sent, (path, schema) => recalled(forms, address, path, schema), path => wordsAt(tree, path), options.presenter);
+      const page = htmlPage(address, whole, href, sent, (path, schema) => recalled(forms, address, path, schema), options.presenter);
       const own = options.scenes && Object.hasOwn(options.scenes, found.scene.name) ? options.scenes[found.scene.name] : undefined;
       const content = own ? await own(page) : page.render();
       return withCookie(document(sent ? statusOf(sent.refusal) : 200, found.scene.name,

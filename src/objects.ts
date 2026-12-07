@@ -20,6 +20,7 @@
  */
 import { MARK } from './apply.ts';
 import { isList, isObject, partName } from './json.ts';
+import { unworded } from './presenter.ts';
 import { addressOf, type AddressParams } from './addresses.ts';
 import type { Protocol } from './scenes.ts';
 import type { ActAnswer, CheckAnswer, Json, JsonGroup, Path, ReadAnswer } from './types.ts';
@@ -100,8 +101,13 @@ async function live<Context>(opener: Opener<Context>, context: Context, address:
     return call;
   };
 
-  /** A node as live: a value as it is, an action or a link as a function, a group or a list as a new object. */
+  /**
+   * A node as live: a value as it is, an action or a link as a function, a group or a list as a new object. A value,
+   * a group or a list with words is what it holds; its actions keep their paths, through the part.
+   */
   const fresh = (node: Json, path: Path): unknown => {
+    const own = unworded(node);
+    if (own.step !== undefined) return fresh(own.node, [...path, own.step]);
     const kind = kindOf(node);
     if (kind === 'value') return node;
     if (kind === 'action') {
@@ -121,6 +127,8 @@ async function live<Context>(opener: Opener<Context>, context: Context, address:
 
   /** What `node` is at `path` as live, reusing `kept` where it is the same kind: an object updated, a function as it is. */
   const into = (kept: unknown, node: Json, path: Path): unknown => {
+    const own = unworded(node);
+    if (own.step !== undefined) return into(kept, own.node, [...path, own.step]);
     const kind = kindOf(node);
     if ((kind === 'action' || kind === 'link') && typeof kept === 'function') {
       const current = methods.get(kept);

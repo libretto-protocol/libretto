@@ -15,7 +15,10 @@ const NAME = /^\p{L}[\p{L}\p{N}_-]*$/u;
 export const isName = (key: string): boolean => NAME.test(key);
 
 /** The names this version defines for a part (spec section 7). */
-export const PARTS: readonly string[] = ['talk', 'card', 'field', 'image', 'link', 'sidebar'];
+export const PARTS: readonly string[] = ['talk', 'card', 'field', 'image', 'link', 'sidebar', 'value', 'group', 'list'];
+
+/** The parts that give a value, a group or a list words of its own (spec 7.7), which no list holds as an item. */
+const WORDED: readonly string[] = ['value', 'group', 'list'];
 
 const ACTION = 1;
 const PART = 2;
@@ -76,7 +79,10 @@ export function check(tree: Json): string[] {
       let holds = 0;
       for (let index = 0; index < node.length; index++) {
         trail.push(index);
-        holds |= visit(node[index] as Json);
+        const item = node[index] as Json;
+        const mark = isObject(item) ? memberOf(item, MARK) : undefined;
+        if (typeof mark === 'string' && WORDED.includes(mark)) say(`A list's item is never a \`${mark}\` part: an item has no key whose words it would take. Give words to the list, or to what a row holds.`);
+        holds |= visit(item);
         trail.pop();
       }
       if (holds & ACTION) rows(node);

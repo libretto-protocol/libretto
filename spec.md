@@ -119,11 +119,11 @@ The list is the one the Model Context Protocol allows in the forms a server asks
 
 A named part is a group with a name. **The name says what the part is and adds no way of reading or acting.** Whatever a named part offers is state and actions inside it, so a reader that ignores the name loses nothing it could do.
 
-Section 7 defines six names, `talk`, `card`, `field`, `image`, `link` and `sidebar`. A name defined anywhere else MUST contain a `.` (`example.gauge`). `action` is never a name.
+Section 7 defines nine names, `talk`, `card`, `field`, `image`, `link`, `sidebar`, `value`, `group` and `list`. A name defined anywhere else MUST contain a `.` (`example.gauge`). `action` is never a name.
 
 A reader MUST treat a named part whose name it does not know as a group.
 
-An app's own parts have no name. Their keys and their actions' descriptions are the app's words.
+An app's own parts have no name. Their keys are the app's words for them, unless the part of their kind gives them others (3.7).
 
 ### 3.6 Paths
 
@@ -143,11 +143,11 @@ A number step may be used at any list, a list of rows included. A string step ma
 
 ### 3.7 A part's words
 
-A key is a part's name, and where nothing else is said it is also the words a person reads for it. An action can say more: its `title` and `description`, and each argument's in its `input`.
+A key is a part's name: a step of the path of every action under it (3.6). Where nothing else is said, it is also the words a person reads for it. But a name is not words. It takes no punctuation, it cannot be translated, and rewording it renames every action under it. So a part that needs words says them beside its key, and words never change a path.
 
-State has no place for words beside each value, and is not to get one: a value stays the plain value it is. Where a scene's state needs words of its own, a format (a date, an amount of money) or a translation, they belong in a JSON Schema of that state, as `title`, `description` and `format`, the same way an action's arguments have theirs. The same schema is what tells a face a group it should draw as a section from a value the app handed over whole.
+**Every node says its own words, in itself.** An action has its `title` and `description` (3.4), and each argument has its own in the action's `input`. A link, a talk and a field have theirs among their members (section 7). A value, a group or a list has no place for words beside what it holds, so the named part of its kind, `value`, `group` or `list`, holds it with its words: a `title`, a `description`, and for a value a `format` (7.7).
 
-A server gives those words in the scene's shape (6.9): the schema of such a value in the shape's `tree` carries its `title`, `description` and `format`, each optional. A value with no words of its own needs nothing, and every value is written in the tree as it is: words travel with the shape, never in a read. A value with words is data (section 2): it holds no action and no named part.
+Words are written in the tree, like any other member, and travel in every read. They may change from one read to the next. A node with no words of its own is written as it is, and a face uses its key.
 
 ## 4. The JSON encoding
 
@@ -571,7 +571,7 @@ addresses in links. A listed scene may still be absent or refused to the seat.
 | Member of a scene's shape | |
 | --- | --- |
 | `name`, `address`, `params` | As `scenes` gives them. |
-| `tree` | A JSON Schema of the scene's tree as section 4 writes it, with each action and named part as an object whose `$` is a constant. A value of the state carries the words the app gives it (3.7). |
+| `tree` | A JSON Schema of the scene's tree as section 4 writes it, with each action and named part as an object whose `$` is a constant. |
 | `actions` | Each action the scene can ever offer, by a key made of its path's steps joined by `.`, with `[]` after a list's key where a row's `id` is: `items[].remove`. Each has `path`, its steps with `null` where a row's `id` goes, and the fields an action says of itself (3.4) but `off`, which only the tree can say, now. |
 | `unknown` | In place of `tree` and `actions`, where the server cannot say the scene's shape ahead: why, as a sentence. |
 
@@ -645,6 +645,8 @@ A value the seat can change in place.
 | --- | --- |
 | `value` | The value now: data. |
 | `set` | An action that changes it. Its `input` has one argument, `value`. |
+| `title` | Optional. Its words as a face shows them. Where it is absent, a face uses the field's key. |
+| `description` | Optional. What the value is, as one sentence in the app's words. |
 
 ### 7.4 `image`
 
@@ -692,6 +694,40 @@ For example, a mail scene can give the folder sidebar first, the thread sidebar 
 ```
 
 The folder bar spans the top. The thread list sits on the left beneath it, beside the conversation.
+
+### 7.7 `value`, `group` and `list`
+
+A value, a group or a list with words of its own (3.7). Each part holds its node in a member named for what it holds, beside its words:
+
+| Part | Holds | Its words |
+| --- | --- | --- |
+| `value` | `value`: null, a boolean, a number or a string. | `title`, `description`, `format` |
+| `group` | `members`: a group. | `title`, `description` |
+| `list` | `items`: a list. | `title`, `description` |
+
+| Word | |
+| --- | --- |
+| `title` | Optional. Its words as a face shows them, in place of its key. |
+| `description` | Optional. What it is, as one sentence in the app's words. |
+| `format` | Optional, of a `value` only. How to read it: `date`, `date-time`, or a name the app and its faces agree on, such as `money`. |
+
+Rules:
+
+- A path goes through the member that holds the node (3.6). The action `pay` in a group `order` with words is named `["order", "members", "pay"]`.
+- **A list's item is never one of these parts.** An item has no key whose words they would take, and a row has its `id` at its top (3.3). Words for what a row holds go on the row's members, and words for the list on the list.
+- They are for words: a node with none is written as it is.
+
+```json
+{
+  "order": {
+    "$": "group", "title": "Your order",
+    "members": {
+      "total": { "$": "value", "title": "Total", "format": "money", "value": 3800 },
+      "pay": { "$": "action", "title": "Pay" }
+    }
+  }
+}
+```
 
 ## 8. Bindings
 

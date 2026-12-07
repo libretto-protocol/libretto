@@ -11,15 +11,15 @@
  *
  * A value passed from the context as it is takes the schema the context gives it, its title and description too: each
  * leaf of the example has a value of its own (a string such as "order.items[].name#3", a number no other leaf has), so
- * a value in the tree that is one of them is known for which. Another value has its type from what it is, or the
- * words a `state(value, {title, description, format})` gives it.
+ * a value in the tree that is one of them is known for which. Another value has its type from what it is. A node's
+ * words are in the tree (spec 3.7), and the shape says only their type, as it does for any other member.
  *
  * Every tree a scene builds is then held to its shape (`fitsSkeleton`): a member of another kind, or one missing, is
  * the scene breaking the first rule, and is said as an error.
  */
 import { pathParamsOf, queryParamsOf, routesOf, type SceneAddress } from './addresses.ts';
 import { nameOf } from './apply.ts';
-import { Action, Named, Raw, State, type Built, type BuiltGroup } from './build.ts';
+import { Action, Named, Raw, type Built, type BuiltGroup } from './build.ts';
 import type { Json, JsonGroup } from './types.ts';
 
 /** An action as the shape knows it. `path` is its path, `null` where a row's `id` is. */
@@ -99,11 +99,6 @@ export function shapeOfTree(tree: BuiltGroup, traced: Traced): { tree: JsonGroup
   const actions: { [key: string]: ActionShape } = {};
 
   const schemaOf = (node: Built | undefined, key: string, path: (string | null)[]): JsonGroup => {
-    if (node instanceof State) {
-      const value = node.value;
-      const base = value !== null && typeof value === 'object' ? schemaOf(value, key, path) : leaf(value, traced);
-      return { ...base, ...node.words };
-    }
     if (node instanceof Action) {
       const shape: ActionShape = {
         path,
@@ -173,7 +168,6 @@ export function skeletonOf(tree: BuiltGroup): Map<string, Kind> {
   const walk = (node: Built | undefined, key: string): void => {
     if (node === undefined) return;
     const kind: Kind = node === null ? 'null'
-      : node instanceof State ? (node.value === null ? 'null' : 'value')
       : node instanceof Action ? 'action'
       : node instanceof Named ? (node.name === 'link' ? 'link' : 'part')
       : node instanceof Raw ? 'value'

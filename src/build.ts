@@ -90,61 +90,70 @@ export class Raw {
   }
 }
 
-/** Data where a tree is built (spec 2): values, lists and groups, with no action and no named part at any depth. */
-export type Data = null | boolean | number | string | Raw | readonly Data[] | { readonly [key: string]: Data | undefined };
+/** A node's words (spec 3.7): its title and description, and a value's format, each optional. */
+export type Words = { readonly title?: string; readonly description?: string; readonly format?: string };
 
-/** What a value of the state says of itself (spec 3.7), each word optional. */
-export type StateWords = { readonly title?: string; readonly description?: string; readonly format?: string };
-
-const WORDS: readonly string[] = ['title', 'description', 'format'];
-
-function checkData(value: unknown): void {
-  if (value === null || value === undefined || value instanceof Raw || ['string', 'number', 'boolean'].includes(typeof value)) return;
-  const proto = typeof value === 'object' ? Object.getPrototypeOf(value) : undefined;
-  if (Array.isArray(value)) for (const each of value) checkData(each);
-  else if (proto === Object.prototype || proto === null) for (const each of Object.values(value as object)) checkData(each);
-  else throw new Error('A state holds data: values, lists and groups, not an action, a link, a named part or a scene.');
-}
-
-/**
- * A value of the scene's state with words of its own: a title, a description and a format, each optional. Only the
- * value is written into the tree; the words go into the scene's shape (spec 3.7, 6.9). A plain value needs no `state`.
- */
-export class State {
-  readonly value: Data;
-  readonly words: StateWords;
-
-  constructor(value: Data, words: StateWords) {
-    checkData(value);
-    const kept: { [word: string]: string } = {};
-    for (const [word, text] of Object.entries(words)) {
-      if (!WORDS.includes(word)) throw new Error(`A state says its title, description and format, not "${word}".`);
-      if (text === undefined) continue;
-      if (typeof text !== 'string') throw new Error(`A state's ${word} is a string.`);
-      kept[word] = text;
-    }
-    this.value = value;
-    this.words = kept;
+/** The words given to a part, each a string, or undefined where none is given. */
+function wordsGiven(whose: string, words: object, allowed: readonly string[]): { [word: string]: string } | undefined {
+  const kept: { [word: string]: string } = {};
+  for (const [word, text] of Object.entries(words)) {
+    if (!allowed.includes(word)) throw new Error(`${whose} words are its ${allowed.join(', ').replace(/, (\w+)$/, ' and $1')}, not "${word}".`);
+    if (text === undefined) continue;
+    if (typeof text !== 'string') throw new Error(`${whose} ${word} is a string.`);
+    kept[word] = text;
   }
+  return Object.keys(kept).length === 0 ? undefined : kept;
 }
+
+const isPlain = (value: unknown): boolean => {
+  const proto = value !== null && typeof value === 'object' && !Array.isArray(value) ? Object.getPrototypeOf(value) : undefined;
+  return proto === Object.prototype || proto === null;
+};
 
 /** A group where a tree is built: a plain object. A member that is undefined is left out. */
 export interface BuiltObject { readonly [key: string]: Built | undefined }
 export type BuiltGroup = BuiltObject;
 /** A node of a tree as a server builds it. */
-export type Built = null | boolean | number | string | readonly Built[] | BuiltGroup | Action | Named | Raw | State;
+export type Built = null | boolean | number | string | readonly Built[] | BuiltGroup | Action | Named | Raw;
 
 /** An action: what doing it does first, then its fields, all of which may be left out. */
 export const action = <Attached = unknown>(attached: Attached, fields: ActionFields = {}): Action<Attached> => new Action(fields, attached);
 export const part = (name: string, members: BuiltGroup): Named => new Named(name, members);
 export const raw = (json: Json): Raw => new Raw(json);
-/** A value of the state with its words: `state(3800, {title: 'Total', format: 'money'})`. */
-export const state = (value: Data, words: StateWords = {}): State => new State(value, words);
+
+/**
+ * A value with words of its own (spec 7.7): `value(3800, {title: 'Total', format: 'money'})`. Given no words, it is
+ * the value as it is, as a value with none is written.
+ */
+export function value(held: null | boolean | number | string, words: Words = {}): Built {
+  if (held !== null && typeof held !== 'boolean' && typeof held !== 'number' && typeof held !== 'string') throw new Error('A value is null, a boolean, a number or a string: a group with words is group(), and a list list().');
+  const said = wordsGiven('A value\'s', words, ['title', 'description', 'format']);
+  return said === undefined ? held : new Named('value', { ...said, value: held });
+}
+
+/** A group with words of its own (spec 7.7): `group({total, pay}, {title: 'Your order'})`. Given none, the group itself. */
+export function group(members: BuiltGroup, words: Omit<Words, 'format'> = {}): Built {
+  if (!isPlain(members)) throw new Error('A group is a plain object of its members: not a list, an action or a named part.');
+  const said = wordsGiven('A group\'s', words, ['title', 'description']);
+  return said === undefined ? members : new Named('group', { ...said, members });
+}
+
+/** A list with words of its own (spec 7.7): `list(rows, {title: 'Orders'})`. Given none, the list itself. */
+export function list(items: readonly Built[], words: Omit<Words, 'format'> = {}): Built {
+  if (!Array.isArray(items)) throw new Error('A list is an array of its items.');
+  const said = wordsGiven('A list\'s', words, ['title', 'description']);
+  return said === undefined ? items : new Named('list', { ...said, items });
+}
 
 /** The parts this version defines (spec section 7), each with the members it always has. */
 export const talk = (members: BuiltObject & { readonly lines: readonly Built[] }): Named => new Named('talk', members);
 export const card = (members: BuiltObject & { readonly id: string; readonly summary: string }): Named => new Named('card', members);
-export const field = (members: BuiltObject & { readonly value: Built; readonly set: Action }): Named => new Named('field', members);
+export const field = (members: BuiltObject & { readonly value: Built; readonly set: Action; readonly title?: string; readonly description?: string }): Named => {
+  for (const word of ['title', 'description'] as const) {
+    if (members[word] !== undefined && typeof members[word] !== 'string') throw new Error(`A field's ${word} is a string.`);
+  }
+  return new Named('field', members);
+};
 export const image = (members: BuiltObject & { readonly description: string }): Named => new Named('image', members);
 
 /** A sidebar keeps its value in view on one edge of the scene (spec 7.6). */
@@ -200,7 +209,6 @@ export function toJson(built: Built): Json {
     throw new Error(`A tree cannot hold ${typeof built === 'undefined' ? 'undefined' : `a ${typeof built}`}.`);
   }
   if (built instanceof Raw) return built.json;
-  if (built instanceof State) return toJson(built.value);
   if (isList(built)) return (built as readonly Built[]).map(toJson);
   if (built instanceof Action) return actionJson(built);
   if (built instanceof Named) return groupJson(built.members, built.name);
@@ -298,7 +306,7 @@ export function actionAt(tree: Built, path: Path): Action | undefined {
   for (const step of path) {
     if (typeof step !== 'string') return undefined;
     if (here instanceof Named) here = here.members;
-    if (here === null || here === undefined || typeof here !== 'object' || here instanceof Action || here instanceof Raw || here instanceof State) return undefined;
+    if (here === null || here === undefined || typeof here !== 'object' || here instanceof Action || here instanceof Raw) return undefined;
     if (isList(here)) here = step === '' ? undefined : rowOf(here as readonly Built[], step);
     else here = own(here, step) ? (here as BuiltObject)[step] : undefined;
   }

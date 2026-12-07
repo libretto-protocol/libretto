@@ -76,8 +76,6 @@ A tool's answer carries a request's answer in two places, as the protocol asks:
 - `structuredContent` is the answer itself, as spec section 6 writes it.
 - One text block holds the same JSON as text.
 
-A read's answer has one member more where the scene's shape gives words to its values (spec 3.7, 6.9): `words`, from each value's key to its `title`, `description` and `format`, a row's value under its list's key and `[]` (`"items[].name"`). A model learns there what a key says too little of. Seats of other bindings ask for the shape once; a model's calls share no memory, so each read carries the words again.
-
 Nothing else is put into the text. A model reads the JSON, as every seat does.
 
 **A refusal is an answer with `isError: true`.** Its `structuredContent` is the refusal of spec 6.3 and its text is the same JSON. The protocol means exactly this by a tool's execution error: a failed check of the arguments or a rule of the app, said so that a model can put it right and call again. A refused read, a refused act and a failed check (`"ok": false`) are all answered so.

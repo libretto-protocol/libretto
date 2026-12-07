@@ -14,7 +14,7 @@
  * is still refused; a read is answered whole, or held with `wait` until the scene changes.
  */
 import { addressOf, addressSteps, isTemplate, queryNamesOf, queryParamsAt, routesOf, splitAddress, schemasOf, type AddressParams, type ParamSchemas, type SceneAddress } from './addresses.ts';
-import { Action, Named, Raw, State, actionAt, link, toJson, type Built, type BuiltGroup } from './build.ts';
+import { Action, Named, Raw, actionAt, link, toJson, type Built, type BuiltGroup } from './build.ts';
 import { check } from './check.ts';
 import { fits } from './arguments.ts';
 import type { ActAnswer, ActRequest, Change, CheckAnswer, CheckRequest, Issues, Json, JsonGroup, Path, ReadAnswer, ReadRequest } from './types.ts';
@@ -148,7 +148,7 @@ function long(node: Node | undefined, key: string, inputs: Inputs): Built | unde
     const input = node.input !== undefined ? undefined : inputs[key] ?? (typeof fn === 'function' && fn.length > 0 ? read(fn) : undefined);
     return input === undefined ? node : withInput(node, input);
   }
-  if (node === null || typeof node !== 'object' || node instanceof Raw || node instanceof State) return node as Built | undefined;
+  if (node === null || typeof node !== 'object' || node instanceof Raw) return node as Built | undefined;
   if (Array.isArray(node)) return node.map(each => long(each, `${key}[]`, inputs) as Built);
   if (node instanceof Named) return new Named(node.name, long(node.members as Tree, key, inputs) as BuiltGroup);
   const group: { [key: string]: Built | undefined } = {};

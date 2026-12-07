@@ -20,9 +20,6 @@ that is done leaves it; the history says when.
 
 ## Waiting
 
-- **A state's words in the terminal:** the web face and the HTML binding label a value by its `title` (decision 37); the
-  command line and the TUI still use its key.
-
 - Discuss a simple live game, with poker as one candidate. What should each player see update when another player acts?
 
 - **Reads of one part** (`part`) and of a long list's last rows (`last`), which the spec has and the scene protocol

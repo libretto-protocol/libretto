@@ -106,7 +106,7 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
 
 37. **A state's words** (6 December 2026). `state(value, {title, description, format})`, each word optional, over
     data only; a plain value needs no `state`. The words travel in the shape (spec 3.7, 6.9). Faces use `title`
-    as a value's label, and the MCP `read` tool adds the words of the values it returns.
+    as a value's label, and the MCP `read` tool adds the words of the values it returns. *Replaced by decision 41.*
 
 38. **Busy** (6 December 2026). A scene handler returns `busy(tree)` while work it knows of is under way, as it
     returns `refused(...)`; the answer then says `busy`, and a read with `settled` is answered on the first reread
@@ -123,6 +123,19 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     its own way stays under `scenes`. The command names the presenter of each `engage` mode, and its flag for
     whole HTML scenes is `--scenes`. Runner-up, not taken: decision 18's single-object `mount(place, {from, ...})`.
 
+41. **Every node says its own words** (7 December 2026), replacing decision 37, B1 and B8. A key is a name, a step of
+    the path of every action under it, so words that are not a name go beside it and never change a path. An action,
+    a link and a talk have theirs already; a `field` gains a `title` and a `description`. A value, a group or a list
+    is given words by the named part of its kind, `value`, `group` or `list` (spec 7.7), which holds it in `value`,
+    `members` or `items` beside its `title` and `description`, and a value's `format`. The builders `value(v, words)`,
+    `group(members, words)` and `list(items, words)` write that part, and given no words write the node as it is,
+    as its short form does. Words are in the tree and travel in every read, so none need a shape and they may change
+    from read to read. A path goes through the part (`order.members.pay`), as through a sidebar's `value`. A list's
+    item is never one of these parts: it has no key whose words they would take. Runners-up, not taken: words in the
+    shape (decision 37), which a server without shapes could not give; a `words` member beside the tree, which kept
+    a value's words apart from an action's; one part for all three, whose name would say what was done to a node and
+    not what it is.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.
@@ -137,7 +150,7 @@ Each was a choice of the draft's writer, adopted under decision 11. Any of them 
 - **A19. A reader keeps what it does not know** (spec 3.4), so a change that names an unknown field of an action still fits.
 - **A20. A key that reads as a whole number has no place to keep** (spec 3.2, 4.3). A reader need not keep where such a key came, and an app gives its place no meaning. A reader that holds a group as its language's plain map then conforms, which the first adopter needs: it reads a game's world at every tick as plain values and cannot pay to wrap each one. No name is such a key, so every key that leads to an action keeps its place.
 - **A21. A step is never escaped** (spec 3.6). It is the key or the `id` itself; in JSON the step `$ref` names the member written `$$ref`.
-- **B8. Data stays inline** (spec 3.2, 3.7). No part wraps a value the app handed over whole. What tells a face such a value from a group it should draw as a section is the state's schema (B1).
+- **B8. Data stays inline** (spec 3.2, 3.7). No part wraps a value the app handed over whole. What tells a face such a value from a group it should draw as a section is the state's schema (B1). *Replaced by decision 41.*
 
 **Differences**
 
@@ -171,7 +184,7 @@ Each was a choice of the draft's writer, adopted under decision 11. Any of them 
 
 **Words**
 
-- **B1. A part's words, in direction** (spec 3.7). A key is the part's name and, where nothing else is said, its words. Words, a format and a translation for state go in a JSON Schema of the scene's state, the way an action's arguments have theirs in `input`, and never beside each value. How a reader is given that schema is left for later (list 3).
+- **B1. A part's words, in direction** (spec 3.7). A key is the part's name and, where nothing else is said, its words. Words, a format and a translation for state go in a JSON Schema of the scene's state, the way an action's arguments have theirs in `input`, and never beside each value. How a reader is given that schema is left for later (list 3). *Replaced by decision 41.*
 
 **What is not the protocol's**
 

@@ -13,7 +13,7 @@
 import { MARK, memberOf } from '../src/apply.ts';
 import { get, isList, isObject, keysOf, partName } from '../src/json.ts';
 import { choicesOf } from './choices.ts';
-import { argumentsOf as schemaArguments, linkLabel } from '../src/presenter.ts';
+import { argumentsOf as schemaArguments, linkLabel, unworded } from '../src/presenter.ts';
 import type { Json, JsonGroup, Path, Step } from '../src/types.ts';
 
 /** How wide a printed line may be, in characters. */
@@ -102,8 +102,17 @@ export function wrap(text: string, indent = '', columns = COLUMNS): string {
   return lines.join('\n');
 }
 
+/** A field's label: its own title, or its key (spec 7.3). */
+const fieldLabel = (field: JsonGroup, key: string | undefined): string | undefined => {
+  const title = get(field, 'title');
+  return typeof title === 'string' ? title : key;
+};
+
 /** A compact member, with its label when given. A link's command uses its full path even inside a list row. */
 function inline(p: TerminalPresented, node: Json | undefined, path: Path, key?: string): string | undefined {
+  // A value, a group or a list with words is what it holds, through the part, under its title (spec 7.7).
+  const own = node === undefined ? undefined : unworded(node);
+  if (own?.step !== undefined) return inline(p, own.node, [...path, own.step], own.words?.title ?? key);
   const lead = key === undefined ? '' : p.style(isList(node) || isObject(node) && !partName(node) ? 'heading' : 'label', key) + ': ';
   if (node === null || node === undefined || typeof node !== 'object') return lead + textOf(node);
   if (isList(node)) {
@@ -118,12 +127,13 @@ function inline(p: TerminalPresented, node: Json | undefined, path: Path, key?: 
     return p.style('link', '→ ' + label + ': ' + p.typed(path).replace(/ /g, ' '));
   }
   if (name === 'image') return lead + '[picture: ' + textOf(get(node, 'description')) + ']';
-  if (name === 'field') return inline(p, get(node, 'value'), [...path, 'value'], key);
+  if (name === 'field') return inline(p, get(node, 'value'), [...path, 'value'], fieldLabel(node, key));
   if (name !== undefined) return undefined;
   const parts: string[] = [];
   for (const member of keysOf(node)) {
     const value = get(node, member);
-    if (value !== null && typeof value === 'object' && !['link', 'field', 'image'].includes(partName(value) ?? '')) return undefined;
+    const held = value === undefined ? value : unworded(value).node;
+    if (held !== null && typeof held === 'object' && !['link', 'field', 'image'].includes(partName(held) ?? '')) return undefined;
     const part = inline(p, value, [...path, member], member);
     if (part === undefined) return undefined;
     parts.push(part);
@@ -195,7 +205,8 @@ export const cliPresenter: CliPresenter = {
     const { key, path } = p;
     const node = p.node as JsonGroup;
     const set = get(node, 'set');
-    return [wrap(inline(p, get(node, 'value'), [...path, 'value'], key) ?? key + ': ', '    ').replace(/ /g, ' '), ...(isAction(set) ? indented([commandLine(p, set, [...path, 'set'])]) : [])];
+    const label = fieldLabel(node, key) ?? key;
+    return [wrap(inline(p, get(node, 'value'), [...path, 'value'], label) ?? label + ': ', '    ').replace(/ /g, ' '), ...(isAction(set) ? indented([commandLine(p, set, [...path, 'set'])]) : [])];
   },
 
   list: p => {
