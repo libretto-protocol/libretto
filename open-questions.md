@@ -153,6 +153,13 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     before, `$` in front of a part's own member being the only addition, and a value's change in a difference takes
     one step more (`$value`); both stay. Runner-up, not taken: a sidebar that passes paths through to what it holds.
 
+43. **Fields in one order** (8 December 2026). A writer writes a node's fields in the order of spec 4.1, whatever
+    order an app gave them in: `title`, `description`, then a value's `format`. A named part's members follow its
+    table in section 7, each table now putting `id`, `title` and `description` first, and then the app's own in the
+    app's order; a link is `title`, `description`, `to`. Found when the library was read against the spec: the writer
+    kept the app's order, and section 7's tables had none. Runner-up, not taken: no order for words, which would
+    have left two trees that say the same with different versions.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.

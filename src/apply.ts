@@ -37,7 +37,7 @@ export const PART_MEMBERS: { readonly [part: string]: readonly string[] } = {
   card: ['id', 'title', 'description', 'summary'],
   field: ['title', 'description', 'value', 'set'],
   image: ['title', 'description', 'src'],
-  link: ['to', 'title', 'description'],
+  link: ['title', 'description', 'to'],
   sidebar: ['value', 'beside', 'after', 'narrow', 'current'],
   data: ['title', 'description', 'value'],
 };

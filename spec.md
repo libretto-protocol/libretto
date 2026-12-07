@@ -180,7 +180,7 @@ Every node is written as a JSON object whose member `$` says what it is, followe
 | a group | `{"$": "group", "id", "title", "description", "members"}`, its `members` an object from each key to its node, in the group's order. |
 | a list | `{"$": "list", "title", "description", "items"}`, its `items` an array of its nodes, in order. |
 | an action | `{"$": "action", "title", "description", "input", "output", "effect", "off"}`. |
-| a named part | `{"$": "<name>", …}`: the members section 7 defines for it, as it says, then the app's own, each a node. |
+| a named part | `{"$": "<name>", …}`: the members section 7 defines for it, in the order of its table, then the app's own, each a node, in the app's order. |
 
 `value`, `members` and `items` are always there, so a value of null is written `{"$": "value", "value": null}` and an empty group `{"$": "group", "members": {}}`.
 
@@ -208,7 +208,7 @@ A shop's order, at `/orders/42`:
     "status": { "$": "value", "value": "open" },
     "total": { "$": "value", "title": "Total", "format": "money", "value": "38.00 EUR" }
   } },
-  "customer": { "$": "link", "to": "/customers/7", "title": "A. Reader" },
+  "customer": { "$": "link", "title": "A. Reader", "to": "/customers/7" },
   "items": { "$": "list", "items": [
     { "$": "group", "id": "a1", "members": {
       "name": { "$": "value", "value": "Tea, 250 g" },
@@ -607,7 +607,7 @@ Rules:
 
 ## 7. The named parts
 
-Each is written with the members below, and a path names each of them with `$` in front of its name (3.8). Where a member is said to hold a node or nodes, it holds them as section 4 writes them; every other member holds data. A named part MAY hold other members, the app's own, each a node (3.6).
+Each is written with the members below, in the order of its table, which puts `id`, `title` and `description` first where it has them, and then the app's own members in the app's order (4.1). A path names each of its members with `$` in front of its name (3.8). Where a member is said to hold a node or nodes, it holds them as section 4 writes them; every other member holds data. A named part MAY hold other members, the app's own, each a node (3.6).
 
 ### 7.1 `talk`
 
@@ -615,10 +615,10 @@ A conversation: lines said, and the actions by which a seat takes part.
 
 | Member | |
 | --- | --- |
-| `lines` | A list of lines (below), each with its `id`: data, a step at it naming a line by its `id`. Always there. |
+| `id` | Optional. The talk's own, where a scene holds several or puts another in its place: a face keeps what a person was typing for the talk with that `id`, and starts afresh for another. |
 | `title` | Optional. The talk's words as a face shows them, as a heading: "Desk", or a thread's subject. |
 | `description` | Optional. What the talk is for, as one sentence in the app's words. |
-| `id` | Optional. The talk's own, where a scene holds several or puts another in its place: a face keeps what a person was typing for the talk with that `id`, and starts afresh for another. |
+| `lines` | A list of lines (below), each with its `id`: data, a step at it naming a line by its `id`. Always there. |
 | `open` | `false` once the talk has ended: no line can be said in it and none is coming. Absent or `true` otherwise. |
 | `multiline` | Optional boolean. When true, Enter starts a paragraph and a Send control submits the composer. Ordinary chat sends on Enter. |
 | `say` | An action, a node, that says a line. Its `input` requires a string named `line` and MAY declare additional arguments. Absent where this seat cannot speak here at all. |
@@ -658,9 +658,9 @@ A question put to this seat, waiting for its answer.
 | Member | |
 | --- | --- |
 | `id` | The card's own. |
-| `summary` | What it asks, as a sentence. |
 | `title` | Optional. Its words as a face shows them, over its question. |
 | `description` | Optional. More on what it asks, as one sentence in the app's words. |
+| `summary` | What it asks, as a sentence. |
 
 Its answers are the actions it holds, the app's own members (3.6), for example `yes` and `no`.
 
@@ -670,10 +670,10 @@ A value the seat can change in place.
 
 | Member | |
 | --- | --- |
-| `value` | The value now: data. |
-| `set` | An action, a node, that changes it. Its `input` has one argument, `value`. |
 | `title` | Optional. Its words as a face shows them. Where it is absent, a face uses the field's key. |
 | `description` | Optional. What the value is, as one sentence in the app's words. |
+| `value` | The value now: data. |
+| `set` | An action, a node, that changes it. Its `input` has one argument, `value`. |
 
 ### 7.4 `image`
 
@@ -689,9 +689,9 @@ Another scene that the seat can open.
 
 | Member | |
 | --- | --- |
-| `to` | That scene's address. Always there. |
 | `title` | Its words as a face shows them. Where it is absent, a face uses the link's key. |
 | `description` | Where it leads, as one sentence in the app's words. |
+| `to` | That scene's address. Always there. |
 
 A link is state. Opening it is a read of its address (6.1) and changes nothing. What changes something is an action.
 
@@ -704,8 +704,8 @@ A region that keeps its content in view while the rest of the scene scrolls.
 | `value` | The content of the sidebar: a node. Required. |
 | `beside` | A boolean. Absent or `false` places the sidebar above or below the main area. `true` places it to the left or right. |
 | `after` | A boolean. Absent or `false` places the sidebar before the main area (above or left). `true` places it after (below or right). |
-| `current` | Optional string. The ID of the current row in `value`. A face marks the matching row, independently of keyboard focus. With no match or no current ID, it marks none. Selection leaves the row’s actions and links available according to their usual rules. |
 | `narrow` | An optional boolean. With `beside: true`, `true` requests a narrower sidebar. Absent or `false` requests the usual width. Top and bottom bars size to their content with either value. |
+| `current` | Optional string. The ID of the current row in `value`. A face marks the matching row, independently of keyboard focus. With no match or no current ID, it marks none. Selection leaves the row’s actions and links available according to their usual rules. |
 
 A face that draws regions lays out a list of sidebar items in order, across a top or bottom bar or down a left or right sidebar. Default presenters center the sidebar content horizontally within its region.
 A single node, such as a talk, occupies the region itself. Paths into the content pass through `$value` (3.8).
@@ -715,8 +715,8 @@ For example, a mail scene can give the folder sidebar first, the thread sidebar 
 
 ```json
 { "$": "group", "members": {
-  "folders": { "$": "sidebar", "value": { "$": "list", "items": [{ "$": "link", "to": "/inbox", "title": "Inbox" }] } },
-  "threads": { "$": "sidebar", "beside": true, "narrow": true, "value": { "$": "list", "items": [{ "$": "link", "to": "/threads/1", "title": "Friday rehearsal" }] } },
+  "folders": { "$": "sidebar", "value": { "$": "list", "items": [{ "$": "link", "title": "Inbox", "to": "/inbox" }] } },
+  "threads": { "$": "sidebar", "beside": true, "narrow": true, "value": { "$": "list", "items": [{ "$": "link", "title": "Friday rehearsal", "to": "/threads/1" }] } },
   "conversation": { "$": "talk", "lines": [] }
 } }
 ```
@@ -729,9 +729,9 @@ JSON that the protocol does not read into nodes: a chart's points, a map's shape
 
 | Member | |
 | --- | --- |
-| `value` | The JSON, as it is: data. Required. |
 | `title` | Optional. Its words as a face shows them, in place of its key. |
 | `description` | What it is, as one sentence in the app's words. A face that does not draw it shows this. |
+| `value` | The JSON, as it is: data. Required. |
 
 No path goes inside `value`, so `data` holds no action and no part, and a change to it sets `$value` whole.
 

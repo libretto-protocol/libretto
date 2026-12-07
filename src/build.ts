@@ -99,7 +99,9 @@ function wordsGiven(whose: string, words: object, allowed: readonly string[]): {
     if (typeof text !== 'string') throw new Error(`${whose} ${word} is a string.`);
     kept[word] = text;
   }
-  return Object.keys(kept).length === 0 ? undefined : kept;
+  // Written in the order spec 4.1 gives, whatever order they were given in.
+  const ordered = allowed.filter(word => kept[word] !== undefined);
+  return ordered.length === 0 ? undefined : Object.fromEntries(ordered.map(word => [word, kept[word] as string]));
 }
 
 const isPlain = (value: unknown): boolean => {
@@ -257,12 +259,17 @@ function listJson(items: readonly Built[], words: { readonly [word: string]: str
   return { [MARK]: 'list', ...words, items: items.map(item => toJson(item, true)) };
 }
 
-/** A named part: its own members as section 7 says, data or nodes, and the app's own, each a node. */
+/**
+ * A named part: its own members as section 7 says, data or nodes, in the order it gives them (spec 4.1), and then the
+ * app's own, each a node, in the app's order.
+ */
 function partJson(part: Named): JsonGroup {
   const out: { [name: string]: Json } = { [MARK]: part.name };
   const own = fieldsOf(part.name);
   const holding = (own === undefined ? undefined : NODE_MEMBERS[part.name]) ?? {};
-  for (const name of Object.keys(part.members)) {
+  const given = Object.keys(part.members);
+  const names = own === undefined ? given : [...own.filter(name => given.includes(name)), ...given.filter(name => !own.includes(name))];
+  for (const name of names) {
     const member = part.members[name];
     if (member === undefined) continue;
     if (own === undefined || !own.includes(name)) put(out, keyChecked(name), toJson(member));
