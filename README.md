@@ -148,4 +148,4 @@ npx tsc -p node/tsconfig.json
 
 The projects are `tsconfig.json`, `node/`, `site/`, `web/` and `react/`. The tests in `test` follow an earlier API and wait to be rewritten, so `test/tsconfig.json` and `pnpm typecheck`, which includes it, do not pass yet.
 
-[measure/escape.ts](measure/escape.ts) measures what the `$` escape costs a writer, and what handing a value over with `raw()` saves. It is a measurement and not a test.
+[measure/writing.ts](measure/writing.ts) measures what writing an app's data node by node costs a writer, and what handing it over with `data()` saves. It is a measurement and not a test.

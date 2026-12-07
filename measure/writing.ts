@@ -4,7 +4,7 @@
  *
  * The value is a game's view of the kind a world sends at a tick: 2,000 pieces, each a small group, and a log of 500
  * lines. Each way of writing it is run 200 times after 50 runs to warm up, and the middle time of the 200 is given.
- * Run it with `node measure/escape.ts`. The numbers are of one machine and one engine.
+ * Run it with `node measure/writing.ts`. The numbers are of one machine and one engine.
  */
 import { data, write, type Built } from '../src/index.ts';
 

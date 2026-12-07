@@ -297,7 +297,7 @@ export function toJson(built: Built, inList = false): Json {
 
 /**
  * A built tree as JSON text: `toJson` and then the engine's own writer. Writing the text in one pass of plain code
- * was measured at four times the cost of this (`measure/escape.ts`).
+ * was measured at four times the cost of this (`measure/writing.ts`).
  */
 export function write(built: Built): string {
   return writeJson(toJson(built));

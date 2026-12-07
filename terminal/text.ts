@@ -187,7 +187,7 @@ function commandLine(p: TerminalPresented, action: JsonGroup, path: Path, own?: 
 
 const indented = (lines: readonly string[], by = '  '): string[] => lines.map(line => line === '' ? '' : line.split('\n').map(each => `${by}${each}`).join('\n'));
 
-/** How a talk is named in `:t`: its path's steps, each escaped, joined by `.`. */
+/** How a talk is named in `:t`: its path's steps without a leading `$`, each percent-encoded, joined by `.`. */
 export const talkName = (path: Path): string => path.map(step => encodeURIComponent(String(step).replace(/^\$/, '')).replace(/\./g, '%2E')).join('.');
 
 /** A node on one line where it fits: `key: value`, a link, a short row or group. */

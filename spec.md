@@ -402,7 +402,7 @@ An answer that the action was taken may also carry:
 
 | Member | |
 | --- | --- |
-| `value` | What the action returned: data, written as section 4 says, with its escape. The action's `output` describes it as it is before the escape. |
+| `value` | What the action returned: data, written as it is (section 4). The action's `output` describes it. |
 | `moved` | The address the action took the seat to. The seat reads there. |
 | `since`, `changes` | A difference from `at` to `version`. Only where the request gave `at`. |
 | `part`, `cut` | Where the request gave `part` or `last` and the answer carries `changes`: what the view leaves out now (6.6). |

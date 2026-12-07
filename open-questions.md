@@ -159,14 +159,14 @@ Each was a choice of the draft's writer, adopted under decision 11. Any of them 
 
 **The encoding and the model**
 
-- **A1. The `$` key and its escape** (spec 4.1, 4.2). An action and a named part are marked by a member `$`, written first. A key of data that starts with `$` takes one more `$`.
+- **A1. The `$` key and its escape** (spec 4.1, 4.2). An action and a named part are marked by a member `$`, written first. A key of data that starts with `$` takes one more `$`. *Replaced by decision 42: no key starts with `$`, and nothing is escaped.*
 - **A9. A name defined elsewhere holds a `.`** (spec 3.5), so this document's own names can grow without meeting an app's.
 - **A12. Keys** (spec 3.2). A name may use the letters and digits of any script. A key of data may be any string, with advice against one that reads as a whole number. A binding whose names are narrower (a tool's name of plain letters) says how it writes a key.
 - **A13. `off` or absent** (spec 3.4). An action that does not apply at all is left out; one that applies but not now has `off`.
 - **A16. A list of rows is the server's choice, except where it holds an action** (spec 3.3, 5.3). The `id` rules bind a list that holds an action, and any list the server names by `id` in a difference; elsewhere `id` is data. A writer may always compare by position and send a list or a string whole, so a view that changes at a high rate pays for nothing new.
 - **A19. A reader keeps what it does not know** (spec 3.4), so a change that names an unknown field of an action still fits.
 - **A20. A key that reads as a whole number has no place to keep** (spec 3.2, 4.3). A reader need not keep where such a key came, and an app gives its place no meaning. A reader that holds a group as its language's plain map then conforms, which the first adopter needs: it reads a game's world at every tick as plain values and cannot pay to wrap each one. No name is such a key, so every key that leads to an action keeps its place.
-- **A21. A step is never escaped** (spec 3.6). It is the key or the `id` itself; in JSON the step `$ref` names the member written `$$ref`.
+- **A21. A step is never escaped** (spec 3.6). It is the key or the `id` itself; in JSON the step `$ref` names the member written `$$ref`. *Replaced by decision 42: no key starts with `$`, and nothing is escaped.*
 - **B8. Data stays inline** (spec 3.2, 3.7). No part wraps a value the app handed over whole. What tells a face such a value from a group it should draw as a section is the state's schema (B1). *Replaced by decision 41.*
 
 **Differences**
@@ -217,7 +217,7 @@ The reference library was built from the spec's text alone, and its findings (`g
 - **1.4** With `settled` a server answers as soon as the scene is not busy, whether or not anything changed (spec 6.1).
 - **1.5** An act's `version` is absent where the seat can no longer read the scene. An act at an address that has moved is refused as `gone` and may say where (spec 6.2).
 - **1.6** `issues` is an object from a top-level argument's name to one sentence (spec 6.3).
-- **1.7** A returned `value` is written with the escape. Arguments and schemas are plain JSON (spec 6.2).
+- **1.7** A returned `value` is written with the escape. Arguments and schemas are plain JSON (spec 6.2). *Replaced by decision 42: no key starts with `$`, and nothing is escaped.*
 - **1.8** A `set` that names a row by `id` carries that `id`. A `set` by position may put anything (spec 5.2).
 - **1.9** A field added to an action goes to its place in the written order, an unknown one after (spec 5.2).
 - **1.10** One version never names two states, a restart included, so a server that keeps nothing makes it from the state or from a lasting revision (spec 5.1).
