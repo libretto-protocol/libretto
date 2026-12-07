@@ -29,7 +29,7 @@ before the next revisions. Read this file first, then `ROADMAP.md`. Earlier hand
   `node node/cli.ts examples/mail/app.ts engage tui` for the terminal, or
   `node examples/server.js examples/mail/app.ts` for its server-rendered HTML at `/html`.
 - **Website copy:** the structure is settled; the public copy and examples wait for the author's paragraph-by-paragraph
-  review. The SDK page (`site/library.html`) and the README still describe the deleted layer in places.
+  review. The SDK page (`site/library.html`) and the README describe the library as it is (checked 8 December 2026).
 
 ## 2. The author's rules
 
@@ -177,11 +177,12 @@ await app.serve(url, binding, {limit, context: request => …})   // {url, swagg
   (`dl`), lists (`ul`; plain rows as a table with their actions in the last cell), actions (buttons, or forms from
   their input schema), links, `talk`, `card`, `field`, `image`; `off` and refusals with `issues` shown. It patches its
   element in place and listens on it alone (`data-act`, `data-set`, `data-to`). `mount(element, app, context,
-  {presenter, scenes})` follows the hash and rereads on focus. `web/libretto.css` keys on `data-kind`.
+  {presenter, scenes, webmcp})` follows the hash and rereads on focus; with `webmcp: true` it offers the scene to an
+  agent as tools (bindings/webmcp.md). `web/libretto.css` keys on `data-kind`.
 - **TUI** (`terminal/tui.ts`, `node/tui.ts`, `libretto <target> engage tui`): action fields sit beside their button. Tab visits each control, arrows or `hjkl` navigate, Enter edits or activates, and `H` opens help. Scenes with sidebars put H Help in the bottom-left corner of the sidebar layout and show status below the address. Each action keeps its values for the session. Destructive actions ask for confirmation. HTTP scenes refresh every second; typing survives changes to other parts of the scene. Talks render in scene order. A talk at the end of a region fills its remaining rows regardless of focus. Its transcript scrolls above the composer. Tab reaches talk actions and composer fields directly. Left and Right move along a horizontal bar. Ctrl+T and Ctrl+R cycle panes in either direction, including while editing. Digits select panes outside editing, and Ctrl+digit selects them where the terminal forwards the chord. Esc leaves typing. Scrolling up holds the reading position as replies arrive.
 - **CLI** (`terminal/`, `@viliai/libretto/terminal`; `node/terminal.ts`; `libretto <target> engage cli`):
   each action printed where the tree has it as the `/` command that takes it; a list's row actions once under it,
-  after a blank line, as `For any row, by its number or id:`; links with their command; each talk with its `:t` command. `:t desk` opens the transcript, accepts plain messages and prints each completed line once. `:back` returns to the same scene. The session
+  after a blank line, as `For any row, by its number or id:`; links with their command; each talk with its `:t` command. `:t desk.value` opens the shop's desk, accepts plain messages and prints each completed line once. `:back` returns to the same scene. The session
   watches its scene, prints the page whole, then only the blocks that changed; `:open`, `:back`, `:redraw`, `:help`,
   `:quit`; drawn by the `cliPresenter` it is given (`TerminalLook`), and the TUI by `tuiPresenter`; `mountTerminal` takes one with its `mode` (decision 40).
 
@@ -192,7 +193,7 @@ types`, `libretto help`. A target is an app module, or a transport followed by a
 `http+unix://%2Fa.sock/path`, `stdio://cmd args/` (the first word ending in `/` ends the command), or `stdio://`, this
 process's own. Serve targets on one port share a server, longest path first. Interactive input and output select the TUI by default. Pipes select the slash-command CLI. Explicit `engage terminal` remains an alias for `engage cli`. Options: `--context` (flat key=value pairs, JSON, or a module
 whose default export is the context or a function of each request), `--header`, `--limit`, `--swagger`, `--scenes`, `--watch`,
-`--name`, `--version`. Engage greets and prompts only on a terminal; messages are indented and coloured there.
+`--name`, `--version`, `--collapsed`. Engage greets and prompts only on a terminal; messages are indented and coloured there.
 
 ### Examples
 
@@ -213,9 +214,9 @@ shape (6.9) as optional requests, the bindings as they are (`messages.md` new, `
 any change to what travels (a request, an answer, a binding's form) goes into the spec in the same piece of work.
 Spec 6.9 and the messages and HTTP binding documents describe address templates.
 
-The README, `open-questions.md` (decisions 17 to 22 describe the direction of the abandoned branch
-`serve-and-mount`, kept as `git show 7a35bab`) and the SDK page still describe the deleted layer: that is the docs
-work, after the experiments.
+`open-questions.md` decisions 17 to 22 describe the direction of the abandoned branch `serve-and-mount`, kept as
+`git show 7a35bab`. The README and the SDK page were brought up to
+date with the library on 8 December 2026.
 
 ## 7. Things learned the hard way
 

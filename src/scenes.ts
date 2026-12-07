@@ -26,8 +26,9 @@ import { contextFromDefaults, inputOf } from './defaults.ts';
 import { exampleOf, fitsSkeleton, shapeOfTree, skeletonOf, type Kind, type SceneShape } from './shape.ts';
 
 /**
- * What a handler gives: a tree as it is built (build.ts), with two short forms. A function is an action that takes no
- * arguments, `action(fn)`; a scene is a link to it, `link(scene)`.
+ * What a handler gives: a tree as it is built (build.ts), with two short forms. A function is an action, `action(fn)`,
+ * whose input comes from the scene's `inputs`, the generator's types, or its parameter's own defaults; a scene is a
+ * link to it, `link(scene)`.
  */
 export type Tree = { readonly [key: string]: Node | undefined };
 export type Node = Built | Scene<any> | ((input: any) => unknown) | readonly Node[] | Tree;

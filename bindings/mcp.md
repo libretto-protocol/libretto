@@ -102,7 +102,7 @@ A read with `wait` or `settled` is held by the server, and its answer is what gi
 
 Hosts cut a call that runs long, each at its own time (section 10). So:
 
-- A server has a longest hold, chosen at set-up. Where none is chosen it is 20 seconds.
+- A server has a longest hold, chosen at set-up (the library's option `longest`). Where none is chosen it is 20 seconds.
 - A `wait` above it is held for the longest hold and answered "nothing changed". The model calls again.
 - The description of `read` says how long a call may be held, so a model does not expect more.
 
@@ -114,8 +114,10 @@ A server that can send the notification for a changed resource or a changed list
 
 A host caps what one answer may hold (section 10), so the binding reads less than the scene where it must. Two rules are its own:
 
-- A server has a `last` that it uses where a model gives none, chosen at set-up, 30 where nothing is chosen. So a long list reaches a model by its last rows, with `cut` saying how many it has (spec 6.6). A model that wants more gives a larger `last`. An act that gives `at` is answered with changes between the same views.
-- A server has a greatest size of answer, chosen at set-up, 40,000 characters where nothing is chosen. A read whose answer would pass it is refused with the code `large`, and the sentence names what the scene holds at its top, with the size of each, so that the model reads one of them by `part`. An act whose changes would pass it is answered without them: the action was taken, and the model reads again.
+- A server has a `last` that it uses where a model gives none, chosen at set-up (the option `last`), 30 where nothing is chosen. So a long list reaches a model by its last rows, with `cut` saying how many it has (spec 6.6). A model that wants more gives a larger `last`. An act that gives `at` is answered with changes between the same views.
+- A server has a greatest size of answer, chosen at set-up (the option `most`), 40,000 characters where nothing is chosen. A read whose answer would pass it is refused with the code `large`, and the sentence names what the scene holds at its top, with the size of each, so that the model reads one of them by `part`. An act whose changes would pass it is answered without them: the action was taken, and the model reads again.
+
+The library's `mcp({...})` takes these as `McpOptions`, beside `name`, `version` and `title` (the server's, as `serverInfo` says them), `instructions` (said to a model ahead of the binding's own), `first` (the address a model reads first), `openWorld` (the tools' hint), `origins` (the browser origins let in over HTTP) and `asking` (section 7a).
 
 Section 6, tools made from an app's map, was taken out (section 9).
 

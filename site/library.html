@@ -206,9 +206,11 @@ libretto examples/counter/app.ts
 libretto examples/counter/app.ts engage cli
 libretto examples/counter/app.ts engage objects
 
-# served, and reached from elsewhere
-libretto examples/shop/app.ts serve 8080 html
-libretto localhost:8080/mcp mcp</pre>
+# served as pages and to a model's host
+libretto examples/shop/app.ts serve 8080 html localhost:8080/mcp mcp
+
+# what a model sees, in MCP Inspector
+libretto localhost:8080/mcp engage mcp</pre>
     </div>
   </div></div>
 </section>

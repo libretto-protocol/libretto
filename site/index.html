@@ -192,13 +192,18 @@
     address,
     since?,
     wait?,
-    settled?
+    settled?,
+    part?,
+    last?
   })
   <span class="fn">act</span>(seat, {
     address,
     path,
     input?,
-    at?
+    at?,
+    key?,
+    part?,
+    last?
   })
   <span class="fn">check</span>(seat, {
     address,
@@ -303,8 +308,8 @@ libretto 8080
 <span class="c"># a program</span>
 curl http://127.0.0.1:8080/rest/orders/42
 
-<span class="c"># a model's host</span>
-libretto localhost:8080/mcp mcp</pre>
+<span class="c"># a model, as its host sees it, in MCP Inspector</span>
+libretto localhost:8080/mcp engage mcp</pre>
     </div>
   </div></div>
 </section>

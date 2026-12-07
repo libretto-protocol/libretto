@@ -58,7 +58,7 @@ await app.serve(8080, 'mcp', {context: {}})
 
 | Entry | What it holds |
 | --- | --- |
-| `@viliai/libretto` | `libretto`, `scene`, the tree's builders (`action`, `link`, `value`, `group`, `list`, `data`, `talk`, `card`, `field`, `image`, `sidebar`), the bindings (`messages`, `rest`, `mcp`, `http`); under Node also `html`, `htmlPresenter` and `stdio` |
+| `@viliai/libretto` | `libretto`, `scene`, the tree's builders (`action`, `link`, `value`, `group`, `list`, `data`, `talk`, `card`, `field`, `image`, `sidebar`, and `part(name, members)` for a part named with a dot), `toObjects`, which opens scenes as live objects, the bindings (`messages`, `rest`, `mcp`, `http`); under Node also `html`, `htmlPresenter` and `stdio` |
 | `@viliai/libretto/web` | `mount`, `present` and `webPresenter`; `mountTerminal` with `tuiPresenter` and `cliPresenter`; and `web/libretto.css`, `web/terminal.css` |
 | `@viliai/libretto/react` | `useScene` and `useObjectScene` |
 | `@viliai/libretto/terminal` | `Session` and `Tui`, the command line and the keyboard terminal, with their presenters |
@@ -110,7 +110,7 @@ Piping commands selects the CLI. You can also choose it with `engage cli` or `en
 
 ## Presenters
 
-Nothing is drawn without a presenter, and each is imported and given by name: `webPresenter` to `mount` and `present` (`@viliai/libretto/web`), `htmlPresenter` to `html()` (`@viliai/libretto`), and `tuiPresenter` or `cliPresenter` to `mountTerminal` (`@viliai/libretto/web`) and to the terminal session; the `libretto` command names the one each `engage` mode uses. A presenter is a map of renderers by kind (`value`, `group`, `list`, `action`, `link`) and named part (`talk`, `card`, `field`, `image`, `sidebar`), so one of your own is usually `{...webPresenter, card: myCard}`. A whole scene may be drawn its own way: `mount`'s `scenes` by address, `html()`'s `scenes` by name. A renderer is given only the tree and the ways to act in it, so whatever it lets a person do is an action of the tree, which every other door has too. The React door goes further: its presenter is the app's own component ([examples/shop/presenter.jsx](examples/shop/presenter.jsx)).
+Nothing is drawn without a presenter, and each is imported and given by name: `webPresenter` to `mount` and `present` (`@viliai/libretto/web`), `htmlPresenter` to `html()` (`@viliai/libretto`), and `tuiPresenter` or `cliPresenter` to `mountTerminal` (`@viliai/libretto/web`) and to the terminal session; the `libretto` command names the one each `engage` mode uses. A presenter is a map of renderers by kind (`value`, `group`, `list`, `action`, `link`) and named part (`talk`, `card`, `field`, `image`, `sidebar`, `data`), so one of your own is usually `{...webPresenter, card: myCard}`. A whole scene may be drawn its own way: `mount`'s `scenes` by address, `html()`'s `scenes` by name. A renderer is given only the tree and the ways to act in it, so whatever it lets a person do is an action of the tree, which every other door has too. The React door goes further: its presenter is the app's own component ([examples/shop/presenter.jsx](examples/shop/presenter.jsx)).
 
 In a browser that has WebMCP, `mount(element, app, context, {presenter: webPresenter, webmcp: true})` offers its scene to an agent as tools ([bindings/webmcp.md](bindings/webmcp.md)): `read`, `open`, `act`, and one for each action, registered and taken back as the scene changes.
 
@@ -127,8 +127,11 @@ Vili takes the library as a dependency, and these hold for every part of it:
   wrapping each node. Applying a difference copies only the objects and arrays on a change's path and shares the
   rest, and its caller can cap a path's steps, a string step's length and the number of changes.
 - **Hot paths:** applying a difference, reading and writing JSON, and comparing by position are written to be fast
-  and stable, since Vili runs them at every tick of a game. `raw()` hands over a value known to hold no key
-  starting with `$`, which is then written without a walk.
+  and stable, since Vili runs them at every tick of a game. `data(json, {description})` hands over JSON that is
+  then written without a walk.
+- **Reads of one part:** a read and an act may ask for one `part` of a scene and a long list's `last` rows (spec
+  6.6). A model's doors ask for them on their own: over MCP and WebMCP a long list comes by its last 30 rows, and an
+  answer over 40,000 characters is refused as `large`, naming what the scene holds.
 - **Checking arguments is the server's:** the library's check is plain code a server may use, and nothing runs it
   unasked.
 

@@ -2,7 +2,8 @@
  * Libretto's reference library, version 0: the way in (`libretto`), the scenes and the builders of their trees, and
  * the bindings and transports that carry an app (bindings.ts).
  * The format's own tools are entries of their own (see `exports` in package.json): `apply`, `difference`, `json`,
- * `path`, `check`, `view`, `arguments` and `version`.
+ * `path`, `check`, `view`, `arguments`, `version`, `build` and `types`; `generator` writes the types of short-form
+ * actions, and `web`, `react` and `terminal` are the faces.
  */
 export type * from './types.ts';
 export type { AddressParams, ParamSchemas } from './addresses.ts';

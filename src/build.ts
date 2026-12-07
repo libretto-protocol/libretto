@@ -78,7 +78,10 @@ export class Named {
   }
 }
 
-/** JSON a `data` part hands on as it is (spec 7.7): written with no look inside it, at the engine's own speed. */
+/**
+ * JSON a `data` part hands on as it is (spec 7.7): written with no look inside it, at the engine's own speed. An app
+ * makes one with `data(json, {description})`, never on its own.
+ */
 export class Raw {
   readonly json: Json;
 

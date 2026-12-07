@@ -67,7 +67,7 @@ Tried on 4 December 2026, in a browser without WebMCP, with a stand-in for `docu
 - `document.modelContext` is Chrome's own (`ModelContext`, its methods native), and `registerTool` took every tool the face registers, with no error.
 - `getTools` answered each tool with its `name`, `title`, `description`, `inputSchema` and `annotations` as registered, and the page's `window` and `origin`. The annotations came back with all four hints, each `true` or `false`.
 - `executeTool` takes the `Tool` object that `getTools` answered, not a name, and the arguments as an object; a string of JSON is refused. It answered each call with the tool's value as a string of JSON.
-- The list followed the scene: on the shop's orders, `read`, `open`, `act` and `start`; after `open` of an order, `add`, `pay`, `items.remove` and `desk.say` in place of `start`, `pay` and `act` with `consequentialHint`. Chrome sent `toolchange` events as it changed.
+- The list followed the scene: on the shop's orders, `read`, `open`, `act` and `start`; after `open` of an order, `add`, `pay`, `items.remove` and `desk.value.say` in place of `start`, `pay` and `act` with `consequentialHint`. Chrome sent `toolchange` events as it changed.
 - `add` with an item the shop does not sell, and with none, was answered as a value: `invalid`, with the sentence and `issues` by argument. `add` with one it sells was taken, with its value and the changes, and the page drew the new row as for the person's own act. `items.remove` with that row's `_id` took it out again; with an `id` no row has, `gone`, as a value.
 - No error in the page's console.
 

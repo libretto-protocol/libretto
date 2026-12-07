@@ -4,16 +4,17 @@
  *
  * A tree has two forms here.
  *
- * The **written form** is the JSON of spec section 4, held as the values `JSON.parse` gives: a group is a plain
- * object, a list is an array, and an action or a named part is an object with the member `$`. A key that starts with
- * `$` is held as it is written, with one more `$` in front. Reading a tree, finding a path, applying a difference and
- * making one all work on this form, so nothing is wrapped and nothing is converted on the way in or out.
+ * The **written form** is the JSON of spec section 4, held as the values `JSON.parse` gives: every node an object
+ * whose member `$` says what it is, a value holding its `value`, a group its `members`, a list its `items`, and a named
+ * part its members as section 7 says. No key starts with `$`, so nothing is escaped. Reading a tree, finding a path,
+ * applying a difference and making one all work on this form, so nothing is wrapped and nothing is converted on the
+ * way in or out.
  *
  * The **built form** is what a server makes a tree from (`build.ts`): an action and a named part are objects of
  * their own kind, which no data can pass for.
  *
  * A plain object does not keep the place of a key that reads as a whole number: JavaScript puts such keys first, in
- * rising order. Spec 3.2 gives that place no meaning, so a plain object conforms.
+ * rising order. Spec 3.3 gives that place no meaning, so a plain object conforms.
  */
 
 /** A value of the written form. */
