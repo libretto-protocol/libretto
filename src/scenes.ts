@@ -407,7 +407,8 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
       let answer = first;
       const settled = request.settled === true && 'busy' in first;
       const seconds = timers.setTimeout === undefined ? 0 : Math.min(request.wait ?? (settled ? HOLD : 0), HOLD);
-      if (seconds > 0 && (settled || base !== undefined)) {
+      // With `settled`, a scene that is not busy is answered at once, whether or not anything changed (6.1).
+      if (seconds > 0 && (settled || (request.settled !== true && base !== undefined))) {
         answer = await new Promise<ReadAnswer>(resolve => {
           let latest = first;
           const watcher = (given: ReadAnswer): void => {

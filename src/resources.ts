@@ -149,10 +149,21 @@ export function restHandler<Context>(protocol: Protocol<Context>, options: RestO
   const base = pathOf(path);
   /** An address as the path that reaches it. */
   const at = (address: string): string => address === '/' ? (base === '' ? '/' : base) : `${base}${address}`;
-  /** An answer with every address it gives out as a path: each link of its tree, and where a scene moved. */
+  /** A change with every address it gives out as a path: a link's `to` it sets, and each link of the nodes it carries. */
+  const changed = (change: JsonGroup): JsonGroup => {
+    const path = change.path as Json[];
+    const to = path[path.length - 1] === '$to' && typeof change.set === 'string' && change.set.startsWith('/');
+    return {
+      ...change,
+      ...(change.set === undefined ? {} : { set: to ? at(change.set as string) : linked(change.set as Json, at) }),
+      ...(Array.isArray(change.insert) ? { insert: change.insert.map(each => linked(each, at)) } : {}),
+    };
+  };
+  /** An answer with every address it gives out as a path: each link of its tree or its changes, and where a scene moved. */
   const json = (answer: JsonGroup): string => JSON.stringify(base === '' ? answer : {
     ...answer,
     ...(answer.tree === undefined ? {} : { tree: linked(answer.tree as Json, at) }),
+    ...(Array.isArray(answer.changes) ? { changes: (answer.changes as JsonGroup[]).map(changed) } : {}),
     ...(typeof answer.moved === 'string' ? { moved: at(answer.moved) } : {}),
   });
 
@@ -191,16 +202,18 @@ export function restHandler<Context>(protocol: Protocol<Context>, options: RestO
       return [200, { 'content-type': JSON_TYPE, etag: tagOf(answer.version), 'cache-control': 'private, no-cache' }, json(answer)];
     }
 
-    // One of its actions: taken, or checked, with a POST.
+    // One of its actions: taken, or checked, with a POST. A check's refusal says `ok`, an act's `taken` (spec 6.5).
+    const checking = (header(request, 'libretto-request') ?? '').trim().toLowerCase() === 'check';
+    const not = checking ? { ok: false } : { taken: false };
     let input: unknown;
     try {
       input = request.body === undefined || request.body.trim() === '' ? undefined : JSON.parse(request.body);
     } catch {
-      return refusal({ taken: false, sentence: 'The body is not JSON.', code: 'invalid' });
+      return refusal({ ...not, sentence: 'The body is not JSON.', code: 'invalid' });
     }
-    if (input !== undefined && !isObject(input)) return refusal({ taken: false, sentence: 'The body is the action\'s arguments, a JSON object, or nothing.', code: 'invalid' });
+    if (input !== undefined && !isObject(input)) return refusal({ ...not, sentence: 'The body is the action\'s arguments, a JSON object, or nothing.', code: 'invalid' });
     const given = input === undefined ? {} : { input: input as JsonGroup };
-    if ((header(request, 'libretto-request') ?? '').trim().toLowerCase() === 'check') {
+    if (checking) {
       const checked = await protocol.check(context, { address, path: rest, ...given }) as CheckAnswer & JsonGroup;
       return checked.ok === true ? [200, { 'content-type': JSON_TYPE }, JSON.stringify(checked)] : refusal(checked);
     }

@@ -12,7 +12,7 @@
  * Sizes are judged in characters of JSON, a string taken as its length with its quotes: an estimate, made without
  * writing anything.
  */
-import { FIELDS, MARK, NODE_FIELDS, isOwnMember, markOf, memberOf, wellFormed } from './apply.ts';
+import { FIELDS, MARK, NODE_FIELDS, holdsData, isOwnMember, markOf, memberOf, wellFormed } from './apply.ts';
 import { isList, isObject, namesOf, same } from './json.ts';
 import type { Change, Json, JsonGroup, JsonList, JsonObject, Step } from './types.ts';
 
@@ -259,9 +259,9 @@ export function difference(before: JsonGroup, after: JsonGroup, options: Differe
       const old = memberOf(a, name);
       const value = memberOf(b, name) as Json;
       down(step(name));
-      // An own member that holds data is compared whole, or for a text's growth; one that holds nodes, as nodes.
+      // An own member that holds data is compared whole, or for a text's growth; one that holds nodes or records, as such.
       if (old === undefined) size += set(value);
-      else size += markOf(value) !== undefined || isList(value) ? walk(old, value) : datum(old, value);
+      else size += !holdsData(mark, name) && (markOf(value) !== undefined || isList(value)) ? walk(old, value) : datum(old, value);
       up();
     }
     return size;

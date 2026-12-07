@@ -52,6 +52,13 @@ export const NODE_MEMBERS: { readonly [part: string]: { readonly [member: string
   sidebar: { value: 'node' },
 };
 
+/** The own members of a part that hold a list of records with an `id` (spec 3.8, 7.1): a talk's `lines`. */
+export const RECORD_MEMBERS: { readonly [part: string]: readonly string[] } = { talk: ['lines'] };
+
+/** Whether a part's own member holds data, which no path goes inside (spec 3.8, 5.2). */
+export const holdsData = (mark: string, name: string): boolean =>
+  isOwnMember(mark, name) && NODE_MEMBERS[mark]?.[name] === undefined && !(RECORD_MEMBERS[mark]?.includes(name) ?? false);
+
 /** Thrown where a change does not fit, and turned into a sentence at the edge. */
 class Misfit extends Error {}
 
@@ -315,6 +322,11 @@ function one(run: Run, given: unknown): void {
     const mark = Array.isArray(here) ? undefined : markOf(here);
     // An action, a value and data hold nothing a path goes into but their fields, and a field is the last step.
     if (mark === 'action' || mark === 'value' || mark === 'data') throw new Misfit(`${show(steps, depth + 2)} goes inside a field of ${mark === 'action' ? 'an action' : `a ${mark}`}.`);
+    // A part's own member that holds data, and a record's member, are a path's last step.
+    const at = steps[depth] as Step;
+    if (!Array.isArray(here) && typeof at === 'string' && at.charCodeAt(0) === 36 && (mark === undefined || holdsData(mark, at.slice(1)))) {
+      throw new Misfit(`${show(steps, depth + 2)} goes inside data.`);
+    }
     const said = show(steps, depth + 1);
     const { holder, slot } = place(run, here, steps[depth] as Step, said);
     if (!there(holder, slot)) throw new Misfit(`${said} names nothing.`);

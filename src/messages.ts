@@ -34,6 +34,24 @@ export type MessageHandler<Context> = (context: Context, message: Json, peer?: P
 
 const REQUESTS = ['read', 'act', 'check', 'watch', 'unwatch', 'scenes', 'shape'] as const;
 
+/** Each member a request may give that this binding checks for its kind, and what it is (spec 6.1, 6.2). */
+const KINDS: ReadonlyArray<[string, (value: unknown) => boolean, string]> = [
+  ['since', value => typeof value === 'string', 'a version, a string'],
+  ['wait', value => typeof value === 'number' && Number.isFinite(value) && value >= 0, 'a number of seconds, not negative'],
+  ['settled', value => typeof value === 'boolean', 'true or false'],
+  ['at', value => typeof value === 'string', 'a version, a string'],
+  ['key', value => typeof value === 'string', 'a string'],
+  ['input', value => isObject(value as Json), 'an object'],
+];
+
+/** Why a request's member is not of its kind, or undefined where each is (messages.md section 2). */
+function wrongKind(request: JsonGroup): string | undefined {
+  for (const [name, fits, what] of KINDS) {
+    if (request[name] !== undefined && !fits(request[name])) return `"${name}" is ${what}.`;
+  }
+  return undefined;
+}
+
 /** A protocol as messages. */
 export function messagesHandler<Context>(protocol: Protocol<Context>): MessageHandler<Context> {
   // Each connection's watches, by their ids, as each id is written.
@@ -68,6 +86,8 @@ export function messagesHandler<Context>(protocol: Protocol<Context>): MessageHa
     }
     if (kind === 'shape') return said({ shape: await protocol.shape() });
     if (typeof request.address !== 'string') return said({ error: `"${kind}" names its scene by "address", such as "/".` });
+    const wrong = wrongKind(request);
+    if (wrong !== undefined) return said({ error: wrong });
     if (kind === 'read') return said(await protocol.read(context, request as ReadRequest));
     if (kind === 'watch') {
       if (peer === undefined) return said({ error: 'A watch needs a transport that keeps a connection, such as stdio.' });
