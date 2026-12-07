@@ -144,7 +144,7 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
     if (answer.taken) {
       const parent = path.slice(0, -1);
       const talk = at(scene.tree, parent);
-      if (path.at(-1) === 'say' && isObject(talk) && talk.$ === 'talk') {
+      if (path.at(-1) === '$say' && isObject(talk) && talk.$ === 'talk') {
         return withCookie(redirect(answer.moved ?? address, answer.moved ? undefined : parent));
       }
       remember(forms, address, path, action.input, input);

@@ -18,8 +18,9 @@
  * the scene breaking the first rule, and is said as an error.
  */
 import { pathParamsOf, queryParamsOf, routesOf, type SceneAddress } from './addresses.ts';
-import { nameOf } from './apply.ts';
-import { Action, Named, Raw, type Built, type BuiltGroup } from './build.ts';
+import { NODE_MEMBERS, fieldsOf } from './apply.ts';
+import { Action, Named, NodeWith, Raw, type Built, type BuiltGroup } from './build.ts';
+import { isList } from './json.ts';
 import type { Json, JsonGroup } from './types.ts';
 
 /** An action as the shape knows it. `path` is its path, `null` where a row's `id` is. */
@@ -30,7 +31,7 @@ export type ActionShape = {
   readonly input?: JsonGroup;
   readonly output?: JsonGroup | boolean;
   readonly effect?: string;
-  /** Fields of a later version of the protocol, kept as the action gave them (spec 3.4). */
+  /** Fields of a later version of the protocol, kept as the action gave them (spec 3.5). */
   readonly [field: string]: Json | readonly (string | null)[] | undefined;
 };
 
@@ -97,8 +98,55 @@ const leaf = (value: Json, traced: Traced): JsonGroup => {
 /** A tree's shape: the schema of the tree as it is written, and its actions. */
 export function shapeOfTree(tree: BuiltGroup, traced: Traced): { tree: JsonGroup; actions: { [key: string]: ActionShape } } {
   const actions: { [key: string]: ActionShape } = {};
+  const mark = (name: string): JsonGroup => ({ const: name });
+  const said = (words: { readonly [word: string]: string } | undefined): { [word: string]: JsonGroup } =>
+    Object.fromEntries(Object.keys(words ?? {}).map(word => [word, { type: 'string' }]));
+  const under = (key: string, step: string): string => key === '' ? step : `${key}.${step}`;
 
-  const schemaOf = (node: Built | undefined, key: string, path: (string | null)[]): JsonGroup => {
+  /** A value: its own fields, and the schema of what it holds. */
+  const valueSchema = (held: Json, words?: { readonly [word: string]: string }): JsonGroup => ({
+    type: 'object',
+    properties: { $: mark('value'), ...said(words), value: leaf(held, traced) },
+    required: ['$', 'value'],
+  });
+
+  /** A group: its members, each a node. In a list, its `id` is the row's own. */
+  const groupSchema = (members: BuiltGroup, words: { readonly [word: string]: string } | undefined, key: string, path: (string | null)[], inList: boolean): JsonGroup => {
+    const properties: { [key: string]: JsonGroup } = {};
+    for (const name of Object.keys(members)) {
+      const member = members[name];
+      if (member === undefined || (inList && name === 'id' && typeof member === 'string')) continue;
+      properties[name] = schemaOf(member, under(key, name), [...path, name], false);
+    }
+    const hasId = inList && typeof members.id === 'string';
+    return {
+      type: 'object',
+      properties: { $: mark('group'), ...(hasId ? { id: { type: 'string' } } : {}), ...said(words), members: { type: 'object', properties, required: Object.keys(properties) } },
+      required: ['$', 'members'],
+    };
+  };
+
+  /** A list: what its first item holds says what an item may hold, not what each must. */
+  const listSchema = (items: readonly Built[], words: { readonly [word: string]: string } | undefined, key: string, path: (string | null)[]): JsonGroup => ({
+    type: 'object',
+    properties: { $: mark('list'), ...said(words), items: { type: 'array', items: items.length === 0 ? {} : loosened(schemaOf(items[0] as Built, `${key}[]`, [...path, null], true)) } },
+    required: ['$', 'items'],
+  });
+
+  /** A row's schema, whose members are not all in every row. */
+  const loosened = (row: JsonGroup): JsonGroup => {
+    const properties = row.properties as { [name: string]: JsonGroup } | undefined;
+    const members = properties?.members;
+    if (members === undefined) return row;
+    const { required: _required, ...rest } = members;
+    return { ...row, properties: { ...properties, members: rest } };
+  };
+
+  /** Data: JSON as it is, its type where it is plain. */
+  const dataSchema = (held: Built | undefined): JsonGroup =>
+    held === null || held === undefined || typeof held !== 'object' ? leaf(held ?? null, traced) : isList(held) ? { type: 'array' } : {};
+
+  const schemaOf = (node: Built | undefined, key: string, path: (string | null)[], inList: boolean): JsonGroup => {
     if (node instanceof Action) {
       const shape: ActionShape = {
         path,
@@ -110,11 +158,11 @@ export function shapeOfTree(tree: BuiltGroup, traced: Traced): { tree: JsonGroup
         ...node.more,
       };
       actions[key] = shape;
-      // An action's words may change from tree to tree ("Pay 2 items"), so the schema says their type only.
+      // An action's title may change from tree to tree ("Pay 2 items"), so the schema says its type only.
       return {
         type: 'object',
         properties: {
-          $: { const: 'action' },
+          $: mark('action'),
           ...(node.title === undefined ? {} : { title: { type: 'string' } }),
           ...(node.description === undefined ? {} : { description: { type: 'string' } }),
           ...(node.input === undefined ? {} : { input: { type: 'object', description: 'The schema of its arguments.' } }),
@@ -124,50 +172,53 @@ export function shapeOfTree(tree: BuiltGroup, traced: Traced): { tree: JsonGroup
         required: ['$'],
       };
     }
+    if (node instanceof NodeWith) {
+      if (node.kind === 'value') return valueSchema(node.held as Json, node.words);
+      if (node.kind === 'list') return listSchema(node.held as readonly Built[], node.words, key, path);
+      return groupSchema(node.held as BuiltGroup, node.words, key, path, inList);
+    }
     if (node instanceof Named) {
       if (node.name === 'link') {
         return {
           type: 'object',
-          properties: {
-            $: { const: 'link' },
-            to: { type: 'string' },
-            title: { type: 'string' },
-            description: { type: 'string' },
-          },
+          properties: { $: mark('link'), to: { type: 'string' }, title: { type: 'string' }, description: { type: 'string' } },
           required: ['$', 'to'],
         };
       }
       // A named part may leave out any member of its own (spec section 7), so only its mark is required.
-      const members = schemaOf(node.members, key, path);
-      return { ...members, properties: { $: { const: node.name }, ...(members.properties as JsonGroup) }, required: ['$'] };
+      const own = fieldsOf(node.name);
+      const holding = (own === undefined ? undefined : NODE_MEMBERS[node.name]) ?? {};
+      const properties: { [name: string]: JsonGroup } = { $: mark(node.name) };
+      for (const name of Object.keys(node.members)) {
+        const member = node.members[name];
+        if (member === undefined) continue;
+        if (own === undefined || !own.includes(name)) properties[name] = schemaOf(member, under(key, name), [...path, name], false);
+        else if (holding[name] === 'node') properties[name] = schemaOf(member, under(key, `$${name}`), [...path, `$${name}`], false);
+        else if (holding[name] === 'nodes') {
+          const first = (member as readonly Built[])[0];
+          properties[name] = { type: 'array', items: first === undefined ? {} : schemaOf(first, `${under(key, `$${name}`)}[]`, [...path, `$${name}`, null], true) };
+        } else properties[name] = dataSchema(member);
+      }
+      return { type: 'object', properties, required: ['$'] };
     }
     if (node instanceof Raw) return {};
-    if (Array.isArray(node)) {
-      // Rows are not all alike: what the first one holds says what a row may hold, not what each must.
-      if (node.length === 0) return { type: 'array', items: {} };
-      const { required: _required, ...row } = schemaOf(node[0] as Built, `${key}[]`, [...path, null]);
-      return { type: 'array', items: row };
-    }
-    if (node !== null && typeof node === 'object') {
-      const properties: { [key: string]: JsonGroup } = {};
-      for (const name of Object.keys(node)) {
-        const member = (node as BuiltGroup)[name];
-        if (member !== undefined) properties[nameOf(name)] = schemaOf(member, key === '' ? name : `${key}.${name}`, [...path, name]);
-      }
-      return { type: 'object', properties, required: Object.keys(properties) };
-    }
-    return leaf(node as Json, traced);
+    if (Array.isArray(node)) return listSchema(node as readonly Built[], undefined, key, path);
+    if (node !== null && typeof node === 'object') return groupSchema(node as BuiltGroup, undefined, key, path, inList);
+    return valueSchema(node as Json);
   };
 
-  return { tree: schemaOf(tree, '', []), actions };
+  return { tree: schemaOf(tree, '', [], false), actions };
 }
 
-/** What each path of a tree is, rows under `[]`. */
+/** What each path of a tree is, rows under `[]` and a part's own members under `$` and their names. */
 export function skeletonOf(tree: BuiltGroup): Map<string, Kind> {
   const found = new Map<string, Kind>();
-  const walk = (node: Built | undefined, key: string): void => {
+  const under = (key: string, step: string): string => key === '' ? step : `${key}.${step}`;
+  const walk = (node: Built | undefined, key: string, inList: boolean): void => {
     if (node === undefined) return;
-    const kind: Kind = node === null ? 'null'
+    const held = node instanceof NodeWith ? node.held : node;
+    const kind: Kind = held === null ? 'null'
+      : node instanceof NodeWith ? (node.kind === 'value' ? 'value' : node.kind)
       : node instanceof Action ? 'action'
       : node instanceof Named ? (node.name === 'link' ? 'link' : 'part')
       : node instanceof Raw ? 'value'
@@ -175,13 +226,27 @@ export function skeletonOf(tree: BuiltGroup): Map<string, Kind> {
       : typeof node === 'object' ? 'group'
       : 'value';
     if (key !== '') found.set(key, kind);
-    if (Array.isArray(node)) for (const item of node) walk(item as Built, `${key}[]`);
-    else if (node instanceof Named && node.name !== 'link') {
-      // A part keeps its own kind: its members are walked one by one, not as a group under its key.
-      for (const name of Object.keys(node.members)) walk(node.members[name], `${key}.${name}`);
-    } else if (kind === 'group') for (const name of Object.keys(node as BuiltGroup)) walk((node as BuiltGroup)[name], key === '' ? name : `${key}.${name}`);
+    if (kind === 'list') for (const item of held as readonly Built[]) walk(item, `${key}[]`, true);
+    else if (kind === 'group') {
+      const members = held as BuiltGroup;
+      for (const name of Object.keys(members)) {
+        if (inList && name === 'id' && typeof members.id === 'string') continue;
+        walk(members[name], under(key, name), false);
+      }
+    } else if (kind === 'part') {
+      // A part keeps its own kind: its members that are nodes are walked one by one, not as a group under its key.
+      const part = node as Named;
+      const own = fieldsOf(part.name);
+      const holding = (own === undefined ? undefined : NODE_MEMBERS[part.name]) ?? {};
+      for (const name of Object.keys(part.members)) {
+        const member = part.members[name];
+        if (own === undefined || !own.includes(name)) walk(member, under(key, name), false);
+        else if (holding[name] === 'node') walk(member, under(key, `$${name}`), false);
+        else if (holding[name] === 'nodes') for (const each of member as readonly Built[]) walk(each, `${under(key, `$${name}`)}[]`, true);
+      }
+    }
   };
-  walk(tree, '');
+  walk(tree, '', false);
   return found;
 }
 
@@ -316,7 +381,7 @@ export function toOpenAPI(shapes: readonly SceneShape[], options: OpenAPIOptions
       let rows = 0;
       const ids: string[] = [];
       const steps = action.path.map(step => {
-        if (step !== null) return encodeURIComponent(step);
+        if (step !== null) return encodeURIComponent(step).replace(/%24/g, "$");
         let name: string;
         do {
           name = ++rows === 1 ? 'id' : `id${rows}`;

@@ -6,7 +6,7 @@
  */
 export type * from './types.ts';
 export type { AddressParams, ParamSchemas } from './addresses.ts';
-export { Action, Named, Raw, action, card, field, fromJson, group, image, link, list, sidebar, part, raw, talk, toJson, value, write, type ActionFields, type LinkFields, type Built, type BuiltGroup, type BuiltObject, type Words } from './build.ts';
+export { Action, Named, NodeWith, action, card, data, field, fromJson, group, image, link, list, sidebar, part, talk, toJson, value, write, type ActionFields, type LinkFields, type Built, type BuiltGroup, type BuiltObject, type Words } from './build.ts';
 export { libretto, type Libretto, type LibrettoOptions } from './libretto.ts';
 export { Scene, busy, refused, scene, type ActionTools, type Handler, type Node, type Protocol, type SceneOf, type SceneOptions, type SceneTypes, type Tree, type Types, withTypes } from './scenes.ts';
 export { Refused, toObjects, type Live, type Objects } from './objects.ts';

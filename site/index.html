@@ -38,60 +38,48 @@
     <div class="block">
       <div class="label"><span>The order at /orders/42, as every reader sees it</span><span>JSON</span></div>
 <pre>{
-  <span class="k">"order"</span>: {
-    <span class="m">"$": "group"</span>,
-    <span class="k">"title"</span>: <span class="s">"Order 42"</span>,
-    <span class="k">"members"</span>: {
-      <span class="k">"number"</span>: 42,
-      <span class="k">"status"</span>: <span class="s">"paid"</span>,
-      <span class="k">"total"</span>: <span class="s">"38.00 EUR"</span>
-    }
-  },
-  <span class="k">"customer"</span>: {
-    <span class="m">"$": "link"</span>,
-    <span class="k">"to"</span>: <span class="s">"/customers/7"</span>,
-    <span class="k">"title"</span>: <span class="s">"A. Reader"</span>
-  },
-  <span class="k">"items"</span>: [
-    {
-      <span class="k">"id"</span>: <span class="s">"a1"</span>,
-      <span class="k">"name"</span>: <span class="s">"Tea, 250 g"</span>,
-      <span class="k">"quantity"</span>: 2,
-      <span class="k">"remove"</span>: {
-        <span class="m">"$": "action"</span>,
-        <span class="k">"description"</span>: <span class="s">"Takes this item out."</span>
+  <span class="m">"$": "group"</span>,
+  <span class="k">"members"</span>: {
+    <span class="k">"order"</span>: {
+      <span class="m">"$": "group"</span>,
+      <span class="k">"title"</span>: <span class="s">"Order 42"</span>,
+      <span class="k">"members"</span>: {
+        <span class="k">"number"</span>: { <span class="m">"$": "value"</span>, <span class="k">"value"</span>: 42 },
+        <span class="k">"status"</span>: { <span class="m">"$": "value"</span>, <span class="k">"value"</span>: <span class="s">"paid"</span> },
+        <span class="k">"total"</span>: { <span class="m">"$": "value"</span>, <span class="k">"value"</span>: <span class="s">"38.00 EUR"</span> }
       }
     },
-    {
-      <span class="k">"id"</span>: <span class="s">"b7"</span>,
-      <span class="k">"name"</span>: <span class="s">"Teapot"</span>,
-      <span class="k">"quantity"</span>: 1,
-      <span class="k">"remove"</span>: {
-        <span class="m">"$": "action"</span>,
-        <span class="k">"description"</span>: <span class="s">"Takes this item out."</span>
-      }
-    }
-  ],
-  <span class="k">"add"</span>: {
-    <span class="m">"$": "action"</span>,
-    <span class="k">"title"</span>: <span class="s">"Add an item"</span>,
-    <span class="k">"input"</span>: {
-      <span class="k">"type"</span>: <span class="s">"object"</span>,
-      <span class="k">"properties"</span>: {
-        <span class="k">"name"</span>: {
-          <span class="k">"type"</span>: <span class="s">"string"</span>
+    <span class="k">"customer"</span>: {
+      <span class="m">"$": "link"</span>,
+      <span class="k">"to"</span>: <span class="s">"/customers/7"</span>,
+      <span class="k">"title"</span>: <span class="s">"A. Reader"</span>
+    },
+    <span class="k">"items"</span>: {
+      <span class="m">"$": "list"</span>,
+      <span class="k">"items"</span>: [
+        {
+          <span class="m">"$": "group"</span>,
+          <span class="k">"id"</span>: <span class="s">"b7"</span>,
+          <span class="k">"members"</span>: {
+            <span class="k">"name"</span>: { <span class="m">"$": "value"</span>, <span class="k">"value"</span>: <span class="s">"Teapot"</span> },
+            <span class="k">"quantity"</span>: { <span class="m">"$": "value"</span>, <span class="k">"value"</span>: 1 },
+            <span class="k">"remove"</span>: {
+              <span class="m">"$": "action"</span>,
+              <span class="k">"description"</span>: <span class="s">"Takes this item out."</span>
+            }
+          }
         }
-      }
+      ]
+    },
+    <span class="k">"pay"</span>: {
+      <span class="m">"$": "action"</span>,
+      <span class="k">"description"</span>: <span class="s">"Pays for the order."</span>,
+      <span class="k">"off"</span>: <span class="s">"The order is already paid."</span>
     }
-  },
-  <span class="k">"pay"</span>: {
-    <span class="m">"$": "action"</span>,
-    <span class="k">"description"</span>: <span class="s">"Pays for the order."</span>,
-    <span class="k">"off"</span>: <span class="s">"The order is already paid."</span>
   }
 }</pre>
     </div>
-    <p>State and actions in one tree, in the app's own order. An action sits where it belongs. <code>pay</code> is there, and says why it cannot be done now.</p>
+    <p>State and actions in one tree, in the app's own order, every node in one form whatever it says. An action sits where it belongs. <code>pay</code> is there, and says why it cannot be done now.</p>
   </div></div>
 </section>
 
@@ -228,8 +216,8 @@
   <div class="prose">
     <div class="kicker">4 · How it works</div>
     <h2>One tree, followed as it changes</h2>
-    <p><strong>A scene is one tree.</strong> Its nodes are what JSON has, plus actions, each with its words, its arguments as a JSON Schema, and <code>off</code> where it cannot be done now, and a few named parts that mean the same in every app: a talk, a card, a field, an image, a link, a sidebar, and a value, a group or a list with words of its own (<a href="spec.html#3-the-data-model">spec 3</a>, <a href="spec.html#37-a-parts-words">3.7</a>).</p>
-    <p><strong>An action is named by its path,</strong> a row by its <code>id</code>: removing the teapot is <code>["items", "b7", "remove"]</code>. A refusal says why, in the app's words, with a code every reader understands (<a href="spec.html#36-paths">3.6</a>, <a href="spec.html#63-refusals">6.3</a>).</p>
+    <p><strong>A scene is one tree.</strong> Its nodes are values, groups and lists, each in one form with its own title and description; actions, each with its words, its arguments as a JSON Schema, and <code>off</code> where it cannot be done now; and a few named parts that mean the same in every app: a talk, a card, a field, an image, a link, a sidebar and data (<a href="spec.html#3-the-data-model">spec 3</a>).</p>
+    <p><strong>An action is named by its path,</strong> a row by its <code>id</code>: removing the teapot is <code>["items", "b7", "remove"]</code>, never through <code>members</code> or <code>items</code>, and a field the protocol defines is named with <code>$</code>, as <code>["order", "total", "$value"]</code>. A refusal says why, in the app's words, with a code every reader understands (<a href="spec.html#38-paths">3.8</a>, <a href="spec.html#63-refusals">6.3</a>).</p>
     <p><strong>A reader follows a scene by versions and small differences.</strong> It names the version it holds and is answered with what changed: <code>set</code>, <code>remove</code>, <code>insert</code>, <code>append</code>, <code>move</code>. A reply being written grows by <code>append</code>, a word at a time. A read can wait for a change, or wait until the scene is no longer <code>busy</code> (<a href="spec.html#5-versions-and-differences">5</a>, <a href="spec.html#61-read">6.1</a>, <a href="spec.html#64-more-is-coming">6.4</a>).</p>
     <p><strong>An app never writes a difference.</strong> It says what a scene is now, as a whole tree; the version is made from the tree's content and the difference by comparing two trees. A server keeps nothing for a reader but a cache, so it works over a stateless transport.</p>
     <p><strong>A check</strong> asks what an act would be answered, and does nothing, so a form can say what is wrong while it is filled (<a href="spec.html#65-check">6.5</a>).</p>
@@ -254,7 +242,7 @@
       <span class="k">"remove"</span>: true
     },
     {
-      <span class="k">"path"</span>: [<span class="s">"order"</span>, <span class="s">"members"</span>, <span class="s">"total"</span>],
+      <span class="k">"path"</span>: [<span class="s">"order"</span>, <span class="s">"total"</span>, <span class="s">"$value"</span>],
       <span class="k">"set"</span>: <span class="s">"19.00 EUR"</span>
     }
   ]
@@ -264,7 +252,7 @@
       <div class="label"><span>A reply arriving, and finishing</span><span>difference</span></div>
 <pre>[
   {
-    <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"lines"</span>],
+    <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"$lines"</span>],
     <span class="k">"insert"</span>: [
       {
         <span class="k">"id"</span>: <span class="s">"l2"</span>,
@@ -276,15 +264,15 @@
     ]
   },
   {
-    <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"lines"</span>, <span class="s">"l2"</span>, <span class="s">"text"</span>],
+    <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"$lines"</span>, <span class="s">"l2"</span>, <span class="s">"$text"</span>],
     <span class="k">"append"</span>: <span class="s">" on the next working day."</span>
   },
   {
-    <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"lines"</span>, <span class="s">"l2"</span>, <span class="s">"status"</span>],
+    <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"$lines"</span>, <span class="s">"l2"</span>, <span class="s">"$status"</span>],
     <span class="k">"set"</span>: <span class="s">"said"</span>
   },
   {
-    <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"say"</span>, <span class="s">"off"</span>],
+    <span class="k">"path"</span>: [<span class="s">"desk"</span>, <span class="s">"$say"</span>, <span class="s">"$off"</span>],
     <span class="k">"remove"</span>: true
   }
 ]</pre>

@@ -14,7 +14,8 @@
  * is still refused; a read is answered whole, or held with `wait` until the scene changes.
  */
 import { addressOf, addressSteps, isTemplate, queryNamesOf, queryParamsAt, routesOf, splitAddress, schemasOf, type AddressParams, type ParamSchemas, type SceneAddress } from './addresses.ts';
-import { Action, Named, Raw, actionAt, link, toJson, type Built, type BuiltGroup } from './build.ts';
+import { NODE_MEMBERS, fieldsOf } from './apply.ts';
+import { Action, Named, NodeWith, Raw, actionAt, link, toJson, type Built, type BuiltGroup } from './build.ts';
 import { check } from './check.ts';
 import { fits } from './arguments.ts';
 import type { ActAnswer, ActRequest, Change, CheckAnswer, CheckRequest, Issues, Json, JsonGroup, Path, ReadAnswer, ReadRequest } from './types.ts';
@@ -150,9 +151,23 @@ function long(node: Node | undefined, key: string, inputs: Inputs): Built | unde
   }
   if (node === null || typeof node !== 'object' || node instanceof Raw) return node as Built | undefined;
   if (Array.isArray(node)) return node.map(each => long(each, `${key}[]`, inputs) as Built);
-  if (node instanceof Named) return new Named(node.name, long(node.members as Tree, key, inputs) as BuiltGroup);
+  if (node instanceof NodeWith) return node.kind === 'value' ? node : new NodeWith(node.kind, long(node.held as Node, key, inputs) as Built, node.words);
+  const under = (step: string): string => key === '' ? step : `${key}.${step}`;
+  if (node instanceof Named) {
+    // A part's own members that hold nodes are keyed with `$`, as the shape keys them; those that hold data stay as they are.
+    const own = fieldsOf(node.name);
+    const holding = (own === undefined ? undefined : NODE_MEMBERS[node.name]) ?? {};
+    const members: { [key: string]: Built | undefined } = {};
+    for (const name of Object.keys(node.members)) {
+      const member = node.members[name] as Node | undefined;
+      if (own === undefined || !own.includes(name)) members[name] = long(member, under(name), inputs);
+      else if (holding[name] !== undefined) members[name] = long(member, under(`$${name}`), inputs);
+      else members[name] = member as Built | undefined;
+    }
+    return new Named(node.name, members);
+  }
   const group: { [key: string]: Built | undefined } = {};
-  for (const name of Object.keys(node)) group[name] = long((node as Tree)[name], key === '' ? name : `${key}.${name}`, inputs);
+  for (const name of Object.keys(node)) group[name] = long((node as Tree)[name], under(name), inputs);
   return group;
 }
 

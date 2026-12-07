@@ -1,28 +1,27 @@
-import { get, isList, isObject, keysOf } from './json.ts';
+import { markOf } from './apply.ts';
+import { isList, isObject } from './json.ts';
+import { children } from './path.ts';
 import { linkLabel } from './presenter.ts';
-import type { Json, JsonGroup, JsonList, Path, Step } from './types.ts';
+import type { Json, JsonGroup, Path } from './types.ts';
 
 export type Talk = { key: string; title: string; path: Path; node: JsonGroup };
 
-export function directTalks(group: JsonGroup | JsonList, path: Path): Talk[] {
+/** The talks a node holds directly: among a group's members, a list's items, or a part's members. */
+export function directTalks(node: Json, path: Path): Talk[] {
   const talks: Talk[] = [];
-  const add = (node: Json, step: Step) => {
-    if (!isObject(node) || node.$ !== 'talk') return;
-    const key = String(step);
-    talks.push({ key, title: typeof node.title === 'string' ? node.title : linkLabel(key), path: [...path, step], node });
-  };
-  if (isList(group)) group.forEach((node, index) => add(node, isObject(node) && typeof node.id === 'string' ? node.id : index));
-  else for (const key of keysOf(group)) add(get(group, key)!, key);
+  for (const [step, child] of children(node)) {
+    if (markOf(child) !== 'talk') continue;
+    const key = String(step).replace(/^\$/, '');
+    const talk = child as JsonGroup;
+    talks.push({ key, title: typeof talk.title === 'string' ? talk.title : linkLabel(key), path: [...path, step], node: talk });
+  }
   return talks;
 }
 
+/** Every talk in a tree, with its path, those a node holds before those deeper down. */
 export function talksIn(node: Json, path: Path = []): Talk[] {
-  if (!isList(node) && (!isObject(node) || node.$ === 'action')) return [];
   const talks = directTalks(node, path);
-  if (isList(node)) node.forEach((child, i) => {
-    talks.push(...talksIn(child, [...path, isObject(child) && typeof child.id === 'string' ? child.id : i]));
-  });
-  else for (const key of keysOf(node)) talks.push(...talksIn(get(node, key)!, [...path, key]));
+  for (const [step, child] of children(node)) talks.push(...talksIn(child, [...path, step]));
   return talks;
 }
 

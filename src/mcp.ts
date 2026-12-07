@@ -13,8 +13,8 @@
  * seat, by the option `asking`, wherever the client can be asked.
  */
 import { isTemplate } from './addresses.ts';
-import { MARK, memberOf } from './apply.ts';
-import { actionAt, at } from './path.ts';
+import { memberOf } from './apply.ts';
+import { actionAt, at, children } from './path.ts';
 import type { Protocol } from './scenes.ts';
 import type { ActAnswer, CheckAnswer, Json, JsonGroup, Path, ReadAnswer } from './types.ts';
 
@@ -153,7 +153,7 @@ export function mcpBinding<Seat>(server: Pick<Protocol<Seat>, 'read' | 'act' | '
   const instructions = [
     options.instructions,
     `This app is read and used as scenes. Call "read" with a concrete address${first === undefined ? '' : `, first ${JSON.stringify(first)},`} to get the scene there as one JSON tree: what is so, and what can be done.`,
-    'In a tree, an object with "$": "action" is something you can do. Its name is its path, and you do it with "act" (or "destroy" where its "effect" is "destroy"). An action with "off" cannot be done now, and "off" says why. An object with "$": "link" leads to another scene: read its "to".',
+    'Every node of a tree is an object whose "$" says what it is: a "value" holds its "value", a "group" its "members" by key, a "list" its "items", each with an optional "title" and "description". An object with "$": "action" is something you can do. Its name is its path: the keys down to it, a row named by its "id", never "members" or "items", and a member a part such as a talk defines named with "$" in front, as ["desk", "$say"]. You do it with "act" (or "destroy" where its "effect" is "destroy"). An action with "off" cannot be done now, and "off" says why. An object with "$": "link" leads to another scene: read its "to".',
     'Every answer names a "version". Give it back as "since" on the next read of that address, or as "at" on an act, to get only what changed.',
   ].filter(line => line !== undefined).join('\n\n');
 
@@ -239,12 +239,9 @@ export function mcpBinding<Seat>(server: Pick<Protocol<Seat>, 'read' | 'act' | '
 
   /** The sizes of what a node holds, for a model that has to choose a part to read. */
   const sizes = (node: Json, part: Path): string => {
-    if (!isObject(node) || memberOf(node, MARK) === 'action') return '';
     const said: string[] = [];
-    for (const name of Object.keys(node)) {
-      if (name === MARK) continue;
-      const key = name.charCodeAt(0) === 36 ? name.slice(1) : name;
-      said.push(`${JSON.stringify([...part, key])} (${JSON.stringify(node[name]).length} characters)`);
+    for (const [step, child] of children(node)) {
+      said.push(`${JSON.stringify([...part, step])} (${JSON.stringify(child).length} characters)`);
       if (said.length === 20) break;
     }
     return said.join(', ');

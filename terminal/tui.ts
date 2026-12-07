@@ -1,5 +1,6 @@
-import { get, isList, isObject, jsonValueKey, keysOf, same } from '../src/json.ts';
-import { argumentsOf, currentSidebarRow, mainConversation, sidebarAction, linkLabel, unworded } from '../src/presenter.ts';
+import { get, isList, isObject, itemsOf, jsonValueKey, keysOf, markOf, membersOf, same } from '../src/json.ts';
+import { NODE_MEMBERS, fieldsOf as ownMembersOf } from '../src/apply.ts';
+import { argumentsOf, currentSidebarRow, mainConversation, sidebarAction, linkLabel, valueOf as heldBy, wordsOf } from '../src/presenter.ts';
 import type { Json, JsonGroup, Path } from '../src/types.ts';
 import type { SessionApp } from './session.ts';
 import type { Talk } from '../src/talks.ts';
@@ -81,10 +82,12 @@ export const tuiPresenter: TuiPresenter = {
     const { path, label, depth, rows } = at;
     const pad = '  '.repeat(depth);
       const extras: Row[] = [];
+      // Its cards by their `id`, then the app's own members; its `say` is the composer (spec 7.1, 3.8).
+      if (isList(node.cards)) at.visit(extras, node.cards, [...path, '$cards'], 'cards', 0);
       for (const key of keysOf(node)) {
-        if (!['id', 'title', 'lines', 'open', 'say', 'error', 'multiline'].includes(key)) at.visit(extras, get(node, key)!, [...path, key], key, 0);
+        if (!['id', 'title', 'description', 'lines', 'open', 'say', 'cards', 'error', 'multiline'].includes(key)) at.visit(extras, get(node, key)!, [...path, key], key, 0);
       }
-      const composer: Control = { path: [...path, 'say'], node: isObject(node.say) ? node.say : {}, label: 'Message', indent: '', fields: [] };
+      const composer: Control = { path: [...path, '$say'], node: isObject(node.say) ? node.say : {}, label: 'Message', indent: '', fields: [] };
       const pane = at.paneFor(path);
       if (isObject(node.say)) {
         const fields = at.fieldsFor(node.say, composer.path);
@@ -107,12 +110,14 @@ export const tuiPresenter: TuiPresenter = {
     if (!isList(node) && !isObject(node)) return (tuiPresenter.value as TuiRenderer)(node, at);
     const { path, label, depth, rows } = at;
     const pad = '  '.repeat(depth);
+    const mark = markOf(node);
+    const listed = isList(node) || mark === 'list';
       if (path.length) {
-        const folded = at.foldedAt(path, isList(node) ? 'lists' : 'groups');
+        const folded = at.foldedAt(path, listed ? 'lists' : 'groups');
         rows.push({ text: (folded ? '▸ ' : '▾ ') + label, control: { path, node: {}, label, indent: pad, fields: [], folded } });
         if (folded) return;
       }
-      const conversation = isObject(node) ? mainConversation(node) : undefined;
+      const conversation = mark === 'group' ? mainConversation(node as JsonGroup) : undefined;
       let main = rows;
       const members: Row[] = [];
       const visitMember = (child: Json, step: string | number) => {
@@ -127,13 +132,24 @@ export const tuiPresenter: TuiPresenter = {
             if (item) at.visit(members, item.node, [...childPath, item.id], item.id, depth);
             return;
           }
-          if (members.length && (!path.length || isList(node))) members.push({ text: '' });
-          at.visit(members, child, childPath, String(step), depth + Number(!!label || isList(node)));
+          if (members.length && (!path.length || listed)) members.push({ text: '' });
+          at.visit(members, child, childPath, String(step).replace(/^\$/, ''), depth + Number(!!label || listed));
         }
       };
-      if (isList(node)) node.forEach((item, index) => visitMember(item, isObject(item) && typeof item.id === 'string' ? item.id : index));
-      // A field's own words are its label, not members to show (spec 7.3).
-      else for (const key of keysOf(node)) if (node.$ !== 'field' || (key !== 'title' && key !== 'description')) visitMember(get(node, key)!, key);
+      if (listed) (isList(node) ? node : itemsOf(node)).forEach((item, index) => visitMember(item, isObject(item) && typeof item.id === 'string' ? item.id : index));
+      else if (mark === 'group') for (const [key, member] of Object.entries(membersOf(node))) visitMember(member, key);
+      else {
+        // A named part drawn as a group: its own members that hold nodes, its own data but its words, then the app's.
+        const object = node as JsonGroup;
+        const own = mark === undefined ? undefined : ownMembersOf(mark);
+        const holding = (own === undefined || mark === undefined ? undefined : NODE_MEMBERS[mark]) ?? {};
+        for (const key of keysOf(object)) {
+          const member = get(object, key)!;
+          if (own === undefined || !own.includes(key)) visitMember(member, key);
+          else if (holding[key] !== undefined) visitMember(member, `$${key}`);
+          else if (!['id', 'title', 'description'].includes(key)) visitMember({ $: 'value', value: member }, `$${key}`);
+        }
+      }
       main.push(...members);
   },
 
@@ -142,7 +158,7 @@ export const tuiPresenter: TuiPresenter = {
   value: (node, at) => {
     const { path, label, depth, rows } = at;
     const pad = '  '.repeat(depth);
-    rows.push({ path, tone: 'label', styledLength: 2 + Array.from(pad + label).length, text: pad + label + '  ' + display(node) });
+    rows.push({ path, tone: 'label', styledLength: 2 + Array.from(pad + label).length, text: pad + label + '  ' + display(markOf(node) === 'value' ? heldBy(node) : node) });
   },
 };
 
@@ -151,12 +167,13 @@ function rowsOf(tree: JsonGroup, presenter: TuiPresenter, fieldsFor: (node: Json
   const rows: Row[] = [];
   function sidebarOf(child: JsonGroup, path: Path, label: string): Sidebar {
     const content: Row[] = [];
-    // What a sidebar holds may have words of its own (spec 7.7): it is drawn as what it holds, through the part.
-    const { node: value, step, words } = unworded(get(child, 'value') ?? null);
-    const valuePath = step === undefined ? [...path, 'value'] : [...path, 'value', step];
-    if (words?.title !== undefined) content.push({ path: valuePath, tone: 'heading', text: words.title });
-    if (isList(value)) {
-      const items = value.map((item, index) => {
+    // What a sidebar holds is a node, its own `value`; its own title heads the region (spec 3.7, 7.6).
+    const value = get(child, 'value') ?? null;
+    const words = wordsOf(value);
+    const valuePath = [...path, '$value'];
+    if (words.title !== undefined) content.push({ path: valuePath, tone: 'heading', text: words.title });
+    if (markOf(value) === 'list') {
+      const items = itemsOf(value).map((item, index) => {
         const itemStep = isObject(item) && typeof item.id === 'string' ? item.id : index;
         const lines: Row[] = [];
         const path = [...valuePath, itemStep];
@@ -168,22 +185,20 @@ function rowsOf(tree: JsonGroup, presenter: TuiPresenter, fieldsFor: (node: Json
       });
       if (child.beside === true) content.push(...items.flat());
       else content.push({ text: '', across: items });
-    } else visit(content, value, valuePath, words?.title ?? label, 0);
+    } else visit(content, value, valuePath, words.title ?? label, 0);
     for (const key of keysOf(child)) {
       if (!['value', 'beside', 'after', 'narrow', 'current'].includes(key)) visit(content, get(child, key)!, [...path, key], key, 0);
     }
     return { narrow: child.narrow === true, beside: child.beside === true, after: child.after === true, content, main: [] };
   }
-  function visit(rows: Row[], given: Json, path: Path, named: string, depth: number): void {
-    // A value, a group or a list with words is drawn as what it holds, through the part, under its title (spec 7.7).
-    const own = unworded(given);
-    if (own.step !== undefined) return visit(rows, own.node, [...path, own.step], own.words?.title ?? named, depth);
-    const node = given;
-    // A field is labelled by its own title (spec 7.3).
-    const label = isObject(node) && node.$ === 'field' && typeof node.title === 'string' ? node.title : named;
-    const part = isObject(node) && typeof node.$ === 'string' ? node.$ : undefined;
-    const kind = isList(node) ? 'list' : isObject(node) ? 'group' : 'value';
-    const renderer = (part === undefined ? undefined : presenter[part]) ?? presenter[kind] as TuiRenderer;
+  function visit(rows: Row[], node: Json, path: Path, named: string, depth: number): void {
+    // A value, a group, a list, data and a field are labelled by their own title, or their key (spec 3.7).
+    const mark = markOf(node);
+    const title = wordsOf(node).title;
+    const label = (mark === 'value' || mark === 'group' || mark === 'list' || mark === 'data' || mark === 'field') && title !== undefined ? title : named;
+    // A node is drawn by its kind or its part's name, a part this presenter does not know as a group; data as a value.
+    const kind = isList(node) ? 'list' : mark === undefined ? 'value' : mark;
+    const renderer = presenter[kind] ?? presenter.group as TuiRenderer;
     renderer(node, { path, label, depth, rows, visit, sidebar: sidebarOf, fieldsFor, paneFor, foldedAt });
   }
   visit(rows, tree, [], '', 0);

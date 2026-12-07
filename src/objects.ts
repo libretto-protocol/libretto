@@ -18,9 +18,8 @@
  * and the last to give it up stops its watch. Contexts are the same where their JSON is, or, where a context has no
  * JSON, where they are one value.
  */
-import { MARK } from './apply.ts';
-import { isList, isObject, partName } from './json.ts';
-import { unworded } from './presenter.ts';
+import { MARK, isOwnMember, markOf } from './apply.ts';
+import { isList, isObject, itemsOf, membersOf } from './json.ts';
 import { addressOf, type AddressParams } from './addresses.ts';
 import type { Protocol } from './scenes.ts';
 import type { ActAnswer, CheckAnswer, Json, JsonGroup, Path, ReadAnswer } from './types.ts';
@@ -46,12 +45,17 @@ export type LiveScene = Live & Own;
 /** An open scene's own members beside its tree. A member's name starts with a letter, so none is called so. */
 type Own = { readonly $version: string; $subscribe(callback: () => void): () => void; $close(): void };
 
-/** What a node of a tree is, for a live object. */
+/**
+ * What a node of a tree is, for a live object: a value, data or anything that is no node is a value; a group and a
+ * named part are objects; a list, or a part's own list, is an array.
+ */
 const kindOf = (node: Json): 'value' | 'list' | 'group' | 'action' | 'link' => {
   if (isList(node)) return 'list';
-  if (!isObject(node)) return 'value';
-  if (node[MARK] === 'action') return 'action';
-  return partName(node) === 'link' && typeof node.to === 'string' && node.to.startsWith('/') ? 'link' : 'group';
+  const mark = markOf(node);
+  if (mark === undefined || mark === 'value' || mark === 'data') return 'value';
+  if (mark === 'list') return 'list';
+  if (mark === 'action') return 'action';
+  return mark === 'link' && typeof (node as JsonGroup).to === 'string' && ((node as JsonGroup).to as string).startsWith('/') ? 'link' : 'group';
 };
 
 /** A row's step in a path: its `id`, or its place where it has none. */
@@ -102,14 +106,12 @@ async function live<Context>(opener: Opener<Context>, context: Context, address:
   };
 
   /**
-   * A node as live: a value as it is, an action or a link as a function, a group or a list as a new object. A value,
-   * a group or a list with words is what it holds; its actions keep their paths, through the part.
+   * A node as live: a value as what it holds, an action or a link as a function, a group, a list or a named part as a
+   * new object. Data is as it is.
    */
   const fresh = (node: Json, path: Path): unknown => {
-    const own = unworded(node);
-    if (own.step !== undefined) return fresh(own.node, [...path, own.step]);
     const kind = kindOf(node);
-    if (kind === 'value') return node;
+    if (kind === 'value') return markOf(node) === 'value' || markOf(node) === 'data' ? (node as JsonGroup).value ?? null : node;
     if (kind === 'action') {
       const take = (input?: JsonGroup): Promise<ActAnswer> => act(path, input);
       // `check` says whether the action would be taken with these arguments, and does nothing.
@@ -127,8 +129,6 @@ async function live<Context>(opener: Opener<Context>, context: Context, address:
 
   /** What `node` is at `path` as live, reusing `kept` where it is the same kind: an object updated, a function as it is. */
   const into = (kept: unknown, node: Json, path: Path): unknown => {
-    const own = unworded(node);
-    if (own.step !== undefined) return into(kept, own.node, [...path, own.step]);
     const kind = kindOf(node);
     if ((kind === 'action' || kind === 'link') && typeof kept === 'function') {
       const current = methods.get(kept);
@@ -144,18 +144,28 @@ async function live<Context>(opener: Opener<Context>, context: Context, address:
     return fresh(node, path);
   };
 
-  /** Brings a live group or list up to date with `node`, in place. */
+  /**
+   * Brings a live group, list or named part up to date with `node`, in place. A part's own members are named with `$`
+   * in a path (spec 3.8), and those that hold data are as they are.
+   */
   function update(was: unknown, node: Json, path: Path): void {
     if (Array.isArray(was)) {
+      const items = markOf(node) === 'list' ? itemsOf(node) : node as Json[];
       const byStep = new Map(was.map((item, index) => [stepOf(item, index), item]));
-      const now = (node as Json[]).map((item, index) => into(byStep.get(stepOf(item, index)), item, [...path, stepOf(item, index)]));
+      const now = items.map((item, index) => into(byStep.get(stepOf(item, index)), item, [...path, stepOf(item, index)]));
       was.splice(0, was.length, ...now);
       return;
     }
     const group = was as Group;
-    const members = node as JsonGroup;
+    const mark = markOf(node);
+    const members = mark === 'group' ? membersOf(node) : node as JsonGroup;
     for (const key of Object.keys(group)) if (!Object.prototype.hasOwnProperty.call(members, key)) delete group[key];
-    for (const key of Object.keys(members)) if (key !== MARK) group[key] = into(group[key], members[key] as Json, [...path, key]);
+    for (const key of Object.keys(members)) {
+      if (key === MARK) continue;
+      const member = members[key] as Json;
+      const own = mark !== 'group' && isOwnMember(mark, key);
+      group[key] = own && markOf(member) === undefined && !isList(member) ? member : into(group[key], member, [...path, own ? `$${key}` : key]);
+    }
   }
 
   version = answer.version;

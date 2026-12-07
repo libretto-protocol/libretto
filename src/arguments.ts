@@ -2,7 +2,7 @@
  * Checking an action's arguments against its `input` (spec 6.2), in plain code: nothing is compiled, and no code is
  * made while it runs.
  *
- * It checks the schemas of the list in spec 3.4 and what follows from them at no cost: `type`, `properties`,
+ * It checks the schemas of the list in spec 3.5 and what follows from them at no cost: `type`, `properties`,
  * `required`, `additionalProperties`, `minLength`, `maxLength`, the formats `date`, `date-time`, `email` and `uri`,
  * `minimum`, `maximum`, `enum`, `const`, `oneOf` and `anyOf` of choices given by `const`, and `items`, `uniqueItems`, `minItems`
  * and `maxItems`. It is not a JSON Schema validator. `covers` says whether a schema uses nothing else, and for one

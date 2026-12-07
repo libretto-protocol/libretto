@@ -13,10 +13,10 @@
  *     await session.start()
  *     await session.handle('/increment 2')
  */
-import { get, isObject, keysOf, kindOf, partName } from '../src/json.ts';
+import { get, isObject, keysOf, kindOf, markOf, membersOf, partName } from '../src/json.ts';
 import { at } from '../src/path.ts';
 import { linesOf, talksIn, type Talk } from '../src/talks.ts';
-import { linkLabel, unworded } from '../src/presenter.ts';
+import { linkLabel, wordsOf } from '../src/presenter.ts';
 import type { Protocol } from '../src/scenes.ts';
 import { wholeAnswers } from '../src/whole.ts';
 import type { ActAnswer, Json, JsonGroup, Path, ReadAnswer } from '../src/types.ts';
@@ -120,9 +120,9 @@ export class Session<Context> {
   private page(tree: JsonGroup, style: Style): string[] {
     const { presenter } = this.look;
     const rendererOf = (node: Json | undefined): CliRenderer => {
-      const part = isObject(node) ? partName(node) : undefined;
+      const part = partName(node);
       if (part !== undefined) return presenter[part] ?? presenter.group as CliRenderer;
-      const kind = node === undefined ? 'value' : kindOf(node);
+      const kind = kindOf(node);
       return presenter[kind === 'list' || kind === 'group' || kind === 'action' ? kind : 'value'] as CliRenderer;
     };
     const presented = (key: string, node: Json | undefined, at: Path): TerminalPresented => ({
@@ -135,11 +135,11 @@ export class Session<Context> {
       typed: where => typedOf(tree, where),
       draw: (name, inner, where) => drawn(name, inner, where),
     });
-    // A value, a group or a list with words is drawn as what it holds, through the part, under its title (spec 7.7).
+    // A value, a group, a list and data are labelled by their own title, or their key (spec 3.7).
     const drawn = (name: string, inner: Json | undefined, where: Path): string[] => {
-      const own = inner === undefined ? undefined : unworded(inner);
-      return own?.step === undefined ? rendererOf(inner)(presented(name, inner, where))
-        : drawn(own.words?.title ?? name, own.node, [...where, own.step]);
+      const mark = markOf(inner);
+      const label = mark === 'value' || mark === 'group' || mark === 'list' || mark === 'data' ? wordsOf(inner).title ?? name : name;
+      return rendererOf(inner)(presented(label, inner, where));
     };
     if (this.focused) {
       const { title, path, node } = this.focused;
@@ -149,7 +149,8 @@ export class Session<Context> {
     // A scene is its members a blank line apart, unless it is drawn its own way.
     const own = this.look.scenes?.[this.address];
     if (own !== undefined) return own(presented('', tree, []));
-    const blocks = keysOf(tree).map(name => drawn(name, get(tree, name), [name]));
+    const members = membersOf(tree);
+    const blocks = keysOf(members).map(name => drawn(name, get(members, name), [name]));
     return blocks.flatMap((block, index) => index === 0 ? block : ['', ...block]);
   }
 
@@ -259,9 +260,9 @@ export class Session<Context> {
       if (Object.keys(properties).some(name => name !== 'line')) {
         const parsed = ask('/say ' + line, { say });
         if ('problem' in parsed) return this.edges.say(parsed.problem);
-        if ('act' in parsed) return this.act([...this.focused.path, 'say'], parsed.input, say.effect === 'destroy');
+        if ('act' in parsed) return this.act([...this.focused.path, '$say'], parsed.input, say.effect === 'destroy');
       }
-      return this.act([...this.focused.path, 'say'], { line }, say.effect === 'destroy');
+      return this.act([...this.focused.path, '$say'], { line }, say.effect === 'destroy');
     }
     if ('say' in asked) return this.edges.say(this.style('refusal', 'A line here starts with / for a command or : for the terminal. :help lists them.'));
     if ('open' in asked) return this.open(asked.open);

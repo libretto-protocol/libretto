@@ -44,7 +44,7 @@ Submitting a talk's `say` form clears its message and redirects to a GET with th
 
 ## Presenters
 
-Nothing is drawn without a presenter, and `html()` is always given one by name. `htmlPresenter` has a renderer for each kind (`value`, `group`, `list`, `action`, `link`) and named part (`talk`, `card`, `field`, `image`, `sidebar`). A renderer takes the node and `at`: its `path` and `key`, `draw(child, path)` to draw a child as the presenter does, `form(action, path)` for an action's working form, `list`, `href`, `words` and the scene's tree. A `value`, `group` or `list` part (spec 7.7) is drawn by the renderer of what it holds, at the path through it, with its words in `words`, and its parent labels it by its title. To draw one kind or part another way, spread it and replace that renderer:
+Nothing is drawn without a presenter, and `html()` is always given one by name. `htmlPresenter` has a renderer for each kind (`value`, `group`, `list`, `action`, `link`) and named part (`talk`, `card`, `field`, `image`, `sidebar`, `data`). A renderer takes the node and `at`: its `path` and `key`, `draw(child, path)` to draw a child as the presenter does, `form(action, path)` for an action's working form, `list`, `href`, `words` and the scene's tree. `words` holds the node's own title, description and format (spec 3.7), and a group labels each member by its title or its key. To draw one kind or part another way, spread it and replace that renderer:
 
 ```js
 import {html, htmlPresenter} from '@viliai/libretto'

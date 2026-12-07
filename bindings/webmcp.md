@@ -25,7 +25,7 @@ Over the Model Context Protocol a list of tools may not follow one caller's scen
 - An action is a tool: its `title`, its `description`, its `input` as the tool's schema.
 - An action in a row is one tool for its list. The row's `id` is an argument, `_id`, and `_id2`, `_id3` for lists inside it.
 - Where the rows that hold an action differ in its `input` or its `effect`, it has no tool, and is taken with `act`. An empty list's actions have no tool, since no row shows them.
-- A tool's name is the action's keys joined by `.`, which WebMCP allows. A key with any character a name may not have, or a name longer than 128, is written with those characters as `_` and a mark of six characters made from the whole path, the same at every registration. Two actions whose names came out alike are told apart by such a mark.
+- A tool's name is the action's keys joined by `.`, which WebMCP allows, a part's own member taken without its `$` (`desk.value.say`). A key with any character a name may not have, or a name longer than 128, is written with those characters as `_` and a mark of six characters made from the whole path, the same at every registration. Two actions whose names came out alike are told apart by such a mark.
 - An action that is off keeps its tool, and calling it is refused with the action's sentence. So a list of tools does not change each time an action goes off and comes back.
 
 ## 3. A tool's answer

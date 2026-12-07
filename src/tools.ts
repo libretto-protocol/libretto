@@ -7,8 +7,9 @@
  * `input` or its `effect`, no tool is made for it, and it is taken by its path. A tool's name is the action's path
  * without its rows, made to fit the host's rule for names; the path stays the action's true name.
  */
-import { MARK, memberOf } from './apply.ts';
-import { get, isList, isObject, keysOf } from './json.ts';
+import { MARK, markOf, memberOf } from './apply.ts';
+import { get, isList, isObject } from './json.ts';
+import { children } from './path.ts';
 import type { Json, JsonGroup, Path } from './types.ts';
 
 export type ToolOf = {
@@ -35,7 +36,6 @@ export type ToolRule = {
 const rowArgument = (index: number): string => index === 0 ? '_id' : `_id${index + 1}`;
 
 const isAction = (node: Json | undefined): node is JsonGroup => isObject(node) && memberOf(node, MARK) === 'action';
-const isRows = (list: readonly Json[]): boolean => list.length > 0 && list.every(item => isObject(item) && !isAction(item) && typeof get(item, 'id') === 'string');
 
 /** A short mark made from a text, the same each time: six letters and digits. */
 export function mark(text: string): string {
@@ -59,11 +59,6 @@ export function nameOf(keys: readonly string[], rule: ToolRule): string {
 export function toolsOf(tree: JsonGroup, rule: ToolRule, reserved: readonly string[] = []): { readonly tools: ToolOf[]; readonly untooled: string[][] } {
   const found = new Map<string, { keys: string[]; steps: Array<string | null>; action: JsonGroup; alike: boolean; sign: string }>();
   const visit = (node: Json | undefined, keys: string[], steps: Array<string | null>): void => {
-    if (isList(node)) {
-      if (isRows(node)) for (const item of node) visit(item, keys, [...steps, null]);
-      return;
-    }
-    if (!isObject(node)) return;
     if (isAction(node)) {
       const at = keys.join('\u0000');
       const sign = JSON.stringify([get(node, 'input') ?? null, get(node, 'effect') ?? null]);
@@ -72,7 +67,13 @@ export function toolsOf(tree: JsonGroup, rule: ToolRule, reserved: readonly stri
       else if (was.sign !== sign) was.alike = false;
       return;
     }
-    for (const key of keysOf(node)) visit(get(node, key), [...keys, key], [...steps, key]);
+    // A list's rows are one tool, the row's `id` an argument; a list that is no list of rows names no action.
+    const listed = isList(node) || markOf(node) === 'list';
+    for (const [step, child] of children(node)) {
+      if (typeof step !== 'string') continue;
+      if (listed) visit(child, keys, [...steps, null]);
+      else visit(child, [...keys, step.replace(/^\$/, '')], [...steps, step]);
+    }
   };
   visit(tree, [], []);
 

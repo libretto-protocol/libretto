@@ -2,18 +2,18 @@
  * Making a difference (spec 5.2) from two trees of the written form: what turns the first into the second, so that
  * `apply` of it to the first gives the second, every group's order included.
  *
- * A group is compared key by key: a key that went is removed, one that came is set in its place, and one that
- * changed its place is moved. A list of rows is compared by `id`, so a row that came, went or moved is one change
+ * A group's members are compared key by key: a key that went is removed, one that came is set in its place, and one
+ * that changed its place is moved. A list of rows is compared by `id`, so a row that came, went or moved is one change
  * however many rows there are. Any other list is compared by position, and a list that only grew or shrank in one
- * place gets an insert or its removals. A text that grew at its end is an append. An action is compared field by
- * field. Wherever the changes found under a node would be written larger than the node itself, one `set` of the
- * whole node stands in for them.
+ * place gets an insert or its removals. A text that grew at its end is an append. A node's own fields, an action's
+ * among them, are compared field by field, each named with `$` (spec 3.8). Wherever the changes found under a node
+ * would be written larger than the node itself, one `set` of the whole node stands in for them.
  *
  * Sizes are judged in characters of JSON, a string taken as its length with its quotes: an estimate, made without
  * writing anything.
  */
-import { FIELDS, MARK, memberOf, wellFormed } from './apply.ts';
-import { isList, keyOf, namesOf, same } from './json.ts';
+import { FIELDS, MARK, NODE_FIELDS, isOwnMember, markOf, memberOf, wellFormed } from './apply.ts';
+import { isList, isObject, namesOf, same } from './json.ts';
 import type { Change, Json, JsonGroup, JsonList, JsonObject, Step } from './types.ts';
 
 export type DifferenceOptions = {
@@ -65,7 +65,7 @@ function longestRising(values: readonly number[]): Set<number> {
   return stay;
 }
 
-/** Where each row of a list of rows is, by `id` (spec 3.3), or undefined where the list is not one. */
+/** Where each row of a list of rows is, by `id` (spec 3.4), or undefined where the list is not one. */
 function rowsOf(list: JsonList): Map<string, number> | undefined {
   const rows = new Map<string, number>();
   for (let index = 0; index < list.length; index++) {
@@ -133,61 +133,60 @@ export function difference(before: JsonGroup, after: JsonGroup, options: Differe
     return set(b);
   };
 
-  const fields = (a: JsonGroup, b: JsonGroup): number => {
-    const was = namesOf(a);
-    const now = namesOf(b);
+  /** A field's value: a text compared for its growth, anything else whole. */
+  const datum = (a: Json | undefined, b: Json): number => {
+    if (a !== undefined && same(a, b)) return 0;
+    return typeof a === 'string' && typeof b === 'string' ? text(a, b) : set(b);
+  };
+
+  /**
+   * A node's own fields, or a record's members, each named with `$`. Fields this version does not know keep the
+   * order they were written in: those that stay, then those that come. Any other order takes the whole node.
+   */
+  const fields = (a: JsonGroup, b: JsonGroup, known: readonly string[], skip: readonly string[]): number => {
+    const was = namesOf(a).filter(name => name !== MARK && !skip.includes(name));
+    const now = namesOf(b).filter(name => name !== MARK && !skip.includes(name));
     const inA = new Set(was);
     const inB = new Set(now);
-    // Fields this version does not know keep the order they were written in: those that stay, then those that come. Any other order takes the whole action.
-    const unknown = (name: string): boolean => name !== MARK && FIELDS.indexOf(name) < 0;
+    const unknown = (name: string): boolean => !known.includes(name);
     const expected = [...was.filter(name => unknown(name) && inB.has(name)), ...now.filter(name => unknown(name) && !inA.has(name))];
     const others = now.filter(unknown);
     for (let index = 0; index < others.length; index++) if (others[index] !== expected[index]) return set(b);
     let size = 0;
     for (const name of was) {
-      if (name === MARK || inB.has(name)) continue;
-      down(keyOf(name));
+      if (inB.has(name)) continue;
+      down(`$${name}`);
       size += remove();
       up();
     }
     for (const name of now) {
-      if (name === MARK) continue;
-      const value = memberOf(b, name) as Json;
-      const old = memberOf(a, name);
-      if (old !== undefined && same(old, value)) continue;
-      down(keyOf(name));
-      size += set(value);
+      down(`$${name}`);
+      size += datum(memberOf(a, name), memberOf(b, name) as Json);
       up();
     }
     return size;
   };
 
+  /** A group's members, each named by its key. */
   const members = (a: JsonGroup, b: JsonGroup): number => {
-    let was = namesOf(a);
-    let now = namesOf(b);
+    const was = namesOf(a);
+    const now = namesOf(b);
     let alike = was.length === now.length;
     for (let index = 0; alike && index < now.length; index++) alike = was[index] === now[index];
     let size = 0;
     if (alike) {
       for (const name of now) {
-        if (name === MARK) continue;
-        down(keyOf(name));
+        down(name);
         size += walk(a[name] as Json, b[name] as Json);
         up();
       }
       return size;
     }
-    // A named part's mark is the same in both. It is written first, and a tree that has it anywhere else is set whole.
-    if (memberOf(b, MARK) !== undefined) {
-      if (was[0] !== MARK || now[0] !== MARK) return set(b);
-      was = was.slice(1);
-      now = now.slice(1);
-    }
     const inA = new Set(was);
     const inB = new Set(now);
     for (const name of was) {
       if (inB.has(name)) continue;
-      down(keyOf(name));
+      down(name);
       size += remove();
       up();
     }
@@ -205,30 +204,64 @@ export function difference(before: JsonGroup, after: JsonGroup, options: Differe
     while (end > 0 && !inA.has(now[end - 1] as string)) end--;
     for (let index = end; index < now.length; index++) {
       const name = now[index] as string;
-      down(keyOf(name));
+      down(name);
       size += set(memberOf(b, name) as Json);
       up();
     }
     // The rest from the end towards the start, so that the neighbour each goes in front of is already in its place.
-    let next: string | undefined = end < now.length ? keyOf(now[end] as string) : undefined;
+    let next: string | undefined = end < now.length ? now[end] as string : undefined;
     for (let index = end - 1; index >= 0; index--) {
       const name = now[index] as string;
-      const key = keyOf(name);
       if (!inA.has(name)) {
-        down(key);
+        down(name);
         size += set(memberOf(b, name) as Json, next);
         up();
       } else if (!stay.has(index)) {
-        down(key);
+        down(name);
         size += move(next);
         up();
       }
-      next = key;
+      next = name;
     }
     for (const name of now) {
       if (!inA.has(name)) continue;
-      down(keyOf(name));
+      down(name);
       size += walk(memberOf(a, name) as Json, memberOf(b, name) as Json);
+      up();
+    }
+    return size;
+  };
+
+  /**
+   * A named part's members: its own named with `$`, the app's by their keys. Members that keep their order are
+   * compared one by one, and new ones may come at the end; any other change of order takes the whole part.
+   */
+  const part = (a: JsonGroup, b: JsonGroup, mark: string): number => {
+    const was = namesOf(a).filter(name => name !== MARK);
+    const now = namesOf(b).filter(name => name !== MARK);
+    const inA = new Set(was);
+    const inB = new Set(now);
+    const stays = was.filter(name => inB.has(name));
+    const kept = now.filter(name => inA.has(name));
+    for (let index = 0; index < kept.length; index++) if (kept[index] !== stays[index]) return set(b);
+    let end = now.length;
+    while (end > 0 && !inA.has(now[end - 1] as string)) end--;
+    if (end !== kept.length) return set(b);
+    const step = (name: string): string => isOwnMember(mark, name) ? `$${name}` : name;
+    let size = 0;
+    for (const name of was) {
+      if (inB.has(name)) continue;
+      down(step(name));
+      size += remove();
+      up();
+    }
+    for (const name of now) {
+      const old = memberOf(a, name);
+      const value = memberOf(b, name) as Json;
+      down(step(name));
+      // An own member that holds data is compared whole, or for a text's growth; one that holds nodes, as nodes.
+      if (old === undefined) size += set(value);
+      else size += markOf(value) !== undefined || isList(value) ? walk(old, value) : datum(old, value);
       up();
     }
     return size;
@@ -344,9 +377,29 @@ export function difference(before: JsonGroup, after: JsonGroup, options: Differe
     if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return set(b);
     const mark = out.length;
     if (isList(a) || isList(b)) return isList(a) && isList(b) ? settle(b, mark, lists(a, b)) : set(b);
-    const kind = memberOf(a, MARK);
-    if (kind !== memberOf(b, MARK)) return set(b);
-    return settle(b, mark, kind === 'action' ? fields(a, b) : members(a, b));
+    const kind = markOf(a);
+    if (kind !== markOf(b) || memberOf(a, MARK) !== memberOf(b, MARK)) return set(b);
+    switch (kind) {
+      case undefined:
+        // A record of a part's own list, a talk's line: its members are the protocol's.
+        return settle(b, mark, fields(a, b, [], []));
+      case 'action': case 'value':
+        return settle(b, mark, fields(a, b, kind === 'action' ? FIELDS : NODE_FIELDS.value as readonly string[], []));
+      case 'group': {
+        const inA = memberOf(a, 'members');
+        const inB = memberOf(b, 'members');
+        if (!isObject(inA) || !isObject(inB)) return set(b);
+        return settle(b, mark, fields(a, b, NODE_FIELDS.group as readonly string[], ['members']) + members(inA, inB));
+      }
+      case 'list': {
+        const inA = memberOf(a, 'items');
+        const inB = memberOf(b, 'items');
+        if (!isList(inA) || !isList(inB)) return set(b);
+        return settle(b, mark, fields(a, b, NODE_FIELDS.list as readonly string[], ['items']) + lists(inA, inB));
+      }
+      default:
+        return settle(b, mark, part(a, b, kind));
+    }
   }
 
   walk(before, after);

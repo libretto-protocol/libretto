@@ -11,9 +11,10 @@
  * terminal's own commands start with `:`, so that they never meet an app's.
  */
 import { MARK, memberOf } from '../src/apply.ts';
-import { get, isList, isObject, keysOf, partName } from '../src/json.ts';
+import { get, isList, isObject, itemsOf, keysOf, markOf, membersOf, partName, stepInto, stepOf } from '../src/json.ts';
+import { children } from '../src/path.ts';
 import { choicesOf } from './choices.ts';
-import { argumentsOf as schemaArguments, linkLabel, unworded } from '../src/presenter.ts';
+import { argumentsOf as schemaArguments, linkLabel, valueOf as heldBy, wordsOf } from '../src/presenter.ts';
 import type { Json, JsonGroup, Path, Step } from '../src/types.ts';
 
 /** How wide a printed line may be, in characters. */
@@ -110,30 +111,39 @@ const fieldLabel = (field: JsonGroup, key: string | undefined): string | undefin
 
 /** A compact member, with its label when given. A link's command uses its full path even inside a list row. */
 function inline(p: TerminalPresented, node: Json | undefined, path: Path, key?: string): string | undefined {
-  // A value, a group or a list with words is what it holds, through the part, under its title (spec 7.7).
-  const own = node === undefined ? undefined : unworded(node);
-  if (own?.step !== undefined) return inline(p, own.node, [...path, own.step], own.words?.title ?? key);
-  const lead = key === undefined ? '' : p.style(isList(node) || isObject(node) && !partName(node) ? 'heading' : 'label', key) + ': ';
-  if (node === null || node === undefined || typeof node !== 'object') return lead + textOf(node);
-  if (isList(node)) {
-    if (!node.every(item => item === null || typeof item !== 'object')) return undefined;
-    return lead + (node.length ? node.map(textOf).join(', ') : 'none');
+  const mark = markOf(node);
+  // A value, a group, a list and data are labelled by their own title, or their key (spec 3.7).
+  const label = mark === 'value' || mark === 'group' || mark === 'list' || mark === 'data' ? wordsOf(node).title ?? key : key;
+  const lead = label === undefined ? '' : p.style(mark === 'group' || mark === 'list' ? 'heading' : 'label', label) + ': ';
+  if (mark === undefined) return lead + textOf(node);
+  if (mark === 'value') return lead + textOf(heldBy(node));
+  if (mark === 'list') {
+    const items = itemsOf(node);
+    if (!items.every(item => markOf(item) === 'value')) return undefined;
+    return lead + (items.length ? items.map(item => textOf(heldBy(item))).join(', ') : 'none');
   }
-  if (isAction(node)) return undefined;
+  if (mark === 'action') return undefined;
   const name = partName(node);
+  const object = node as JsonGroup;
   if (name === 'link') {
-    const title = get(node, 'title');
+    const title = get(object, 'title');
     const label = typeof title === 'string' ? title : linkLabel(key ?? String(path[path.length - 1]));
     return p.style('link', '→ ' + label + ': ' + p.typed(path).replace(/ /g, ' '));
   }
-  if (name === 'image') return lead + '[picture: ' + textOf(get(node, 'description')) + ']';
-  if (name === 'field') return inline(p, get(node, 'value'), [...path, 'value'], fieldLabel(node, key));
+  if (name === 'image') return lead + '[picture: ' + textOf(get(object, 'description')) + ']';
+  if (name === 'data') return lead + '[' + textOf(get(object, 'description')) + ']';
+  if (name === 'field') {
+    const own = fieldLabel(object, key);
+    return (own === undefined ? '' : p.style('label', own) + ': ') + textOf(get(object, 'value'));
+  }
   if (name !== undefined) return undefined;
+  // A group on one line: its members, each a value, a link, a field or an image.
+  const members = membersOf(node);
   const parts: string[] = [];
-  for (const member of keysOf(node)) {
-    const value = get(node, member);
-    const held = value === undefined ? value : unworded(value).node;
-    if (held !== null && typeof held === 'object' && !['link', 'field', 'image'].includes(partName(held) ?? '')) return undefined;
+  for (const member of keysOf(members)) {
+    const value = get(members, member);
+    const kind = markOf(value);
+    if (kind !== 'value' && kind !== 'link' && kind !== 'field' && kind !== 'image') return undefined;
     const part = inline(p, value, [...path, member], member);
     if (part === undefined) return undefined;
     parts.push(part);
@@ -147,13 +157,15 @@ export function typedOf(tree: JsonGroup, path: Path): string {
   const rows: string[] = [];
   let node: Json | undefined = tree;
   for (const step of path) {
-    if (isList(node)) {
-      const index: number = typeof step === 'number' ? step : node.findIndex(item => isObject(item) && get(item, 'id') === step);
+    if (isList(node) || markOf(node) === 'list') {
+      const items: readonly Json[] = isList(node) ? node : itemsOf(node);
+      const index: number = typeof step === 'number' ? step : items.findIndex((item: Json) => isObject(item) && get(item, 'id') === step);
       rows.push(index >= 0 ? String(index + 1) : String(step));
-      node = index >= 0 ? node[index] : undefined;
+      node = index >= 0 ? items[index] : undefined;
     } else {
-      names.push(String(step));
-      node = isObject(node) ? get(node, String(step)) : undefined;
+      // A part's own member is typed without its `$`.
+      names.push(String(step).replace(/^\$/, ''));
+      node = stepInto(node, step);
     }
   }
   return [`/${names.join('.')}`, ...rows].join(' ');
@@ -176,7 +188,7 @@ function commandLine(p: TerminalPresented, action: JsonGroup, path: Path, own?: 
 const indented = (lines: readonly string[], by = '  '): string[] => lines.map(line => line === '' ? '' : line.split('\n').map(each => `${by}${each}`).join('\n'));
 
 /** How a talk is named in `:t`: its path's steps, each escaped, joined by `.`. */
-export const talkName = (path: Path): string => path.map(step => encodeURIComponent(String(step)).replace(/\./g, '%2E')).join('.');
+export const talkName = (path: Path): string => path.map(step => encodeURIComponent(String(step).replace(/^\$/, '')).replace(/\./g, '%2E')).join('.');
 
 /** A node on one line where it fits: `key: value`, a link, a short row or group. */
 const oneLine = (p: TerminalPresented): string[] | undefined => {
@@ -206,14 +218,15 @@ export const cliPresenter: CliPresenter = {
     const node = p.node as JsonGroup;
     const set = get(node, 'set');
     const label = fieldLabel(node, key) ?? key;
-    return [wrap(inline(p, get(node, 'value'), [...path, 'value'], label) ?? label + ': ', '    ').replace(/ /g, ' '), ...(isAction(set) ? indented([commandLine(p, set, [...path, 'set'])]) : [])];
+    // A field's value is data, as it is; its `set` is its own member, named with `$` (spec 7.3).
+    return [wrap(inline(p, get(node, 'value'), [...path, 'value'], label) ?? label + ': ', '    ').replace(/ /g, ' '), ...(isAction(set) ? indented([commandLine(p, set, [...path, '$set'])]) : [])];
   },
 
   list: p => {
     const one = oneLine(p);
     if (one !== undefined) return one;
     const { key, path } = p;
-    const node = p.node as Json[];
+    const node = markOf(p.node) === 'list' ? itemsOf(p.node) : isList(p.node) ? p.node : [];
     const out = [p.style('heading', key)];
     const rows = isRows(node);
     // The rows' actions, said once under the list: each name, the first row's action, and the rows that have it.
@@ -222,14 +235,17 @@ export const cliPresenter: CliPresenter = {
       const number = `${index + 1}. `;
       const id = rows && isObject(item) ? get(item, 'id') as string : index;
       const here = [...path, id];
-      if (isList(item)) return out.push(...indented(p.draw(number.trimEnd(), item, here)));
+      if (markOf(item) === 'list') return out.push(...indented(p.draw(number.trimEnd(), item, here)));
+      if (markOf(item) === 'value') return out.push(`  ${number}${textOf(heldBy(item))}`);
       if (!isObject(item)) return out.push(`  ${number}${textOf(item)}`);
       if (partName(item) === 'talk') return out.push(...indented(p.draw(String(id), item, here)));
       if (partName(item) === 'link') return out.push(wrap('  ' + number + inline(p, item, here, key), '     ').replace(/ /g, ' '));
-      const names = keysOf(item).filter(name => !(rows && name === 'id'));
+      // A row is a group: its members, its `id` its own (spec 3.4).
+      const members = markOf(item) === 'group' ? membersOf(item) : item;
+      const names = keysOf(members).filter(name => !(rows && name === 'id'));
       const values: string[] = [];
       for (const name of names) {
-        const action = get(item, name);
+        const action = get(members, name);
         if (!isObject(action) || (action.$ !== 'action' && action.$ !== 'link')) { values.push(name); continue; }
         const offerKey = action.$ + ':' + name;
         const said = offered.get(offerKey) ?? { action, typed: p.typed([...here, name]).replace(/ \S+$/, ' <row>'), rows: [], off: new Map<string, number[]>() };
@@ -239,10 +255,10 @@ export const cliPresenter: CliPresenter = {
         offered.set(offerKey, said);
       }
       if (!values.length && names.length) return out.push(rows ? '  ' + number + String(id) : '  ' + number.trimEnd());
-      const line = inline(p, Object.fromEntries(values.map(name => [name, get(item, name) as Json])), here);
+      const line = inline(p, { $: 'group', members: Object.fromEntries(values.map(name => [name, get(members, name) as Json])) }, here);
       if (line !== undefined) return out.push(wrap(`  ${number}${line}`, '     ').replace(/ /g, ' '));
       out.push(`  ${number.trimEnd()}`);
-      for (const name of values) out.push(...indented(p.draw(name, get(item, name), [...here, name]), '     '));
+      for (const name of values) out.push(...indented(p.draw(name, get(members, name), [...here, name]), '     '));
     });
     if (node.length === 0) out.push(`  ${p.style('dim', 'none')}`);
     if (offered.size > 0) {
@@ -266,8 +282,10 @@ export const cliPresenter: CliPresenter = {
     if (one !== undefined) return one;
     const { key, path } = p;
     const node = p.node as JsonGroup;
+    // A part this presenter does not know is drawn as a group of its members (spec 3.6).
+    const members = markOf(node) === 'group' ? membersOf(node) : node;
     const out = [p.style('heading', key)];
-    for (const name of keysOf(node)) out.push(...indented(p.draw(name, get(node, name), [...path, name])));
+    for (const name of keysOf(members)) out.push(...indented(p.draw(name, get(members, name), [...path, members === node ? stepOf(node, name) : name])));
     return out;
   },
 
@@ -282,8 +300,9 @@ export function commands(tree: JsonGroup): Command[] {
   const offs = new Map<string, Set<string | undefined>>();
   const visit = (node: Json | undefined, names: string[], steps: Array<string | null>): void => {
     if (!isObject(node) && !isList(node)) return;
-    if (isList(node)) {
-      for (const item of node) visit(item, names, [...steps, null]);
+    // Every item of a list is typed by its number or its id.
+    if (isList(node) || markOf(node) === 'list') {
+      for (const item of isList(node) ? node : itemsOf(node)) visit(item, names, [...steps, null]);
       return;
     }
     const name = names.join('.');
@@ -296,7 +315,8 @@ export function commands(tree: JsonGroup): Command[] {
     };
     if (isAction(node)) return add('act', node);
     if (partName(node) === 'link') return add('open');
-    for (const key of keysOf(node)) visit(get(node, key), [...names, key], [...steps, key]);
+    // A part's own member is typed without its `$`, and named with it.
+    for (const [step, child] of children(node)) if (typeof step === 'string') visit(child, [...names, step.replace(/^\$/, '')], [...steps, step]);
   };
   visit(tree, [], []);
   return [...found.values()].map(command => {
@@ -415,7 +435,8 @@ export function valueOf(schema: Json | undefined, typed: string): Json {
 }
 
 /** A row of a list, named by its number as printed or by its `id`. */
-function rowOf(list: Json | undefined, typed: string | undefined): Step | undefined {
+function rowOf(node: Json | undefined, typed: string | undefined): Step | undefined {
+  const list = markOf(node) === 'list' ? itemsOf(node) : node;
   if (!isList(list) || typed === undefined) return undefined;
   const number = /^[1-9]\d*$/.test(typed) ? Number(typed) : 0;
   if (!isRows(list)) return number > 0 && number <= list.length ? number - 1 : undefined;
@@ -446,11 +467,11 @@ export function ask(line: string, tree: JsonGroup): Asked {
       const list = full[full.length - 1] ?? 'the list';
       if (row === undefined) return { problem: left[0] === undefined ? `/${command.name} takes a row of ${list}: its number or its id.` : `There is no row ${left[0]} in ${list}.` };
       full.push(row);
-      if (isList(node)) node = typeof row === 'number' ? node[row] : node.find(item => isObject(item) && get(item, 'id') === row);
+      node = stepInto(node, row);
       left = left.slice(1);
     } else {
       full.push(step);
-      node = isObject(node) ? get(node, step) : undefined;
+      node = stepInto(node, step);
     }
   }
 
@@ -530,11 +551,11 @@ export const talkControls: CliRenderer = p => {
   const node = isObject(p.node) ? p.node : {};
   const out: string[] = [];
   const cards = ((get(node, 'cards') as Json[] | undefined) ?? []).filter(isObject);
-  cards.forEach((card, index) => out.push(...p.draw('card', card, [...p.path, 'cards', typeof get(card, 'id') === 'string' ? get(card, 'id') as string : index]).map(line => `  ${line}`)));
+  cards.forEach((card, index) => out.push(...p.draw('card', card, [...p.path, '$cards', typeof get(card, 'id') === 'string' ? get(card, 'id') as string : index]).map(line => `  ${line}`)));
   const say = get(node, 'say');
   if (get(node, 'open') === false) out.push(`  ${p.style('dim', 'The talk has ended.')}`);
-  else if (isAction(say)) out.push(...p.draw('say', say, [...p.path, 'say']).map(line => `  ${line}`));
-  for (const name of keysOf(node).filter(each => ['lines', 'say', 'cards', 'open', 'error', 'title', 'multiline'].indexOf(each) < 0)) out.push(...p.draw(name, get(node, name), [...p.path, name]).map(line => `  ${line}`));
+  else if (isAction(say)) out.push(...p.draw('say', say, [...p.path, '$say']).map(line => `  ${line}`));
+  for (const name of keysOf(node).filter(each => ['id', 'lines', 'say', 'cards', 'open', 'error', 'title', 'description', 'multiline'].indexOf(each) < 0)) out.push(...p.draw(name, get(node, name), [...p.path, name]).map(line => `  ${line}`));
   const error = get(node, 'error');
   if (typeof error === 'string') out.push(`  ${p.style('refusal', error)}`);
   return out;
@@ -545,9 +566,11 @@ export const talkControls: CliRenderer = p => {
 export const cardCliRenderer: CliRenderer = p => {
   const node = isObject(p.node) ? p.node : {};
   const summary = get(node, 'summary');
+  const title = get(node, 'title');
+  // Its answers are the app's own members, each a node.
   return [
-    `${p.style('heading', '?')} ${typeof summary === 'string' ? summary : ''}`,
-    ...keysOf(node).filter(name => name !== 'id' && name !== 'summary').flatMap(name => p.draw(name, get(node, name), [...p.path, name]).map(line => `  ${line}`)),
+    `${p.style('heading', '?')} ${typeof title === 'string' ? `${title}: ` : ''}${typeof summary === 'string' ? summary : ''}`,
+    ...keysOf(node).filter(name => !['id', 'title', 'description', 'summary'].includes(name)).flatMap(name => p.draw(name, get(node, name), [...p.path, name]).map(line => `  ${line}`)),
   ];
 };
 

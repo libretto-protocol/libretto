@@ -23,7 +23,7 @@ export interface JsonObject { readonly [name: string]: Json }
 /** A JSON object: a group, a named part or an action. */
 export type JsonGroup = JsonObject;
 
-/** One step of a path (spec 3.6): a key, a field or a row's `id` as a string, or a position as a whole number. */
+/** One step of a path (spec 3.8): a key, a field or a row's `id` as a string, or a position as a whole number. */
 export type Step = string | number;
 export type Path = readonly Step[];
 

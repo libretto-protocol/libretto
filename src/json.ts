@@ -2,19 +2,17 @@
  * A tree in the written form (spec section 4): looking at what a value of it is, and reading and writing its text.
  *
  * The engine's own `JSON.parse` and `JSON.stringify` are the reader and the writer. A plain object keeps the order of
- * its members except for the place of a key that reads as a whole number, and spec 3.2 gives that place no meaning.
+ * its members except for the place of a key that reads as a whole number, and spec 3.3 gives that place no meaning.
  */
-import { FIELDS, MARK, entriesOf, groupOf, memberOf, nameOf, rowAt, wellFormed } from './apply.ts';
+import { FIELDS, MARK, entriesOf, groupOf, isKind, isOwnMember, markOf, memberOf, rowAt, stepInto, wellFormed } from './apply.ts';
 import type { Json, JsonGroup, JsonList, Path, Result } from './types.ts';
 
-export { FIELDS, MARK, entriesOf, groupOf, memberOf, nameOf, rowAt, wellFormed };
+export { FIELDS, MARK, entriesOf, groupOf, markOf, memberOf, rowAt, stepInto, wellFormed };
 
 export const isList = (value: unknown): value is JsonList => Array.isArray(value);
 /** Whether a value is a JSON object: a group, a named part or an action. */
 export const isObject = (value: unknown): value is JsonGroup => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-/** The key a written name stands for: one `$` comes off a name that starts with `$` (spec 4.2). Not for the mark itself. */
-export const keyOf = (name: string): string => name.charCodeAt(0) === 36 ? name.slice(1) : name;
 
 /** How a sentence about a tree says where: it names the path. */
 export const where = (path: Path): string => path.length === 0 ? 'At the top: ' : `At ${JSON.stringify(path)}: `;
@@ -38,37 +36,51 @@ export function fieldProblem(field: string, value: unknown): string | undefined 
   }
 }
 
-/** What kind of node a value of the written form is (spec 3.1). */
-export type Kind = 'null' | 'boolean' | 'number' | 'string' | 'list' | 'group' | 'action' | 'part';
+/** What kind of node a value of the written form is (spec 3.1): `data` for JSON that is no node. */
+export type Kind = 'value' | 'group' | 'list' | 'action' | 'part' | 'data';
 
-/** The kind of a node. An object with a `$` that is not a string is no node at all, and this throws on it. */
-export function kindOf(node: Json): Kind {
-  if (node === null) return 'null';
-  if (typeof node !== 'object') return typeof node as 'boolean' | 'number' | 'string';
-  if (isList(node)) return 'list';
-  const mark = memberOf(node, MARK);
-  if (mark === undefined) return 'group';
-  if (typeof mark !== 'string') throw new Error('The member `$` says what an object is, and must be a string.');
-  return mark === 'action' ? 'action' : 'part';
+/** The kind of a node, or `data` for anything that is no node. */
+export function kindOf(node: Json | undefined): Kind {
+  const mark = markOf(node);
+  if (mark === undefined) return 'data';
+  if (mark === 'action' || mark === 'value' || mark === 'group' || mark === 'list') return mark;
+  return 'part';
 }
 
-/** The keys of a group or a named part, in order, as the app gave them: the mark left out and the `$` escape taken off. */
-export function keysOf(group: JsonGroup): string[] {
+/** The names of an object's members, in order, the mark left out: a part's members, a record's, or a group's `members`. */
+export function keysOf(object: JsonGroup): string[] {
   const keys: string[] = [];
-  for (const name of namesOf(group)) if (name !== MARK) keys.push(keyOf(name));
+  for (const name of namesOf(object)) if (name !== MARK) keys.push(name);
   return keys;
 }
 
-/** What a group or a named part holds under a key, or undefined. The key is the app's own, with no escape. */
-export function get(group: JsonGroup, key: string): Json | undefined {
-  return memberOf(group, nameOf(key));
+/** What an object holds under a name, or undefined. */
+export function get(object: JsonGroup, name: string): Json | undefined {
+  return memberOf(object, name);
+}
+
+/** A group's members, or an empty object where it has none. */
+export function membersOf(group: Json | undefined): JsonGroup {
+  const members = isObject(group) ? memberOf(group, 'members') : undefined;
+  return isObject(members) ? members : {};
+}
+
+/** A list's items, or none. */
+export function itemsOf(list: Json | undefined): Json[] {
+  const items = isObject(list) ? memberOf(list, 'items') : undefined;
+  return isList(items) ? items as Json[] : [];
+}
+
+/** The step that names a member of a node or a record (spec 3.8): `$` and its name where the protocol defines it. */
+export function stepOf(node: Json | undefined, name: string): string {
+  const mark = markOf(node);
+  return isKind(mark) || (isObject(node) && isOwnMember(mark, name)) ? `$${name}` : name;
 }
 
 /** The name of a named part, or undefined for anything else. */
-export function partName(node: Json): string | undefined {
-  if (!isObject(node)) return undefined;
-  const mark = memberOf(node, MARK);
-  return typeof mark === 'string' && mark !== 'action' ? mark : undefined;
+export function partName(node: Json | undefined): string | undefined {
+  const mark = markOf(node);
+  return mark !== undefined && !isKind(mark) ? mark : undefined;
 }
 
 /** Whether two values of the written form are alike all through, an object's members in the same order. */

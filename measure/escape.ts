@@ -1,12 +1,12 @@
 /**
- * A measurement, not a test: what it costs a writer to look at every key of an app's data for a leading `$`, against
- * handing the value over with `raw()` to be written as it is.
+ * A measurement, not a test: what it costs a writer to write an app's data node by node, each value, group and list
+ * in its one form, against handing it on with `data()` to be written as it is.
  *
  * The value is a game's view of the kind a world sends at a tick: 2,000 pieces, each a small group, and a log of 500
  * lines. Each way of writing it is run 200 times after 50 runs to warm up, and the middle time of the 200 is given.
  * Run it with `node measure/escape.ts`. The numbers are of one machine and one engine.
  */
-import { raw, write, type Built } from '../src/index.ts';
+import { data, write, type Built } from '../src/index.ts';
 
 declare const performance: { now(): number };
 declare const console: { log(line: string): void };
@@ -32,8 +32,8 @@ function middle(run: () => string): number {
 const text = JSON.stringify(view);
 const ways: Array<[string, () => string]> = [
   ['JSON.stringify of the value, the engine alone', () => JSON.stringify(view)],
-  ['write() of the value handed over with raw()', () => write({ view: raw(view as never) })],
-  ['write() of the value, every key looked at', () => write({ view })],
+  ['write() of the value handed on with data()', () => write({ view: data(view as never, { description: 'A tick of the world.' }) })],
+  ['write() of the value, node by node', () => write({ view })],
 ];
 console.log(`The value is ${text.length} characters of JSON.`);
 for (const [name, run] of ways) console.log(`${middle(run).toFixed(3)} ms  ${name}`);

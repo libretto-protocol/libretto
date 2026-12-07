@@ -1,5 +1,6 @@
 /**
- * Applying a difference (spec 5.2 and 5.3) to a tree held in the written form.
+ * Applying a difference (spec 5.2 and 5.3) to a tree held in the written form. A change's path names nodes (spec
+ * 3.8): this file finds where in the JSON each step leads, through a group's `members` and a list's `items`.
  *
  * This file imports nothing that runs, so a page that only follows a scene takes this file and no other. The few
  * helpers the rest of the library shares with it (how a key is written, how a group is held, how a row is found) are
@@ -12,26 +13,50 @@
  */
 import type { Change, Json, JsonGroup, JsonList, Limits, Result, Step } from './types.ts';
 
-/** The member that marks an action or a named part (spec 4.1). */
+/** The member that says what a node is (spec 4.1). */
 export const MARK = '$';
 /** A plain object that this call made and may write to. */
 type Members = { [name: string]: Json };
-/** What a step goes into: a group, a named part or an action, or a list. */
+/** What a step goes into: a node, a group's members or a record, or a list. */
 type Holder = Members | Json[];
 type Slot = string | number;
 type Kind = 'set' | 'remove' | 'insert' | 'append' | 'move';
 const KINDS: readonly Kind[] = ['set', 'remove', 'insert', 'append', 'move'];
 /** An action's fields in the order they are written (spec 4.1). */
 export const FIELDS: readonly string[] = ['title', 'description', 'input', 'output', 'effect', 'off'];
+/** The fields of every node that is not a named part, in the order they are written (spec 4.1). */
+export const NODE_FIELDS: { readonly [kind: string]: readonly string[] } = {
+  value: ['title', 'description', 'format', 'value'],
+  group: ['id', 'title', 'description', 'members'],
+  list: ['title', 'description', 'items'],
+  action: FIELDS,
+};
+/** Each named part's own members (spec section 7), in the order they are written. A path names each with `$`. */
+export const PART_MEMBERS: { readonly [part: string]: readonly string[] } = {
+  talk: ['id', 'title', 'description', 'lines', 'open', 'multiline', 'say', 'cards', 'error'],
+  card: ['id', 'title', 'description', 'summary'],
+  field: ['title', 'description', 'value', 'set'],
+  image: ['title', 'description', 'src'],
+  link: ['to', 'title', 'description'],
+  sidebar: ['value', 'beside', 'after', 'narrow', 'current'],
+  data: ['title', 'description', 'value'],
+};
+
+/**
+ * The own members of a part that hold nodes (spec section 7): one node, or a list of them, as a talk's cards. Every
+ * other own member holds data, written as it is.
+ */
+export const NODE_MEMBERS: { readonly [part: string]: { readonly [member: string]: 'node' | 'nodes' } } = {
+  talk: { say: 'node', cards: 'nodes' },
+  field: { set: 'node' },
+  sidebar: { value: 'node' },
+};
 
 /** Thrown where a change does not fit, and turned into a sentence at the edge. */
 class Misfit extends Error {}
 
 const own = (object: object, name: string): boolean => Object.prototype.hasOwnProperty.call(object, name);
 const isObject = (value: unknown): value is Members => value !== null && typeof value === 'object' && !Array.isArray(value);
-
-/** The name a key is written under: a key that starts with `$` takes one more `$` in front (spec 4.2). */
-export const nameOf = (key: string): string => key.charCodeAt(0) === 36 ? MARK + key : key;
 
 /** The member of a JSON object under a written name, or undefined. Never something inherited. */
 export function memberOf(object: JsonGroup, name: string): Json | undefined {
@@ -53,7 +78,7 @@ export function put(object: { [name: string]: Json }, name: string, value: Json)
 
 /**
  * A JSON object of these members in this order. A key that reads as a whole number goes where JavaScript puts it,
- * which spec 3.2 allows: its place says nothing.
+ * which spec 3.3 allows: its place says nothing.
  */
 export function groupOf(entries: ReadonlyArray<readonly [string, Json]>): JsonGroup {
   const object: Members = {};
@@ -61,9 +86,31 @@ export function groupOf(entries: ReadonlyArray<readonly [string, Json]>): JsonGr
   return object;
 }
 
+/** What a node is, by its mark: `value`, `group`, `list`, `action`, or a part's name. Undefined for anything else. */
+export function markOf(node: Json | undefined): string | undefined {
+  if (!isObject(node)) return undefined;
+  const mark = memberOf(node, MARK);
+  return typeof mark === 'string' ? mark : undefined;
+}
+
+/** Whether a member of a node is one the protocol defines, which a path names with `$` (spec 3.8). */
+export function isOwnMember(mark: string | undefined, name: string): boolean {
+  if (mark === undefined) return true;
+  const fields = fieldsOf(mark);
+  return fields !== undefined && fields.includes(name);
+}
+
+/** The fields a node of this mark has, in the order they are written, or undefined for a part this version does not know. */
+export function fieldsOf(mark: string): readonly string[] | undefined {
+  return own(NODE_FIELDS, mark) ? NODE_FIELDS[mark] : own(PART_MEMBERS, mark) ? PART_MEMBERS[mark] : undefined;
+}
+
+/** Whether a mark is one of the four kinds of node that are not a named part (spec 3.1). */
+export const isKind = (mark: string | undefined): boolean => mark !== undefined && own(NODE_FIELDS, mark);
+
 /**
- * Where the row with this `id` is in a list (spec 3.3), or -1. A row is a group or a named part whose `id` is this
- * string. Where two items have the `id`, it names nothing: the list is not a list of rows.
+ * Where the row with this `id` is in a list's items (spec 3.4), or -1. A row is a group or a named part whose `id`
+ * is this string, a group's being its own beside its members. Where two items have the `id`, it names nothing.
  */
 export function rowAt(list: JsonList, id: string): number {
   let found = -1;
@@ -75,6 +122,29 @@ export function rowAt(list: JsonList, id: string): number {
   }
   if (found < 0 || id === '' || memberOf(list[found] as JsonGroup, MARK) === 'action') return -1;
   return found;
+}
+
+/**
+ * What a step names under a node, or undefined (spec 3.8). At a group a string step is a member's key; at a list a
+ * row's `id` or a position; at a named part one of the app's own members. A step that starts with `$` names a field
+ * the protocol defines, as it is. At a list of records, a talk's `lines`, a step is a record's `id` or a position.
+ */
+export function stepInto(here: Json | undefined, step: Step): Json | undefined {
+  if (Array.isArray(here)) {
+    const index = typeof step === 'number' ? step : rowAt(here, step);
+    return Number.isInteger(index) && index >= 0 && index < here.length ? here[index] : undefined;
+  }
+  if (!isObject(here)) return undefined;
+  const mark = markOf(here);
+  if (typeof step === 'number') return mark === 'list' ? stepInto(memberOf(here, 'items'), step) : undefined;
+  if (step.charCodeAt(0) === 36) {
+    const name = step.slice(1);
+    return name === '' || name === 'members' || name === 'items' ? undefined : memberOf(here, name);
+  }
+  if (mark === 'group') { const members = memberOf(here, 'members'); return isObject(members) ? memberOf(members, step) : undefined; }
+  if (mark === 'list') return stepInto(memberOf(here, 'items'), step);
+  if (mark === undefined || isKind(mark) || isOwnMember(mark, step)) return undefined;
+  return memberOf(here, step);
 }
 
 /** Whether a text is a string by spec 3.1: it holds no half of a surrogate pair. */
@@ -91,8 +161,6 @@ export function wellFormed(text: string): boolean {
 }
 
 const show = (path: readonly unknown[], steps = path.length): string => JSON.stringify(path.slice(0, steps));
-
-const present = (holder: Members, name: string): boolean => own(holder, name);
 
 function get(holder: Holder, slot: Slot): Json {
   return Array.isArray(holder) ? holder[slot as number] as Json : holder[slot as string] as Json;
@@ -132,44 +200,77 @@ function checkStep(step: unknown, limits: Limits, what: string): asserts step is
   if (typeof step !== 'number' || !Number.isInteger(step) || step < 0) throw new Misfit(`${what} is neither a string nor a whole number that is not negative.`);
 }
 
-/** Where a step leads in a holder: a position of a list, or a member's written name. A step that names nothing does not fit. */
-function slotOf(holder: Holder, step: Step, said: string): Slot {
-  if (Array.isArray(holder)) {
-    const index = typeof step === 'number' ? step : rowAt(holder, step);
-    if (index < 0 || index >= holder.length) throw new Misfit(`${said} names nothing.`);
-    return index;
+/**
+ * Where a step leads from a node this run may write to (spec 3.8): the holder of what it names, made this run's own
+ * where it is a group's `members` or a list's `items`, and the slot in it. `field` says that the step named a field
+ * of the node itself, with `$`. The slot need not be there: the caller says what it takes.
+ */
+function place(run: Run, here: Holder, step: Step, said: string): { holder: Holder; slot: Slot; field: boolean } {
+  if (Array.isArray(here)) {
+    if (typeof step === 'number') return { holder: here, slot: step, field: false };
+    return { holder: here, slot: rowAt(here, step), field: false };
   }
-  if (typeof step !== 'string') throw new Misfit(`${said} names a position, and what holds it is not a list.`);
-  const name = nameOf(step);
-  if (!present(holder, name)) throw new Misfit(`${said} names nothing.`);
-  return name;
+  const mark = markOf(here);
+  /** A group's members or a list's items, made this run's own. */
+  const inner = (name: 'members' | 'items'): Holder => {
+    const held = memberOf(here, name);
+    if (name === 'members' ? !isObject(held) : !Array.isArray(held)) throw new Misfit(`${said} goes into a ${mark} that has no \`${name}\`.`);
+    const copy = mine(run, held as Holder);
+    put(here, name, copy as Json);
+    return copy;
+  };
+  if (typeof step === 'number') {
+    if (mark !== 'list') throw new Misfit(`${said} names a position, and what holds it is not a list.`);
+    return { holder: inner('items'), slot: step, field: false };
+  }
+  if (step.charCodeAt(0) === 36) {
+    const name = step.slice(1);
+    if (name === '' || name === 'members' || name === 'items' || name === MARK) throw new Misfit(`${said} names no field.`);
+    return { holder: here, slot: name, field: true };
+  }
+  if (mark === 'group') return { holder: inner('members'), slot: step, field: false };
+  if (mark === 'list') {
+    const items = inner('items') as Json[];
+    return { holder: items, slot: rowAt(items, step), field: false };
+  }
+  if (mark === undefined || isKind(mark)) throw new Misfit(`${said} names nothing: a field is named with \`$\`.`);
+  if (isOwnMember(mark, step)) throw new Misfit(`${said} names a member of a ${mark} that the protocol defines, which is named with \`$\`.`);
+  return { holder: here, slot: step, field: false };
 }
+
+/** Whether a slot holds something. */
+const there = (holder: Holder, slot: Slot): boolean =>
+  Array.isArray(holder) ? typeof slot === 'number' && slot >= 0 && slot < holder.length : own(holder, slot as string);
 
 /** The members of a group with one put in front of a neighbour, taken from its old place where it had one. */
 function placed(holder: Members, name: string, value: Json, before: Step): JsonGroup {
   if (typeof before !== 'string') throw new Misfit('`before` names a position, and a group has keys.');
-  const neighbour = nameOf(before);
-  if (neighbour === name) throw new Misfit('`before` names the node that is moved.');
-  if (!present(holder, neighbour)) throw new Misfit(`\`before\` names ${JSON.stringify(before)}, which is not there.`);
+  if (before === name) throw new Misfit('`before` names the node that is moved.');
+  if (!own(holder, before)) throw new Misfit(`\`before\` names ${JSON.stringify(before)}, which is not there.`);
   const entries: Array<[string, Json]> = [];
   for (const entry of entriesOf(holder)) {
-    if (entry[0] === neighbour) entries.push([name, value]);
+    if (entry[0] === before) entries.push([name, value]);
     if (entry[0] !== name) entries.push(entry);
   }
   return groupOf(entries);
 }
 
-/** An action with one more field, its fields in the order they are written: the six this version knows, then any others. */
-function withField(action: Members, name: string, value: Json): JsonGroup {
-  const entries: Array<[string, Json]> = [[MARK, 'action']];
-  for (const field of FIELDS) {
-    const was = field === name ? value : memberOf(action as JsonGroup, field);
+/** A node with one more field, its fields in the order they are written: those this version knows, then any others. */
+function withField(node: Members, name: string, value: Json): JsonGroup {
+  const mark = markOf(node);
+  const known = mark === undefined ? [] : fieldsOf(mark) ?? [];
+  const entries: Array<[string, Json]> = mark === undefined ? [] : [[MARK, mark]];
+  for (const field of known) {
+    const was = field === name ? value : memberOf(node as JsonGroup, field);
     if (was !== undefined) entries.push([field, was]);
   }
-  for (const entry of entriesOf(action as JsonGroup)) if (entry[0] !== MARK && FIELDS.indexOf(entry[0]) < 0) entries.push(entry);
-  if (FIELDS.indexOf(name) < 0) entries.push([name, value]);
+  for (const entry of entriesOf(node as JsonGroup)) if (entry[0] !== MARK && !known.includes(entry[0])) entries.push(entry);
+  if (!known.includes(name)) entries.push([name, value]);
   return groupOf(entries);
 }
+
+/** The fields no node may be without (spec 4.1). */
+const REQUIRED: { readonly [mark: string]: string } = { value: 'value', group: 'members', list: 'items' };
 
 function one(run: Run, given: unknown): void {
   if (!isObject(given)) throw new Misfit('it is not a change.');
@@ -198,57 +299,65 @@ function one(run: Run, given: unknown): void {
     if (kind !== 'set') throw new Misfit(`only a set names the top of the tree, and this is ${kind === 'insert' || kind === 'append' ? 'an' : 'a'} ${kind}.`);
     if (before !== undefined) throw new Misfit('a set that replaces something carries no `before`.');
     const top = change.set;
-    if (!isObject(top) || memberOf(top as JsonGroup, MARK) !== undefined) throw new Misfit('the top of a tree is a group.');
+    if (markOf(top as Json) !== 'group') throw new Misfit('the top of a tree is a group.');
     // Not one of this run's own: a later change copies it before writing to it.
     brought(run, top);
-    run.top = top;
+    run.top = top as Holder;
     return;
   }
 
   // Down to what holds the last step, copying on the way whatever this run has not made itself.
   let parent: Holder | undefined;
   let parentSlot: Slot = 0;
-  let holder: Holder = run.top = mine(run, run.top);
+  let here: Holder = run.top = mine(run, run.top);
   const last = steps.length - 1;
   for (let depth = 0; depth < last; depth++) {
-    const slot = slotOf(holder, steps[depth] as Step, show(steps, depth + 1));
+    const mark = Array.isArray(here) ? undefined : markOf(here);
+    // An action, a value and data hold nothing a path goes into but their fields, and a field is the last step.
+    if (mark === 'action' || mark === 'value' || mark === 'data') throw new Misfit(`${show(steps, depth + 2)} goes inside a field of ${mark === 'action' ? 'an action' : `a ${mark}`}.`);
+    const said = show(steps, depth + 1);
+    const { holder, slot } = place(run, here, steps[depth] as Step, said);
+    if (!there(holder, slot)) throw new Misfit(`${said} names nothing.`);
     const child = get(holder, slot);
-    if (child === null || typeof child !== 'object') throw new Misfit(`${show(steps, depth + 1)} holds nothing a step can go into.`);
-    if (depth < last - 1 && !Array.isArray(child) && memberOf(child as JsonGroup, MARK) === 'action') throw new Misfit(`${show(steps, depth + 3)} goes inside a field of an action.`);
+    if (child === null || typeof child !== 'object') throw new Misfit(`${said} holds nothing a step can go into.`);
     const copy = mine(run, child as Holder);
     set(holder, slot, copy);
     parent = holder;
     parentSlot = slot;
-    holder = copy;
+    here = copy;
   }
   const step = steps[last] as Step;
   const said = show(steps);
-  /** Puts a group that had to be made anew where the old one was. */
+  /** Puts a node that had to be made anew where the old one was. */
   const replace = (fresh: JsonGroup): void => {
     if (run.made !== undefined) run.made.add(fresh);
     if (parent === undefined) run.top = fresh as Holder;
     else set(parent, parentSlot, fresh);
   };
+  const { holder, slot, field } = place(run, here, step, said);
+  const isThere = there(holder, slot);
 
   if (Array.isArray(holder)) {
     switch (kind) {
       case 'set': {
-        const index = slotOf(holder, step, said) as number;
+        if (!isThere) throw new Misfit(`${said} names nothing.`);
         if (before !== undefined) throw new Misfit('a set that replaces something carries no `before`.');
         const node = change.set as Json;
         if (typeof step === 'string' && !(isObject(node) && memberOf(node as JsonGroup, 'id') === step)) throw new Misfit(`what replaces the row ${JSON.stringify(step)} keeps that \`id\`.`);
         brought(run, node);
-        holder[index] = node;
+        holder[slot as number] = node;
         return;
       }
       case 'remove': {
         if (change.remove !== true) throw new Misfit('`remove` is true.');
-        holder.splice(slotOf(holder, step, said) as number, 1);
+        if (!isThere) throw new Misfit(`${said} names nothing.`);
+        holder.splice(slot as number, 1);
         return;
       }
       case 'move': {
         if (change.move !== true) throw new Misfit('`move` is true.');
-        const from = slotOf(holder, step, said) as number;
+        if (!isThere) throw new Misfit(`${said} names nothing.`);
+        const from = slot as number;
         const item = holder[from] as Json;
         if (before === undefined) {
           holder.splice(from, 1);
@@ -256,7 +365,8 @@ function one(run: Run, given: unknown): void {
           return;
         }
         // A position in `before` counts the list as it is before the change.
-        const to = slotOf(holder, before, '`before`') as number;
+        const to = typeof before === 'number' ? before : rowAt(holder, before);
+        if (to < 0 || to >= holder.length) throw new Misfit('`before` names nothing.');
         if (to === from) throw new Misfit('`before` names the node that is moved.');
         holder.splice(from, 1);
         holder.splice(to > from ? to - 1 : to, 0, item);
@@ -265,25 +375,28 @@ function one(run: Run, given: unknown): void {
       default:
     }
   } else {
-    if (typeof step !== 'string') throw new Misfit(`${said} names a position, and what holds it is not a list.`);
-    const name = nameOf(step);
-    const isAction = memberOf(holder, MARK) === 'action';
+    const name = slot as string;
+    const mark = markOf(holder);
     switch (kind) {
       case 'set': {
         const node = change.set as Json;
         brought(run, node);
-        if (present(holder, name)) {
+        if (isThere) {
           if (before !== undefined) throw new Misfit('a set that replaces something carries no `before`.');
           set(holder, name, node);
           return;
         }
-        if (isAction) {
-          if (before !== undefined) throw new Misfit('a field of an action has no place to be put in front of.');
+        if (field) {
+          if (before !== undefined) throw new Misfit('a field has no place to be put in front of.');
           replace(withField(holder, name, node));
           return;
         }
         if (before !== undefined) {
-          replace(placed(holder, name, node, before));
+          const fresh = placed(holder, name, node, before);
+          if (markOf(here) === 'group') {
+            if (run.made !== undefined) run.made.add(fresh);
+            put(here as Members, 'members', fresh);
+          } else replace(fresh);
           return;
         }
         // A key is added at the end. One that reads as a whole number goes where JavaScript puts it.
@@ -292,17 +405,20 @@ function one(run: Run, given: unknown): void {
       }
       case 'remove': {
         if (change.remove !== true) throw new Misfit('`remove` is true.');
-        if (!present(holder, name)) throw new Misfit(`${said} names nothing.`);
+        if (!isThere) throw new Misfit(`${said} names nothing.`);
+        if (field && mark !== undefined && own(REQUIRED, mark) && REQUIRED[mark] === name) throw new Misfit(`a ${mark} is never without its \`${name}\`.`);
         delete holder[name];
         return;
       }
       case 'move': {
         if (change.move !== true) throw new Misfit('`move` is true.');
-        if (isAction) throw new Misfit('a field of an action has no place to move to.');
-        if (!present(holder, name)) throw new Misfit(`${said} names nothing.`);
+        if (field || markOf(here) !== 'group') throw new Misfit(`${said} names nothing that has a place to move to.`);
+        if (!isThere) throw new Misfit(`${said} names nothing.`);
         const node = get(holder, name);
         if (before !== undefined) {
-          replace(placed(holder, name, node, before));
+          const fresh = placed(holder, name, node, before);
+          if (run.made !== undefined) run.made.add(fresh);
+          put(here as Members, 'members', fresh);
           return;
         }
         delete holder[name];
@@ -310,12 +426,11 @@ function one(run: Run, given: unknown): void {
         return;
       }
       default:
-        if (isAction && kind === 'insert') throw new Misfit('a field of an action is not a list of nodes.');
     }
   }
 
   // An insert and an append name what they change itself: a list, or a string.
-  const slot = slotOf(holder, step, said);
+  if (!isThere) throw new Misfit(`${said} names nothing.`);
   const target = get(holder, slot);
   if (kind === 'append') {
     const text = change.append;
@@ -326,15 +441,27 @@ function one(run: Run, given: unknown): void {
   }
   const nodes = change.insert;
   if (!Array.isArray(nodes)) throw new Misfit('`insert` is a list of nodes.');
-  if (!Array.isArray(target)) throw new Misfit(`${said} is not a list.`);
-  const list = mine(run, target as Json[]);
-  set(holder, slot, list);
+  // A list's items, or a part's own list, as a talk's lines.
+  let list: Json[];
+  if (markOf(target) === 'list') {
+    const node = mine(run, target as Members);
+    set(holder, slot, node);
+    const items = memberOf(node, 'items');
+    if (!Array.isArray(items)) throw new Misfit(`${said} is a list with no \`items\`.`);
+    list = mine(run, items as Json[]);
+    put(node, 'items', list);
+  } else if (Array.isArray(target)) {
+    list = mine(run, target as Json[]);
+    set(holder, slot, list);
+  } else throw new Misfit(`${said} is not a list.`);
   for (const node of nodes) brought(run, node);
   if (before === undefined) {
     for (const node of nodes) list.push(node as Json);
     return;
   }
-  const after = list.splice(slotOf(list, before, '`before`') as number);
+  const at = typeof before === 'number' ? before : rowAt(list, before);
+  if (at < 0 || at >= list.length) throw new Misfit('`before` names nothing.');
+  const after = list.splice(at);
   for (const node of nodes) list.push(node as Json);
   for (const node of after) list.push(node);
 }

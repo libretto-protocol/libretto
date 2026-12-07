@@ -1,6 +1,6 @@
-import { get, isList, isObject, keysOf, kindOf, partName, same } from '../src/json.ts';
+import { get, isList, isObject, itemsOf, keysOf, kindOf, markOf, membersOf, partName, same } from '../src/json.ts';
 import { at } from '../src/path.ts';
-import { argumentsOf, currentSidebarRow, mainConversation, sidebarAction, linkLabel, unworded, type Schema, type Words } from '../src/presenter.ts';
+import { argumentsOf, currentSidebarRow, mainConversation, sidebarAction, linkLabel, valueOf, wordsOf, type Schema, type Words } from '../src/presenter.ts';
 import type { Json, JsonGroup, Path, Refusal, Whole } from '../src/types.ts';
 
 export type HTMLPage = {
@@ -98,11 +98,8 @@ export type HTMLAt = {
   readonly form: (action: JsonGroup, path: Path, liveValue?: Json) => string;
   /** A list, its rows drawn as the presenter does; in a sidebar, a row's one action stands for the row. */
   readonly list: (items: readonly Json[], path: Path, inSidebar?: boolean, current?: Json) => string;
-  /**
-   * The node's own words, where the part of its kind gives them (spec 7.7). Such a part is drawn by the renderer of
-   * what it holds, at the path through it, and its parent labels it by its title.
-   */
-  readonly words: Words | undefined;
+  /** The node's own title, description and format, where it has them (spec 3.7). Its parent labels it by its title. */
+  readonly words: Words;
 };
 /** Draws a node as HTML text. */
 export type HTMLRenderer = (node: Json, at: HTMLAt) => string;
@@ -112,7 +109,7 @@ export type HTMLPresenter = { readonly [kindOrPart: string]: HTMLRenderer };
 export function htmlPage(address: string, scene: Whole, href: (address: string) => string | undefined, sent: Submission | undefined,
   recall: ((path: Path, schema: Json | undefined) => JsonGroup | undefined) | undefined, presenter: HTMLPresenter): HTMLPage {
   function form(action: JsonGroup, path: Path, liveValue?: Json): string {
-    const parent = path.at(-1) === 'say' ? at(scene.tree, path.slice(0, -1)) : undefined;
+    const parent = path.at(-1) === '$say' ? at(scene.tree, path.slice(0, -1)) : undefined;
     const composer = isObject(parent) && parent.$ === 'talk';
     const label = escapeHTML(stringOf(action.title) ?? (composer ? 'Send' : String(path.at(-1) ?? '')));
     const named = JSON.stringify(path);
@@ -134,27 +131,28 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
   }
   function list(items: readonly Json[], path: Path, inSidebar = false, current?: Json): string {
     const childPath = (row: Json, i: number): Path => [...path, isObject(row) && typeof row.id === 'string' ? row.id : i];
-    const plain = (row: Json): row is JsonGroup => isObject(row) && kindOf(row) === 'group' && keysOf(row).every(k => {
-      const item = unworded(get(row, k) ?? null).node;
-      return item === null || typeof item !== 'object' || kindOf(item) === 'action';
-    });
-    // A column is headed by the words its rows' values give it, where they give any (spec 7.7).
+    const isAct = (member: Json | undefined): boolean => markOf(member) === 'action';
+    // Plain rows, each a group of values and actions, are a table: a column for each value's key, and the row's
+    // actions in its last cell, each column headed by its values' own title where they have one (spec 3.7).
+    const plain = (row: Json): row is JsonGroup => markOf(row) === 'group'
+      && Object.values(membersOf(row)).every(member => markOf(member) === 'value' || isAct(member));
     const heading = (rows: readonly JsonGroup[], k: string): string => {
-      const said = rows.map(row => unworded(get(row, k) ?? null).words).find(words => words?.title !== undefined);
+      const said = rows.map(row => wordsOf(get(membersOf(row), k))).find(words => words.title !== undefined);
       return '<th' + attr('title', said?.description) + '>' + escapeHTML(said?.title ?? k) + '</th>';
     };
     if (!inSidebar && items.length && items.every(plain)) {
       const columns = new Set<string>();
       let hasActions = false;
-      for (const row of items) for (const k of keysOf(row)) {
-        if (kindOf(get(row, k)!) === 'action') hasActions = true;
-        else if (k !== 'id') columns.add(k);
+      for (const row of items) for (const [k, member] of Object.entries(membersOf(row))) {
+        if (isAct(member)) hasActions = true;
+        else columns.add(k);
       }
       const rows = items.map((row, i) => {
         const rowPath = childPath(row, i);
-        const actions = keysOf(row).filter(k => kindOf(get(row, k)!) === 'action');
-        return '<tr>' + [...columns].map(k => '<td>' + draw(get(row, k) ?? null, [...rowPath, k]) + '</td>').join('') +
-          (hasActions ? '<td data-kind="row-actions">' + actions.map(k => draw(get(row, k)!, [...rowPath, k])).join('') + '</td>' : '') + '</tr>';
+        const members = membersOf(row);
+        const actions = keysOf(members).filter(k => isAct(get(members, k)));
+        return '<tr>' + [...columns].map(k => '<td>' + draw(get(members, k) ?? null, [...rowPath, k]) + '</td>').join('') +
+          (hasActions ? '<td data-kind="row-actions">' + actions.map(k => draw(get(members, k)!, [...rowPath, k])).join('') + '</td>' : '') + '</tr>';
       });
       return '<table data-kind="rows"><thead><tr>' + [...columns].map(k => heading(items, k)).join('') +
         (hasActions ? '<th></th>' : '') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table>';
@@ -165,19 +163,16 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
       return '<li' + (currentSidebarRow(current, item) ? ' aria-current="true"' : '') + '>' + (action ? draw(action.node, [...at, action.key]) : draw(item, at)) + '</li>';
     }).join('') + '</ul>';
   }
-  function draw(node: Json, path: Path, key = String(path.at(-1) ?? ''), words?: Words): string {
-    // A value, a group or a list with words is drawn as what it holds, through the part (spec 7.7).
-    const own = unworded(node);
-    if (own.step !== undefined) return draw(own.node, [...path, own.step], key, own.words);
-    const part = isObject(node) ? partName(node) : undefined;
-    const kind = isList(node) ? 'list' : !isObject(node) ? 'value' : kindOf(node) === 'action' ? 'action' : part ?? 'group';
+  function draw(node: Json, path: Path, key = String(path.at(-1) ?? '').replace(/^\$/, '')): string {
+    const part = partName(node);
+    const kind = part ?? (markOf(node) === 'action' || markOf(node) === 'group' || markOf(node) === 'list' ? markOf(node) as string : 'value');
     const renderer = presenter[kind] ?? presenter.group as HTMLRenderer;
     return renderer(node, {
       path, key, href, scene: scene.tree,
       draw: (child, at, childKey) => draw(child, at, childKey),
       form: (action, at, liveValue) => form(action, at, liveValue),
       list: (items, at, inSidebar, current) => list(items, at, inSidebar, current),
-      words,
+      words: wordsOf(node),
     });
   }
   return { address, tree: scene.tree, escape: escapeHTML, render(path = []) {
@@ -192,9 +187,12 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
  * spread it and put your own renderer in place of one: `{...htmlPresenter, card: myCard}`.
  */
 export const htmlPresenter: HTMLPresenter = {
-  value: node => '<span data-kind="value">' + escapeHTML(node === null ? '—' : String(node)) + '</span>',
+  value: node => {
+    const held = valueOf(node);
+    return '<span data-kind="value">' + escapeHTML(held === null ? '—' : String(held)) + '</span>';
+  },
 
-  list: (node, at) => at.list(node as Json[], at.path),
+  list: (node, at) => at.list(itemsOf(node), at.path),
 
   action: (node, at) => at.form(node as JsonGroup, at.path),
 
@@ -207,30 +205,36 @@ export const htmlPresenter: HTMLPresenter = {
   field: (node, at) => {
     const field = node as JsonGroup;
     return '<section data-kind="field"' + attr('title', stringOf(field.description)) + '><span>' + escapeHTML(stringOf(field.title) ?? at.key) + '</span>' +
-      (isObject(field.set) && kindOf(field.set) === 'action' ? at.form(field.set, [...at.path, 'set'], field.value) : at.draw(field.value ?? null, [...at.path, 'value'])) + '</section>';
+      (isObject(field.set) && markOf(field.set) === 'action' ? at.form(field.set, [...at.path, '$set'], field.value) : '<span data-kind="value">' + escapeHTML(String(field.value ?? '—')) + '</span>') + '</section>';
   },
 
   image: node => {
     const image = node as JsonGroup;
     return '<figure data-kind="image"><img' + attr('src', stringOf(image.src)) + attr('alt', stringOf(image.description) ?? '') +
-      '><figcaption>' + escapeHTML(stringOf(image.description) ?? '') + '</figcaption></figure>';
+      '><figcaption>' + (typeof image.title === 'string' ? '<strong>' + escapeHTML(image.title) + '</strong> ' : '') + escapeHTML(stringOf(image.description) ?? '') + '</figcaption></figure>';
   },
+
+  // JSON handed on as it is (spec 7.7), which only the app's own renderer draws: this one says what it is.
+  data: node => '<p data-kind="data">' + escapeHTML(stringOf((node as JsonGroup).description) ?? '') + '</p>',
 
   card: (node, at) => {
     const card = node as JsonGroup;
-    return '<article data-kind="card">' + (typeof card.summary === 'string' ? '<p>' + escapeHTML(card.summary) + '</p>' : '') +
-      keysOf(card).filter(k => k !== 'id' && k !== 'summary').map(k => at.draw(get(card, k)!, [...at.path, k])).join('') + '</article>';
+    // Its answers are the app's own members, each a node.
+    return '<article data-kind="card"' + attr('title', stringOf(card.description)) + '>' + (typeof card.title === 'string' ? '<h4>' + escapeHTML(card.title) + '</h4>' : '') +
+      (typeof card.summary === 'string' ? '<p>' + escapeHTML(card.summary) + '</p>' : '') +
+      keysOf(card).filter(k => !['id', 'title', 'description', 'summary'].includes(k)).map(k => at.draw(get(card, k)!, [...at.path, k])).join('') + '</article>';
   },
 
   sidebar: (node, at) => {
     const sidebar = node as JsonGroup;
-    // What a sidebar holds may have words of its own (spec 7.7): its title heads the region.
-    const { node: value, step, words } = unworded(get(sidebar, 'value') ?? null);
-    const path = step === undefined ? [...at.path, 'value'] : [...at.path, 'value', step];
+    // What a sidebar holds is a node; its own title heads the region (spec 3.7, 7.6).
+    const value = get(sidebar, 'value') ?? null;
+    const words = wordsOf(value);
+    const path = [...at.path, '$value'];
     const extras = keysOf(sidebar).filter(k => !['value', 'beside', 'after', 'narrow', 'current'].includes(k));
     return '<section data-kind="sidebar"' + (sidebar.beside === true ? ' data-beside' : '') + '>' +
-      (words?.title === undefined ? '' : '<h3' + attr('title', words.description) + '>' + escapeHTML(words.title) + '</h3>') +
-      (isList(value) ? at.list(value, path, true, sidebar.current) : at.draw(value, path, at.key)) +
+      (words.title === undefined ? '' : '<h3' + attr('title', words.description) + '>' + escapeHTML(words.title) + '</h3>') +
+      (markOf(value) === 'list' ? at.list(itemsOf(value), path, true, sidebar.current) : at.draw(value, path, at.key)) +
       extras.map(k => at.draw(get(sidebar, k)!, [...at.path, k])).join('') + '</section>';
   },
 
@@ -242,27 +246,33 @@ export const htmlPresenter: HTMLPresenter = {
         '><span data-kind="speaker">' + escapeHTML(stringOf(line.speaker) ?? '') + '</span>' + note('only', stringOf(line.only)) +
         '<span data-kind="text">' + escapeHTML(stringOf(line.text) ?? '') + '</span>' + note('reason', stringOf(line.reason)) + '</li>').join('') +
       '</ol>' + note('error', stringOf(talk.error)) + (talk.open === false ? note('ended', 'The talk has ended.') : '') +
-      keysOf(talk).filter(k => !['id', 'title', 'lines', 'open', 'error', 'multiline'].includes(k)).map(k => at.draw(get(talk, k)!, [...at.path, k])).join('') + '</section>';
+      // Its cards by their `id`, its own `say` named with `$`, then the app's own members (spec 3.8).
+      (isList(talk.cards) ? talk.cards.map((card, i) => at.draw(card, [...at.path, '$cards', isObject(card) && typeof card.id === 'string' ? card.id : i])).join('') : '') +
+      (talk.say === undefined ? '' : at.draw(talk.say, [...at.path, '$say'], 'say')) +
+      keysOf(talk).filter(k => !['id', 'title', 'description', 'lines', 'open', 'error', 'multiline', 'say', 'cards'].includes(k)).map(k => at.draw(get(talk, k)!, [...at.path, k])).join('') + '</section>';
   },
 
   group: (node, at) => {
     const group = node as JsonGroup;
+    // A part this presenter does not know is drawn as a group of its members (spec 3.6).
+    const members = markOf(group) === 'group' ? membersOf(group) : group;
     const sidebars: { key: string; node: JsonGroup }[] = [];
     const conversation = mainConversation(group);
-    let content = '<dl data-kind="group">' + keysOf(group).map(k => {
-      const child = get(group, k)!;
-      if (isObject(child) && child.$ === 'sidebar') {
-        sidebars.push({ key: k, node: child });
+    let content = '<dl data-kind="group">' + keysOf(members).map(k => {
+      const child = get(members, k)!;
+      if (markOf(child) === 'sidebar') {
+        sidebars.push({ key: k, node: child as JsonGroup });
         return '';
       }
       if (conversation?.key === k) {
         const item = conversation.item;
         return item ? '<div data-member="talk"><dd>' + at.draw(item.node, [...at.path, k, item.id]) + '</dd></div>' : '';
       }
-      const { node: held, words: said } = unworded(child);
-      const kind = partName(held) ?? kindOf(held);
-      const label = kind !== 'action' && kind !== 'field' && kind !== 'talk' && (kind !== 'link' || (isObject(held) && typeof held.title === 'string'));
-      return '<div' + attr('data-member', kind) + '>' + (label ? '<dt' + attr('title', said?.description) + '>' + escapeHTML(said?.title ?? k) + '</dt>' : '') + '<dd>' + at.draw(child, [...at.path, k]) + '</dd></div>';
+      // A member is labelled by its own title, or its key; a link's title is what it shows, so its key labels it.
+      const kind = partName(child) ?? kindOf(child);
+      const label = kind !== 'action' && kind !== 'field' && kind !== 'talk' && (kind !== 'link' || (isObject(child) && typeof child.title === 'string'));
+      const said: Words = kind === 'link' ? {} : wordsOf(child);
+      return '<div' + attr('data-member', kind) + '>' + (label ? '<dt' + attr('title', said.description) + '>' + escapeHTML(said.title ?? k) + '</dt>' : '') + '<dd>' + at.draw(child, [...at.path, k]) + '</dd></div>';
     }).join('') + '</dl>';
     for (const { key, node: sidebar } of sidebars.reverse()) {
       const region = '<div data-kind="sidebar-region">' + at.draw(sidebar, [...at.path, key]) + '</div>';
