@@ -52,7 +52,7 @@ A server SHOULD say in its own instructions, or in the tool's description, which
 | Argument | |
 | --- | --- |
 | `address` | The scene the action is in. Required. |
-| `path` | The action's name: a list of strings (spec 3.6). Required. |
+| `path` | The action's name: a list of strings (spec 3.8). Required. |
 | `input` | Optional. The action's arguments, an object. |
 | `at` | Optional. The version the model had read when it chose the action. |
 

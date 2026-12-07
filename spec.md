@@ -17,7 +17,7 @@ This document defines:
 - a data model (section 3) and its one required encoding, JSON (section 4);
 - versions and differences (section 5);
 - the requests: read, act and check (section 6);
-- the parts that mean the same in every app: a talk, a card, a field, an image, a link and a sidebar (section 7).
+- the parts that mean the same in every app: a talk, a card, a field, an image, a link, a sidebar and data (section 7).
 
 It does not define how an app is written, how a face draws a tree, how a seat proves who it is, or how a request travels. A binding defines how a request is written, and so which transports can carry it (section 8).
 
@@ -40,42 +40,50 @@ A tree is made of nodes. A node is one of:
 
 | Node | What it is |
 | --- | --- |
-| null | Nothing there. |
-| a boolean | `true` or `false`. |
-| a number | One kind of number: a finite IEEE 754 double. A whole number and a fraction are not different kinds, and a whole number beyond 2^53 is not safe to send. |
-| a string | A sequence of Unicode scalar values. A string never holds half of a surrogate pair. |
-| a list | A sequence of nodes, in order. |
-| a group | An ordered map from keys to nodes (3.2). |
-| an action | Something the seat can do (3.4). |
-| a named part | A group that means the same in every app (3.5). |
+| a value | Null, a boolean, a number or a string (3.2). |
+| a group | Members, each under its key, in order (3.3). |
+| a list | Items, in order (3.4). |
+| an action | Something the seat can do (3.5). |
+| a named part | A node that means the same in every app (3.6). |
 
-The top of a tree is a group with no name. A scene that is only a talk holds the talk under a key.
+**Every node has one form, whatever it says.** A group with a title is written as a group without one is, but for its title, and so is every other node: a node's words never change its form, and never change a path (3.7, 3.8).
 
-**State** is every node that is not an action. **Data** is a node that holds no action and no named part at any depth.
+The top of a tree is a group. A scene that is only a talk holds the talk among its members.
 
-### 3.2 Groups and keys
+**State** is every node that is not an action. **Data** is JSON that is not read into nodes: an action's fields, the members that section 7 defines for a named part where it says they hold data, and what a `data` part holds (7.7).
 
-A group maps keys to nodes. A key is a string, and no key occurs twice in a group.
+### 3.2 Values
 
-**A group's order is part of what it says.** It is the order the app gave: a face draws the parts in it, and a reader reads them in it. Whatever carries a tree MUST keep every group's order, with the one exception below.
+A value holds null, a boolean, a number or a string.
 
-A key that leads to an action or a named part, directly or through groups and lists below it, MUST be a **name**: one letter, then any number of letters, digits, `_` and `-`. Letters and digits are those of any script (the Unicode categories L and N). So such a key never starts with `$` and never reads as a number.
+- A number is one kind: a finite IEEE 754 double. A whole number and a fraction are not different kinds, and a whole number beyond 2^53 is not safe to send.
+- A string is a sequence of Unicode scalar values. It never holds half of a surrogate pair.
 
-A key of data may be any string. One kind of key is outside the rule on order: a key that reads as a whole number (`"2024"`: digits only, with no zero in front). Some languages put such keys first in a map, in the order of their numbers, whatever order they came in. A reader need not keep the place of such a key, and an app MUST NOT give its place a meaning.
+A value has an optional `title`, its words as a face shows them in place of its key; an optional `description`, what it is, as one sentence in the app's words; and an optional `format`, how to read it: `date`, `date-time`, `email`, `uri`, or a name the app and its faces agree on, such as `money`.
 
-### 3.3 Lists and rows
+### 3.3 Groups and keys
 
-A list holds nodes in order.
+A group's members map keys to nodes. A key is a string, and no key occurs twice in a group. A group has an optional `title` and `description`, as a value has, and an `id` where it is a row (3.4).
 
-A **list of rows** is a list in which every item is a group or a named part with a key `id`, its value a non-empty string that no other item of the list has. Each item is a **row**, and a row's `id` does not change while the row is in the list.
+**A group's order is part of what it says.** It is the order the app gave: a face draws the members in it, and a reader reads them in it. Whatever carries a tree MUST keep every group's order, with the one exception below.
 
-A list MUST be a list of rows where any of its items holds an action at any depth, since a row's `id` is part of the action's name (3.6). A server MAY treat any other list as a list of rows, by naming its items by `id` in a difference (5.2), and the same then holds for that list.
+No key starts with `$`: a step that does names a field the protocol defines (3.8). A key that leads to an action or a named part, directly or through groups and lists below it, MUST be a **name**: one letter, then any number of letters, digits, `_` and `-`. Letters and digits are those of any script (the Unicode categories L and N). So such a key never reads as a number.
 
-In every other list an `id` is data like any other. It may repeat, and it may change.
+Any other key may be any string that does not start with `$`. One kind of key is outside the rule on order: a key that reads as a whole number (`"2024"`: digits only, with no zero in front). Some languages put such keys first in a map, in the order of their numbers, whatever order they came in. A reader need not keep the place of such a key, and an app MUST NOT give its place a meaning.
 
-A string step finds the one item of a list that has that `id` (3.6). Where two items have it, the step names nothing.
+### 3.4 Lists and rows
 
-### 3.4 Actions
+A list holds items, each a node, in order. A list has an optional `title` and `description`, as a value has.
+
+A **list of rows** is a list in which every item is a group or a named part with an `id`: a non-empty string that does not start with `$` and that no other item of the list has. A group's `id` is its own, beside its members, and never one of them; a named part's is the member `id` that section 7 gives it. Each item is a **row**, and a row's `id` does not change while the row is in the list.
+
+A list MUST be a list of rows where any of its items holds an action at any depth, since a row's `id` is part of the action's name (3.8). A server MAY treat any other list as a list of rows, by naming its items by `id` in a difference (5.2), and the same then holds for that list.
+
+In every other list an item's `id` names nothing. It may repeat, and it may change.
+
+A string step finds the one item of a list that has that `id` (3.8). Where two items have it, the step names nothing.
+
+### 3.5 Actions
 
 An action is a node of its own kind. It has six fields, all optional:
 
@@ -96,7 +104,7 @@ An action that does not apply at all is absent from the tree. An action that app
 
 A reader MUST NOT act on a field of an action that it does not know. That holds for a value of `effect` it does not know too. A reader that keeps a tree to apply differences to keeps the field, so a later change that names it still fits.
 
-`off` is a sentence, never an empty string. `input` says `"type": "object"` in so many words. The order of its `properties` is the order of the arguments, and an argument's name SHOULD be a name (3.2). An action with no `input` takes no arguments, and a server refuses any that are given.
+`off` is a sentence, never an empty string. `input` says `"type": "object"` in so many words. The order of its `properties` is the order of the arguments, and an argument's name SHOULD be a name (3.3). An action with no `input` takes no arguments, and a server refuses any that are given.
 
 **Arguments a face can draw.** Any JSON Schema may describe an argument. A face is expected to draw at least these, each a property of `input`, with `title` and `description` as the argument's words and `default` as the value it starts with:
 
@@ -115,89 +123,104 @@ A server that checks arguments checks these four formats, though JSON Schema by 
 
 The list is the one the Model Context Protocol allows in the forms a server asks a person to fill, as its draft stood on 4 December 2026, so a host that draws one draws the other. An argument outside the list (a nested object, a list of anything but choices) is allowed here and is not in those forms.
 
-### 3.5 Named parts
+### 3.6 Named parts
 
-A named part is a group with a name. **The name says what the part is and adds no way of reading or acting.** Whatever a named part offers is state and actions inside it, so a reader that ignores the name loses nothing it could do.
+A named part is a node with a name. **The name says what the part is and adds no way of reading or acting.** Whatever a named part offers is state and actions inside it, so a reader that ignores the name loses nothing it could do.
 
-Section 7 defines nine names, `talk`, `card`, `field`, `image`, `link`, `sidebar`, `value`, `group` and `list`. A name defined anywhere else MUST contain a `.` (`example.gauge`). `action` is never a name.
+Section 7 defines seven names: `talk`, `card`, `field`, `image`, `link`, `sidebar` and `data`. A name defined anywhere else MUST contain a `.` (`example.gauge`). `action`, `value`, `group` and `list` are never a part's name.
 
-A reader MUST treat a named part whose name it does not know as a group.
+A part's members are those that section 7 defines for it, each written as section 7 says, and MAY be the app's own besides. Each of the app's own members is a node, under a key that follows 3.3, as a card's answers are.
 
-An app's own parts have no name. Their keys are the app's words for them, unless the part of their kind gives them others (3.7).
+A reader MUST treat a named part whose name it does not know as a group whose members are the part's members that are nodes.
 
-### 3.6 Paths
+### 3.7 A node's words
 
-A path names a node by the steps from the top of the tree down to it. A step is a string or a whole number that is not negative.
+A key is a node's name: a step of the path of every action under it (3.8). Where nothing else is said, it is also the words a person reads for it. But a name is not words. It takes no punctuation, it cannot be translated, and rewording it renames every action under it. So a node that needs words says them in itself, and words never change a path.
 
-- At a group or a named part, a string step is a key.
+**Every node says its own words, in itself.** A value, a group and a list have a `title` and a `description`, and a value a `format` (3.2 to 3.4). An action has its `title` and `description` (3.5), and each argument its own in the action's `input`. Every named part has its words among its members (section 7). Words are in the tree and travel in every read, so they may change from one read to the next. A node with no words of its own is drawn by its key.
+
+### 3.8 Paths
+
+A path names a node, or a field of one, by the steps from the top of the tree down to it. A step is a string or a whole number that is not negative.
+
+- At a group, a string step is one of its members' keys.
 - At a list, a number step is a position, the first item being 0. At a list of rows, a string step is the `id` of a row.
-- At an action, a string step is one of its fields, and it is the path's last step.
+- At a named part, a string step is one of the app's own members' keys.
+- **A string step that starts with `$` names a field the protocol defines**, and the rest of the step is the field's name: at a value `$value`, `$title`, `$description` and `$format`; at a group `$id`, `$title` and `$description`; at a list `$title` and `$description`; at an action one of its fields (3.5); at a named part one of the members section 7 defines for it.
+- A step at a field that holds data is the path's last step, but in a part's members that section 7 defines as a list of records with an `id`, a talk's `lines`, where a string step is a record's `id` and a `$` step one of its members.
+- A step at a member that section 7 says holds nodes, a sidebar's `$value` or a talk's `$cards`, goes on as at that node or list of nodes.
 
-The empty path names the top.
+The empty path names the top. A path names nodes, not JSON members: a group's `members` and a list's `items` are never steps, and nothing in a step is escaped.
 
-A step is the key or the `id` itself, and nothing in a step is escaped. In JSON, the step `$ref` names the member that is written `$$ref` (4.2).
+```json
+["order", "pay"]
+["items", "b7", "remove"]
+["order", "total", "$value"]
+["desk", "$say"]
+["desk", "$lines", "l9", "$text"]
+```
 
-A number step may be used at any list, a list of rows included. A string step may be used only at a list of rows.
+A number step may be used at any list, a list of rows included. A string step may be used at a list only where it is a list of rows.
 
 **An action's name is its path.** It holds strings only, since every list on the way to an action is a list of rows. A path that reaches an action through a position is not its name, and an act that gives one is refused (6.3). A path is always carried as a sequence of steps and never joined into one string: a row's `id` is the app's own and may hold any character.
-
-### 3.7 A part's words
-
-A key is a part's name: a step of the path of every action under it (3.6). Where nothing else is said, it is also the words a person reads for it. But a name is not words. It takes no punctuation, it cannot be translated, and rewording it renames every action under it. So a part that needs words says them beside its key, and words never change a path.
-
-**Every node says its own words, in itself.** An action has its `title` and `description` (3.4), and each argument has its own in the action's `input`. A link, a talk and a field have theirs among their members (section 7). A value, a group or a list has no place for words beside what it holds, so the named part of its kind, `value`, `group` or `list`, holds it with its words: a `title`, a `description`, and for a value a `format` (7.7).
-
-Words are written in the tree, like any other member, and travel in every read. They may change from one read to the next. A node with no words of its own is written as it is, and a face uses its key.
 
 ## 4. The JSON encoding
 
 A tree is written as JSON text (RFC 8259) in UTF-8.
 
-A text does not conform where a member is written twice in one object, where the same key is there twice once the escape is off (4.2), where `$` is not a string, or where a field of an action that this document defines is of the wrong kind. A reader MAY refuse such a tree, and then treats the read as failed.
+A text does not conform where a member is written twice in one object, where a node is not an object with a member `$` that is a string, where a key starts with `$`, or where a field that this document defines is of the wrong kind. A reader MAY refuse such a tree, and then treats the read as failed.
 
 ### 4.1 Nodes
 
-- Null, a boolean, a number, a string and a list are written as the JSON value of the same kind.
-- A group is written as a JSON object, its members in the group's order.
-- An action is written as a JSON object whose first member is `"$": "action"`, followed by the fields it has, in the order `title`, `description`, `input`, `output`, `effect`, `off`.
-- A named part is written as a JSON object whose first member is `"$": "<name>"`, followed by its members in order.
+Every node is written as a JSON object whose member `$` says what it is, followed by its fields in the order below. A field that is absent is left out.
 
-A JSON object that has a member `$` is an action or a named part, and the member's value says which. A writer MUST write `$` in front of every member whose place it keeps. A reader MUST accept it anywhere in the object: a writer that holds a named part as its language's plain map writes a key that reads as a whole number in front of it (3.2).
+| Node | Written as |
+| --- | --- |
+| a value | `{"$": "value", "title", "description", "format", "value"}`, its `value` null, a boolean, a number or a string. |
+| a group | `{"$": "group", "id", "title", "description", "members"}`, its `members` an object from each key to its node, in the group's order. |
+| a list | `{"$": "list", "title", "description", "items"}`, its `items` an array of its nodes, in order. |
+| an action | `{"$": "action", "title", "description", "input", "output", "effect", "off"}`. |
+| a named part | `{"$": "<name>", …}`: the members section 7 defines for it, as it says, then the app's own, each a node. |
+
+`value`, `members` and `items` are always there, so a value of null is written `{"$": "value", "value": null}` and an empty group `{"$": "group", "members": {}}`.
+
+Anywhere else in a tree a JSON value is data, written as it is: an action's fields, a part's members that hold data, and what a `data` part holds (7.7). Nothing in data is read as a node, and nothing in it is escaped. An action's `input` is a JSON Schema with its own `$` keywords.
+
+A writer MUST write `$` first. A reader MUST accept it anywhere in the object: a writer that holds a node as its language's plain map writes a key that reads as a whole number in front of it (3.3).
 
 ### 4.2 Keys that start with `$`
 
-A key that starts with `$` is never a name (3.2), so it is always a key of data, in whatever group it sits. A writer MUST write such a key with one more `$` in front: the key `$ref` is written `$$ref`, and the key `$` is written `$$`. A reader MUST take one `$` off every member name that starts with `$`, other than the member `$` itself.
-
-Nothing inside an action's `input` is escaped or read as a node. It is a JSON Schema, carried as it is, with its own `$` keywords.
+No key of a group and no row's `id` starts with `$` (3.3, 3.4), so nothing in a tree is escaped. A writer MUST NOT write such a key, and a reader MAY refuse a tree that has one.
 
 ### 4.3 Order
 
-JSON leaves the order of an object's members to whoever reads it. This encoding does not: a writer MUST write a group's members in the group's order, and a reader MUST keep the order it read, except for the place of a key that reads as a whole number (3.2).
+JSON leaves the order of an object's members to whoever reads it. This encoding does not: a writer MUST write a group's `members` in the group's order, and a reader MUST keep the order it read, except for the place of a key that reads as a whole number (3.3).
 
-A reader therefore needs a parser that keeps the order of members. Most do. One that reads into a map without order, or into one that sorts its keys, does not conform. A parser that reads into a map which moves only the keys that read as whole numbers does conform: no name is such a key (3.2), so every key that leads to an action keeps its place.
+A reader therefore needs a parser that keeps the order of members. Most do. One that reads into a map without order, or into one that sorts its keys, does not conform. A parser that reads into a map which moves only the keys that read as whole numbers does conform: no name is such a key (3.3), so every key that leads to an action keeps its place.
 
 ### 4.4 An example
 
 A shop's order, at `/orders/42`:
 
 ```json
-{
-  "order": { "number": 42, "status": "paid", "total": "38.00 EUR" },
-  "customer": { "$": "link", "to": "/customers/7", "name": "A. Reader" },
-  "items": [
-    {
-      "id": "a1",
-      "name": "Tea, 250 g",
-      "quantity": 2,
+{ "$": "group", "members": {
+  "order": { "$": "group", "title": "Order 42", "members": {
+    "status": { "$": "value", "value": "open" },
+    "total": { "$": "value", "title": "Total", "format": "money", "value": "38.00 EUR" }
+  } },
+  "customer": { "$": "link", "to": "/customers/7", "title": "A. Reader" },
+  "items": { "$": "list", "items": [
+    { "$": "group", "id": "a1", "members": {
+      "name": { "$": "value", "value": "Tea, 250 g" },
+      "quantity": { "$": "value", "value": 2 },
       "remove": { "$": "action", "description": "Takes this item out of the order." }
-    },
-    {
-      "id": "b7",
-      "name": "Teapot",
-      "quantity": 1,
+    } },
+    { "$": "group", "id": "b7", "members": {
+      "name": { "$": "value", "value": "Teapot" },
+      "quantity": { "$": "value", "value": 1 },
       "remove": { "$": "action", "description": "Takes this item out of the order." }
-    }
-  ],
+    } }
+  ] },
   "add": {
     "$": "action",
     "title": "Add an item",
@@ -216,10 +239,10 @@ A shop's order, at `/orders/42`:
     "description": "Pays for the order.",
     "off": "The order is already paid."
   }
-}
+} }
 ```
 
-The action that removes the teapot is named `["items", "b7", "remove"]`. The action `["pay"]` is there and cannot be done now.
+The action that removes the teapot is named `["items", "b7", "remove"]`. The action `["pay"]` is there and cannot be done now. The order's total is the value at `["order", "total"]`, and the text it holds is at `["order", "total", "$value"]`.
 
 ### 4.5 Other encodings
 
@@ -241,35 +264,36 @@ Every answer that gives a tree or a difference says which version it brings the 
 
 A difference is a list of changes. Applied in order to the tree at one version, it gives the tree at another.
 
-A change is a JSON object with a `path` (3.6) and exactly one of `set`, `remove`, `insert`, `append` and `move`.
+A change is a JSON object with a `path` (3.8) and exactly one of `set`, `remove`, `insert`, `append` and `move`.
 
 | Change | What it does |
 | --- | --- |
-| `{"path": P, "set": N}` | The node at `P` becomes `N`. |
-| `{"path": P, "remove": true}` | The node at `P` is taken out. |
+| `{"path": P, "set": N}` | The node or field at `P` becomes `N`. |
+| `{"path": P, "remove": true}` | The node or field at `P` is taken out. |
 | `{"path": P, "insert": [N, …]}` | The nodes are put into the list at `P`. |
 | `{"path": P, "append": "…"}` | The text is added to the end of the string at `P`. |
 | `{"path": P, "move": true}` | The node at `P` moves within its group or list. |
 
-`set`, `insert` and `move` may carry `before`, a step that names a neighbour: a key in a group, a row's `id` or a position in a list. What is added or moved goes in front of that neighbour. Without `before` it goes to the end. A position in `before` counts the list as it is before the change. `before` never names the node that is moved. A key that reads as a whole number has no place (3.2): a writer MUST NOT move one, name one in `before`, or give `before` when it adds one.
+`set`, `insert` and `move` may carry `before`, a step that names a neighbour: a key in a group, a row's `id` or a position in a list. What is added or moved goes in front of that neighbour. Without `before` it goes to the end. A position in `before` counts the list as it is before the change. `before` never names the node that is moved. A key that reads as a whole number has no place (3.3): a writer MUST NOT move one, name one in `before`, or give `before` when it adds one.
 
-A node in a `set` or an `insert` is written as section 4 says. A `set` at a field of an action carries that field's value as it is, so an `input` is a JSON Schema with nothing escaped. No path goes inside an `input`. So what a node in a change is depends on what its path names in the tree at that moment, and a reader that turns JSON into nodes of its own reads each change as it applies it, not before.
+A node in a `set` or an `insert` is written as section 4 says. A `set` at a field, a path whose last step starts with `$`, carries the field's value as it is: `["order", "total", "$value"]` takes a string, and an action's `$input` a JSON Schema. No path goes inside data. So what a change carries depends on what its path names in the tree at that moment, and a reader that turns JSON into nodes of its own reads each change as it applies it, not before.
 
 **`set`.** Where `P` is empty, `N` replaces the whole tree and MUST be a group. Where `P` names something that is there, `N` replaces it in place: a key keeps its place in its group and an item its place in its list. Where the path names a row by its `id`, `N` MUST have that `id`. Where it names an item by its position, `N` may be anything: the row that was there is gone and another has come. Where `P`'s last step is a key its group does not have, the key is added, in front of `before` or at the end. A `set` that replaces something MUST NOT carry `before`.
 
-**`remove`.** `P` names a key of a group, a row or a position of a list, or a field of an action. The items of a list after the one removed move up.
+**`remove`.** `P` names a key of a group, a row or a position of a list, or a field that may be absent. The items of a list after the one removed move up.
 
-**`insert`.** `P` names a list. The nodes go in, in the order given, in front of `before` or at the end. Items are added to a list with this, never with `set`.
+**`insert`.** `P` names a list, or a part's member that section 7 defines as a list. The nodes go in, in the order given, in front of `before` or at the end. Items are added to a list with this, never with `set`.
 
-**`append`.** `P` names a string. The text is itself a string by section 3.1, so a writer that cuts a growing text never cuts through a surrogate pair. A string changes any other way by `set`.
+**`append`.** `P` names a field that holds a string: a value's `$value`, or a part's member such as a line's `$text`. The text is itself a string by section 3.1, so a writer that cuts a growing text never cuts through a surrogate pair. A string changes any other way by `set`.
 
 **`move`.** `P` names a key of a group, or a row or a position of a list.
 
-A change MAY name a field of an action, so an action that goes off, or comes back, is one small change. A field takes `set` and `remove`, and `append` where it holds a string, and nothing else, and no `before`. A field that is added goes to its place in the order of section 4.1, and one this document does not define goes after those, behind any such field already there.
+A change MAY name a field, so a value that changes, a title that is reworded or an action that goes off is one small change. A field takes `set`, `remove` where it may be absent, and `append` where it holds a string, and nothing else, and no `before`. A field that is added goes to its place in the order of section 4.1, and one this document does not define goes after those, behind any such field already there.
 
 ```json
-{ "path": ["pay", "off"], "set": "The order is already paid." }
-{ "path": ["pay", "off"], "remove": true }
+{ "path": ["order", "total", "$value"], "set": "19.00 EUR" }
+{ "path": ["pay", "$off"], "set": "The order is already paid." }
+{ "path": ["pay", "$off"], "remove": true }
 ```
 
 ### 5.3 Applying a difference
@@ -289,13 +313,13 @@ A talk in which one line is being written, and then two things happen: someone e
 ```json
 [
   {
-    "path": ["debate", "lines"],
+    "path": ["debate", "$lines"],
     "insert": [{ "id": "l3", "speaker": "Host", "text": "One minute left.", "status": "said" }],
     "before": "l2"
   },
-  { "path": ["debate", "lines", "l2", "text"], "append": " places." },
-  { "path": ["debate", "lines", "l2", "status"], "set": "said" },
-  { "path": ["debate", "say", "off"], "remove": true }
+  { "path": ["debate", "$lines", "l2", "$text"], "append": " places." },
+  { "path": ["debate", "$lines", "l2", "$status"], "set": "said" },
+  { "path": ["debate", "$say", "$off"], "remove": true }
 ]
 ```
 
@@ -360,7 +384,7 @@ A server need keep nothing for a reader between requests. What it does keep only
 | Member | |
 | --- | --- |
 | `address` | The scene the action is in. |
-| `path` | The action's name (3.6). |
+| `path` | The action's name (3.8). |
 | `input` | Optional. The action's arguments, an object that fits its `input` schema. Left out, it is an empty object. It is plain JSON with nothing escaped, as every schema is. |
 | `at` | Optional. The version the seat had read when it chose the action. |
 | `part`, `last` | Optional. With `at`: the view the seat holds (6.6). |
@@ -451,7 +475,7 @@ A check asks what an act would be answered, and does nothing.
 | Member | |
 | --- | --- |
 | `address` | The scene the action is in. |
-| `path` | The action's name (3.6). |
+| `path` | The action's name (3.8). |
 | `input` | Optional. The arguments so far. |
 
 The answer is `{"ok": true}`, or the refusal the act would get (6.3) with `"ok": false`.
@@ -474,12 +498,12 @@ A scene may be larger than a reader can take. A model's host caps what one answe
 
 | Member | |
 | --- | --- |
-| `part` | A path (3.6) of string steps to a node. The reader wants that node and what is under it. |
+| `part` | A path (3.8) of string steps to a node. The reader wants that node and what is under it. |
 | `last` | A whole number above zero. Every list of rows that is longer is given by its last rows, that many. |
 
 **What is answered is still a tree.** It is the scene's tree with parts left out, and it is called a **view**:
 
-- With `part`, every group or named part on the way down holds only the key that leads on, and every list of rows on the way holds only the row that leads on, which keeps its `id`. A named part on the way keeps its name. The node that `part` names is whole.
+- With `part`, every group or named part on the way down holds only the member that leads on, and every list of rows on the way holds only the row that leads on, which keeps its `id`. A named part on the way keeps its name. The node that `part` names is whole.
 - With `last`, every list of rows in what is left that has more rows than that holds only its last ones.
 
 So a view fits section 3. A row has its `id`, an action has its name, and the path to anything in a view is the path it has in the scene. A reader applies a difference to a view as to any tree. One thing differs: a named part on the way may lack a member that section 7 says is always there.
@@ -489,9 +513,9 @@ The answer says beside the tree what was left out:
 ```json
 {
   "version": "v31",
-  "tree": { "desk": { "$": "talk", "lines": [ … ], "say": { "$": "action", … } } },
+  "tree": { "$": "group", "members": { "desk": { "$": "talk", "lines": [ … ], "say": { "$": "action", … } } } },
   "part": ["desk"],
-  "cut": [{ "path": ["desk", "lines"], "count": 240 }]
+  "cut": [{ "path": ["desk", "$lines"], "count": 240 }]
 }
 ```
 
@@ -571,8 +595,8 @@ addresses in links. A listed scene may still be absent or refused to the seat.
 | Member of a scene's shape | |
 | --- | --- |
 | `name`, `address`, `params` | As `scenes` gives them. |
-| `tree` | A JSON Schema of the scene's tree as section 4 writes it, with each action and named part as an object whose `$` is a constant. |
-| `actions` | Each action the scene can ever offer, by a key made of its path's steps joined by `.`, with `[]` after a list's key where a row's `id` is: `items[].remove`. Each has `path`, its steps with `null` where a row's `id` goes, and the fields an action says of itself (3.4) but `off`, which only the tree can say, now. |
+| `tree` | A JSON Schema of the scene's tree as section 4 writes it, with each node as an object whose `$` is a constant. |
+| `actions` | Each action the scene can ever offer, by a key made of its path's steps joined by `.`, with `[]` after a list's key where a row's `id` is: `items[].remove`. Each has `path`, its steps with `null` where a row's `id` goes, and the fields an action says of itself (3.5) but `off`, which only the tree can say, now. |
 | `unknown` | In place of `tree` and `actions`, where the server cannot say the scene's shape ahead: why, as a sentence. |
 
 Rules:
@@ -583,7 +607,7 @@ Rules:
 
 ## 7. The named parts
 
-Each is a group with the members below. A named part MAY hold other members, which are the app's own.
+Each is written with the members below, and a path names each of them with `$` in front of its name (3.8). Where a member is said to hold a node or nodes, it holds them as section 4 writes them; every other member holds data. A named part MAY hold other members, the app's own, each a node (3.6).
 
 ### 7.1 `talk`
 
@@ -591,13 +615,14 @@ A conversation: lines said, and the actions by which a seat takes part.
 
 | Member | |
 | --- | --- |
-| `lines` | A list of rows, each a line (below). Always there. |
+| `lines` | A list of lines (below), each with its `id`: data, a step at it naming a line by its `id`. Always there. |
 | `title` | Optional. The talk's words as a face shows them, as a heading: "Desk", or a thread's subject. |
+| `description` | Optional. What the talk is for, as one sentence in the app's words. |
 | `id` | Optional. The talk's own, where a scene holds several or puts another in its place: a face keeps what a person was typing for the talk with that `id`, and starts afresh for another. |
 | `open` | `false` once the talk has ended: no line can be said in it and none is coming. Absent or `true` otherwise. |
 | `multiline` | Optional boolean. When true, Enter starts a paragraph and a Send control submits the composer. Ordinary chat sends on Enter. |
-| `say` | An action that says a line. Its `input` requires a string named `line` and MAY declare additional arguments. Absent where this seat cannot speak here at all. |
-| `cards` | A list of `card` parts waiting for this seat's answer. |
+| `say` | An action, a node, that says a line. Its `input` requires a string named `line` and MAY declare additional arguments. Absent where this seat cannot speak here at all. |
+| `cards` | A list of `card` parts waiting for this seat's answer, each a node. |
 | `error` | Why the talk has stopped, as a sentence, where it stopped on a failure that left no line. Absent otherwise. |
 
 A line:
@@ -634,8 +659,10 @@ A question put to this seat, waiting for its answer.
 | --- | --- |
 | `id` | The card's own. |
 | `summary` | What it asks, as a sentence. |
+| `title` | Optional. Its words as a face shows them, over its question. |
+| `description` | Optional. More on what it asks, as one sentence in the app's words. |
 
-Its answers are the actions it holds, for example `yes` and `no`.
+Its answers are the actions it holds, the app's own members (3.6), for example `yes` and `no`.
 
 ### 7.3 `field`
 
@@ -644,7 +671,7 @@ A value the seat can change in place.
 | Member | |
 | --- | --- |
 | `value` | The value now: data. |
-| `set` | An action that changes it. Its `input` has one argument, `value`. |
+| `set` | An action, a node, that changes it. Its `input` has one argument, `value`. |
 | `title` | Optional. Its words as a face shows them. Where it is absent, a face uses the field's key. |
 | `description` | Optional. What the value is, as one sentence in the app's words. |
 
@@ -652,6 +679,7 @@ A value the seat can change in place.
 
 | Member | |
 | --- | --- |
+| `title` | Optional. Its words as a face shows them, as a caption's heading. |
 | `description` | What the picture shows, in words. Always there, since a model, a program and a face without pictures have nothing else. |
 | `src` | Optional. Where the picture is: a URL. |
 
@@ -673,60 +701,42 @@ A region that keeps its content in view while the rest of the scene scrolls.
 
 | Member | |
 | --- | --- |
-| `value` | The content of the sidebar. Required. Any node (3.1). |
+| `value` | The content of the sidebar: a node. Required. |
 | `beside` | A boolean. Absent or `false` places the sidebar above or below the main area. `true` places it to the left or right. |
 | `after` | A boolean. Absent or `false` places the sidebar before the main area (above or left). `true` places it after (below or right). |
 | `current` | Optional string. The ID of the current row in `value`. A face marks the matching row, independently of keyboard focus. With no match or no current ID, it marks none. Selection leaves the row’s actions and links available according to their usual rules. |
 | `narrow` | An optional boolean. With `beside: true`, `true` requests a narrower sidebar. Absent or `false` requests the usual width. Top and bottom bars size to their content with either value. |
 
 A face that draws regions lays out a list of sidebar items in order, across a top or bottom bar or down a left or right sidebar. Default presenters center the sidebar content horizontally within its region.
-A single node, such as a talk, occupies the region itself. Paths into the content pass through `value` (3.6).
+A single node, such as a talk, occupies the region itself. Paths into the content pass through `$value` (3.8).
 
 When a group has several sidebars, the face places them in group order, each in the space left by the preceding sidebars.
 For example, a mail scene can give the folder sidebar first, the thread sidebar second and the conversation third.
 
 ```json
-{
-  "folders": { "$": "sidebar", "value": [{ "$": "link", "to": "/inbox", "title": "Inbox" }] },
-  "threads": { "$": "sidebar", "beside": true, "narrow": true, "value": [{ "$": "link", "to": "/threads/1", "title": "Friday rehearsal" }] },
+{ "$": "group", "members": {
+  "folders": { "$": "sidebar", "value": { "$": "list", "items": [{ "$": "link", "to": "/inbox", "title": "Inbox" }] } },
+  "threads": { "$": "sidebar", "beside": true, "narrow": true, "value": { "$": "list", "items": [{ "$": "link", "to": "/threads/1", "title": "Friday rehearsal" }] } },
   "conversation": { "$": "talk", "lines": [] }
-}
+} }
 ```
 
 The folder bar spans the top. The thread list sits on the left beneath it, beside the conversation.
 
-### 7.7 `value`, `group` and `list`
+### 7.7 `data`
 
-A value, a group or a list with words of its own (3.7). Each part holds its node in a member named for what it holds, beside its words:
+JSON that the protocol does not read into nodes: a chart's points, a map's shapes, a game's board. The app's own drawing takes it whole, a program or a model reads the JSON, and a face that cannot draw it shows its words.
 
-| Part | Holds | Its words |
-| --- | --- | --- |
-| `value` | `value`: null, a boolean, a number or a string. | `title`, `description`, `format` |
-| `group` | `members`: a group. | `title`, `description` |
-| `list` | `items`: a list. | `title`, `description` |
-
-| Word | |
+| Member | |
 | --- | --- |
+| `value` | The JSON, as it is: data. Required. |
 | `title` | Optional. Its words as a face shows them, in place of its key. |
-| `description` | Optional. What it is, as one sentence in the app's words. |
-| `format` | Optional, of a `value` only. How to read it: `date`, `date-time`, or a name the app and its faces agree on, such as `money`. |
+| `description` | What it is, as one sentence in the app's words. A face that does not draw it shows this. |
 
-Rules:
-
-- A path goes through the member that holds the node (3.6). The action `pay` in a group `order` with words is named `["order", "members", "pay"]`.
-- **A list's item is never one of these parts.** An item has no key whose words they would take, and a row has its `id` at its top (3.3). Words for what a row holds go on the row's members, and words for the list on the list.
-- They are for words: a node with none is written as it is.
+No path goes inside `value`, so `data` holds no action and no part, and a change to it sets `$value` whole.
 
 ```json
-{
-  "order": {
-    "$": "group", "title": "Your order",
-    "members": {
-      "total": { "$": "value", "title": "Total", "format": "money", "value": 3800 },
-      "pay": { "$": "action", "title": "Pay" }
-    }
-  }
-}
+"route": { "$": "data", "title": "Route", "description": "The delivery route, as points.", "value": [[52.1, 4.3], [52.2, 4.4]] }
 ```
 
 ## 8. Bindings
@@ -750,7 +760,7 @@ A server conforms when:
 
 A reader conforms when:
 
-- it keeps every group's order, as section 3.2 says;
+- it keeps every group's order, as section 3.3 says;
 - it applies a difference as section 5.3 says, or reads whole;
 - it treats a named part it does not know as a group, does not act on a field of an action that it does not know and keeps it, and ignores a member of an answer that it does not know;
 - it names an action by its path, as a sequence of steps.

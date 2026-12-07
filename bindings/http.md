@@ -18,7 +18,7 @@ The reference library serves REST with `app.serve(port, 'rest', {context})`. A s
 | An act | `POST` to the action's path under the address: `POST /orders/42/items/b7/remove` |
 | A check | The same `POST`, with `Libretto-Request: check` |
 
-An action's path (spec 3.6) follows its scene's address, one step a path segment, a row's step being its `id`. Each segment is percent-encoded as a URL's path is.
+An action's path (spec 3.8) follows its scene's address, one step a path segment, a row's step being its `id` and a step to a named part's own member keeping its `$` (`/orders/42/desk/$say`). Each segment is percent-encoded as a URL's path is; a `$` may be written as it is or as `%24`.
 
 **Under a path.** A server MAY give the binding a path of its own, such as `/libretto`: then `/libretto` is the scene at `/`, `/libretto/increment` the scene at `/increment`, and every address the binding gives out says so, each link's `to` in a tree and the address of `moved`. The addresses of the protocol stay as they are.
 

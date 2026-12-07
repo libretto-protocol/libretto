@@ -136,6 +136,21 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     a value's words apart from an action's; one part for all three, whose name would say what was done to a node and
     not what it is.
 
+42. **Every node has one form** (7 December 2026), replacing decision 41 where they differ. A title must never
+    change the form of a tree, so every node is written alike, whatever it says: a value as
+    `{"$": "value", "value": …}`, a group as `{"$": "group", "members": {…}}`, a list as `{"$": "list", "items": […]}`,
+    each with its optional `title` and `description` and a value's `format` in itself; the top of a tree is a group.
+    A row is a group whose `id` is its own, beside its members. A path names nodes, not JSON members: a step at a
+    group is a member's key and at a list a row's `id`, so `["order", "pay"]` and `["items", "b7", "remove"]` hold
+    whatever the encoding; a step that starts with `$` names a field the protocol defines (`["order", "total",
+    "$value"]`, `["desk", "$say"]`), so no key and no `id` starts with `$` and nothing is escaped. Named parts keep the
+    members section 7 defines, and an app's own members of a part are nodes. A new part, `data`, holds JSON the
+    protocol does not read into nodes, with its `title` and `description`. `talk`, `card` and `image` take a `title`
+    and a `description` like every other node. Runners-up, not taken: bare values with their titles held by their
+    group, which spread a value's words apart from it; a group named `object` and a list `array`, after JSON Schema,
+    which name the encoding; a row's `id` among its members as a value; two kinds of path, one for names and one
+    for differences.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.

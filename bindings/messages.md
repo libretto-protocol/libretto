@@ -68,8 +68,8 @@ A watch is named by its request's `id`, which it needs, and which no other watch
 Its first answer carries the `id`, as any answer does. Each notice after it carries `watch` in place of `id`, the watch's id, beside a read's answer:
 
 ```json
-{ "id": 4, "version": "v8", "tree": { "counter": 2, … } }
-{ "watch": 4, "version": "v9", "tree": { "counter": 5, … } }
+{ "id": 4, "version": "v8", "tree": { "$": "group", "members": { "counter": { "$": "value", "value": 2 }, … } } }
+{ "watch": 4, "version": "v9", "tree": { "$": "group", "members": { "counter": { "$": "value", "value": 5 }, … } } }
 ```
 
 `{"unwatch": {"watch": 4}}` stops it, and is answered `{"stopped": true}`; an `unwatch` that names no watch of the connection is answered with `error`. Every watch of a connection stops when the connection ends.
