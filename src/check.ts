@@ -2,8 +2,8 @@
  * A check that a tree of the written form fits the data model (spec section 3) and its one form (spec section 4). Each
  * failure is a sentence that names the path.
  *
- * It checks the members of section 7 only where they hold nodes, and it cannot check what only two trees show, such as
- * a row's `id` that changed.
+ * It checks the members of section 7: those a part always has, and what each holds. It cannot check what only two trees
+ * show, such as a row's `id` that changed.
  */
 import { FIELDS, MARK, NODE_MEMBERS, PART_MEMBERS, fieldsOf, memberOf, wellFormed } from './apply.ts';
 import { entriesOf, fieldProblem, isList, isObject, where } from './json.ts';
@@ -16,6 +16,20 @@ export const isName = (key: string): boolean => NAME.test(key);
 
 /** The names this version defines for a part (spec section 7). */
 export const PARTS: readonly string[] = Object.keys(PART_MEMBERS);
+
+/** What a part's own member holds (spec section 7). */
+type Holds = 'string' | 'boolean' | 'action' | 'node' | 'records' | 'cards' | 'data';
+const WORDS = { title: ['string', false], description: ['string', false] } as const;
+/** Each part's own members: what each holds, and whether the part always has it. */
+const RULES: { readonly [part: string]: { readonly [member: string]: readonly [Holds, boolean] } } = {
+  talk: { id: ['string', false], ...WORDS, lines: ['records', true], open: ['boolean', false], multiline: ['boolean', false], say: ['action', false], cards: ['cards', false], error: ['string', false] },
+  card: { id: ['string', true], ...WORDS, summary: ['string', true] },
+  field: { ...WORDS, value: ['data', true], set: ['action', true] },
+  image: { title: ['string', false], description: ['string', true], src: ['string', false] },
+  link: { ...WORDS, to: ['string', true] },
+  sidebar: { value: ['node', true], beside: ['boolean', false], after: ['boolean', false], narrow: ['boolean', false], current: ['string', false] },
+  data: { title: ['string', false], description: ['string', true], value: ['data', true] },
+};
 
 const ACTION = 1;
 const PART = 2;
@@ -139,6 +153,7 @@ export function check(tree: Json): string[] {
       default: {
         const own = fieldsOf(mark);
         if (own === undefined && mark.indexOf('.') < 0) say(`A named part is one of ${Object.keys(PART_MEMBERS).join(', ')}, or has a name that contains a dot. This one is named ${JSON.stringify(mark)}.`);
+        if (own !== undefined) ownMembers(mark, node);
         const holding = (own === undefined ? undefined : NODE_MEMBERS[mark]) ?? {};
         let holds = PART;
         for (const [name, value] of entriesOf(node)) {
@@ -154,6 +169,35 @@ export function check(tree: Json): string[] {
       }
     }
   };
+
+  /** A part's own members: each it always has is there, and each holds what section 7 says. */
+  function ownMembers(mark: string, node: JsonGroup): void {
+    const part = mark === 'data' ? 'data part' : mark;
+    const one = `${/^[aeiou]/.test(part) ? 'An' : 'A'} ${part}`;
+    for (const [name, [holds, always]] of Object.entries(RULES[mark] ?? {})) {
+      const value = memberOf(node, name);
+      if (value === undefined) {
+        if (always) say(`${one} always has its \`${name}\`.`);
+        continue;
+      }
+      within(`$${name}`, () => {
+        if (holds === 'string' && typeof value !== 'string') say(`${one}'s \`${name}\` is a string.`);
+        else if (holds === 'boolean' && typeof value !== 'boolean') say(`${one}'s \`${name}\` is true or false.`);
+        else if (holds === 'action' && memberOf(value as JsonGroup, MARK) !== 'action') say(`${one}'s \`${name}\` is an action.`);
+        else if (holds === 'cards' && !(isList(value) && value.every(each => isObject(each) && memberOf(each, MARK) === 'card'))) say(`${one}'s \`${name}\` is a list of cards.`);
+        else if (holds === 'records') {
+          if (!isList(value)) { say(`${one}'s \`${name}\` is a list.`); return; }
+          const seen = new Set<string>();
+          value.forEach((each, index) => within(index, () => {
+            const id = isObject(each) ? memberOf(each, 'id') : undefined;
+            if (typeof id !== 'string' || id === '') say('Each of these has its `id`, a string that is not empty.');
+            else if (seen.has(id)) say(`Another of these has the \`id\` ${JSON.stringify(id)} too.`);
+            else seen.add(id);
+          }));
+        } else if (name === 'id' && typeof value === 'string' && (value === '' || value.charCodeAt(0) === 36)) say('An `id` is not empty, and does not start with `$` (spec 3.4).');
+      });
+    }
+  }
 
   if (!isObject(tree) || memberOf(tree, MARK) !== 'group') failures.push('At the top: The top of a tree must be a group.');
   else visit(tree);

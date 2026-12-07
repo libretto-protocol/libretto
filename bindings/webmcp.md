@@ -43,15 +43,18 @@ WebMCP's hints differ from the Model Context Protocol's. The draft names four: `
 | | Hints |
 | --- | --- |
 | `read`, `open` | `readOnlyHint`, and `untrustedContentHint`: a scene holds what other people wrote in it, a talk's lines above all, and an agent is told that it is not the page's own word. |
-| an action whose `effect` is `read` | `readOnlyHint` |
-| an action whose `effect` is `destroy` | `consequentialHint` |
-| `act`, which may take any action | `consequentialHint` |
+| an action whose `effect` is `read` | `readOnlyHint`, and `untrustedContentHint` |
+| an action whose `effect` is `destroy` | `consequentialHint`, and `untrustedContentHint` |
+| any other action | `untrustedContentHint` |
+| `act`, which may take any action | `consequentialHint`, and `untrustedContentHint` |
+
+An act answers with what changed, which may hold what other people wrote, so every tool says `untrustedContentHint`.
 
 The draft's own sentence for each hint was not read whole (section 6); this mapping is the writer's reading of the names, to be checked against it. Chrome 158 takes all four by these names (section 6).
 
 ## 5. The person at the page
 
-The page asks the person before an agent's call takes an action whose `effect` is `destroy`, as it asks before the person's own. Where the person says no, the call is answered with a refusal, code `declined`. This is the face's choice, not the protocol's: a page with no person at it would not ask.
+The page asks the person before an agent's call takes an action whose `effect` is `destroy`. It does not yet ask before the person's own, as the terminal does (ROADMAP.md, Waiting). Where the person says no, the call is answered with a refusal, code `declined`. This is the face's choice, not the protocol's: a page with no person at it would not ask.
 
 ## 6. What was read, and what was tried
 
