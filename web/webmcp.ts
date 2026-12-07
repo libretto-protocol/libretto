@@ -1,7 +1,8 @@
 import { isObject } from '../src/json.ts';
-import { actionAt } from '../src/path.ts';
+import { actionAt, at, children } from '../src/path.ts';
 import { callOf, toolsOf } from '../src/tools.ts';
-import type { ActAnswer, JsonGroup, Path, ReadAnswer } from '../src/types.ts';
+import type { ActAnswer, Json, JsonGroup, Path, ReadAnswer, ViewOf } from '../src/types.ts';
+import { view, viewProblem, viewed } from '../src/view.ts';
 
 type Scene = { address: string; answer: ReadAnswer | undefined };
 type Page = {
@@ -22,8 +23,55 @@ type ModelDocument = Document & { modelContext?: {
 } };
 
 const refusal = (sentence: string, code: string) => ({ taken: false, sentence, code });
-const read = ({ address, answer }: Scene) => ({ address, ...answer });
 const invalid = (sentence: string) => refusal(sentence, 'invalid');
+
+/** How many of a long list's last rows a read gives where the agent says no `last`, as over MCP (bindings/mcp.md 5.1). */
+const LAST = 30;
+/** The most characters one answer holds, as over MCP. */
+const MOST = 40000;
+
+/** The sizes of what a node holds, for an agent that has to choose a part to read. */
+function sizes(node: Json, part: Path): string {
+  const said: string[] = [];
+  for (const [step, child] of children(node)) {
+    said.push(`${JSON.stringify([...part, step])} (${JSON.stringify(child).length} characters)`);
+    if (said.length === 20) break;
+  }
+  return said.join(', ');
+}
+
+/**
+ * The scene the page shows, as the agent asked for it (spec 6.6): one part, and long lists by their last rows, the
+ * last 30 where it gives no `last`. An answer longer than MOST is refused as `large`, naming what the scene holds.
+ */
+function read({ address, answer }: Scene, given: unknown): object {
+  const asked = isObject(given) ? given as ViewOf : {};
+  const of: ViewOf = { ...(asked.part === undefined ? {} : { part: asked.part }), last: asked.last ?? LAST };
+  const problem = viewProblem(of);
+  if (problem !== undefined) return { sentence: problem, code: 'invalid' };
+  if (!answer || !('tree' in answer)) return { address, ...answer };
+  const made = view(answer.tree, of);
+  if (!made.ok) return { sentence: made.sentence, code: 'gone' };
+  const shown = { address, ...answer, tree: made.value.tree, ...viewed(of, made.value) };
+  const size = JSON.stringify(shown).length;
+  if (size <= MOST) return shown;
+  const node = at(answer.tree, of.part ?? []);
+  const held = node === undefined ? '' : sizes(node, of.part ?? []);
+  return { sentence: `The scene is ${size} characters as asked for, and one answer holds at most ${MOST}. Read less of it: give a smaller "last", or read one part by giving "part".${held === '' ? '' : ` It holds ${held}.`}`, code: 'large' };
+}
+
+/** What `read` and `open` take beside an address: a part, and how many last rows. */
+const viewArguments = {
+  part: { type: 'array', items: { type: 'string' }, description: 'A path to one part of the scene, such as ["desk"]. The answer holds that part only.' },
+  last: { type: 'integer', minimum: 1, description: `How many of a long list's last rows to give. ${LAST} where it is not given; "cut" says how many a list has.` },
+};
+
+/** An act's answer, without its changes where they are more than one answer holds: the action was taken all the same. */
+function fitted(answer: ActAnswer): ActAnswer {
+  if (answer.taken !== true || answer.changes === undefined || JSON.stringify(answer).length <= MOST) return answer;
+  const { changes: _changes, since: _since, part: _part, cut: _cut, ...rest } = answer;
+  return rest;
+}
 
 export function offerWebMcp(document: Document, page: Page): {
   update(tree: JsonGroup | undefined): void; close(): void;
@@ -57,24 +105,24 @@ export function offerWebMcp(document: Document, page: Page): {
     if (action.effect === 'destroy' && !document.defaultView?.confirm('Allow the WebMCP tool to take this action?')) {
       return refusal('The action was declined.', 'declined');
     }
-    return page.act(path, input, answer.version);
+    return fitted(await page.act(path, input, answer.version));
   }
 
   const fixed: Tool[] = [
     {
       name: 'read', title: 'Read this scene',
-      description: 'Read the scene currently shown in this tab.',
-      inputSchema: { type: 'object', additionalProperties: false },
+      description: `Read the scene currently shown in this tab. A long list is given by its last ${LAST} rows, and "cut" says how many it has. Give "last" for more, or "part" to read one part of a large scene.`,
+      inputSchema: { type: 'object', properties: viewArguments, additionalProperties: false },
       annotations: { readOnlyHint: true, untrustedContentHint: true },
-      execute: async () => read(page.scene()),
+      execute: async input => read(page.scene(), input),
     },
     {
       name: 'open', title: 'Open a scene',
       description: 'Follow a scene address in this tab.',
-      inputSchema: { type: 'object', properties: { address: { type: 'string' } }, required: ['address'] },
+      inputSchema: { type: 'object', properties: { address: { type: 'string' }, ...viewArguments }, required: ['address'] },
       annotations: { readOnlyHint: true, untrustedContentHint: true },
       execute: async input => isObject(input) && typeof input.address === 'string' && input.address.startsWith('/')
-        ? read(await page.open(input.address)) : invalid('Give a scene address starting with /.'),
+        ? read(await page.open(input.address), input) : invalid('Give a scene address starting with /.'),
     },
     {
       name: 'act', title: 'Take an action by path',

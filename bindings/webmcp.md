@@ -16,9 +16,11 @@ Over the Model Context Protocol a list of tools may not follow one caller's scen
 
 | Tool | What it does |
 | --- | --- |
-| `read` | Answers the scene the page shows: `{"address", "version", "tree"}`. |
+| `read` | Answers the scene the page shows: `{"address", "version", "tree"}`, with `part` and `cut` where the tree is a view. |
 | `open` | Opens another scene in the page, as a link does, and answers it as `read` does. |
 | `act` | Takes an action by its path and its arguments, for an action that has no tool of its own (section 3). |
+
+`read` and `open` take `part` and `last` (spec 6.6), as the Model Context Protocol's `read` does (bindings/mcp.md 5.1), and cut the tree the page holds, with no request to the server. Where the agent gives no `last`, a long list of rows is given by its last 30. An answer longer than 40,000 characters is refused with the code `large`, its sentence naming what the scene holds with the size of each, so that the agent reads one part. An act whose changes would pass that size is answered without them, and the agent reads again. A person's page shows the whole scene: these limits are the agent's.
 
 **And one for each action of the scene,** derived from the scene tree by the reference library:
 
