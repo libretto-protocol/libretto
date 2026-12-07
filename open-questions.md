@@ -149,7 +149,9 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     and a `description` like every other node. Runners-up, not taken: bare values with their titles held by their
     group, which spread a value's words apart from it; a group named `object` and a list `array`, after JSON Schema,
     which name the encoding; a row's `id` among its members as a value; two kinds of path, one for names and one
-    for differences.
+    for differences. Path length, weighed once it was built: every action of the examples has as many steps as
+    before, `$` in front of a part's own member being the only addition, and a value's change in a difference takes
+    one step more (`$value`); both stay. Runner-up, not taken: a sidebar that passes paths through to what it holds.
 
 ## 2. Adopted on the author's instruction
 
