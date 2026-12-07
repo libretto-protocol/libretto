@@ -39,9 +39,13 @@
       <div class="label"><span>The order at /orders/42, as every reader sees it</span><span>JSON</span></div>
 <pre>{
   <span class="k">"order"</span>: {
-    <span class="k">"number"</span>: 42,
-    <span class="k">"status"</span>: <span class="s">"paid"</span>,
-    <span class="k">"total"</span>: <span class="s">"38.00 EUR"</span>
+    <span class="m">"$": "group"</span>,
+    <span class="k">"title"</span>: <span class="s">"Order 42"</span>,
+    <span class="k">"members"</span>: {
+      <span class="k">"number"</span>: 42,
+      <span class="k">"status"</span>: <span class="s">"paid"</span>,
+      <span class="k">"total"</span>: <span class="s">"38.00 EUR"</span>
+    }
   },
   <span class="k">"customer"</span>: {
     <span class="m">"$": "link"</span>,
@@ -224,7 +228,7 @@
   <div class="prose">
     <div class="kicker">4 · How it works</div>
     <h2>One tree, followed as it changes</h2>
-    <p><strong>A scene is one tree.</strong> Its nodes are what JSON has, plus actions, each with its words, its arguments as a JSON Schema, and <code>off</code> where it cannot be done now, and a few named parts that mean the same in every app: a talk, a card, a field, an image, a link, a sidebar (<a href="spec.html#3-the-data-model">spec 3</a>).</p>
+    <p><strong>A scene is one tree.</strong> Its nodes are what JSON has, plus actions, each with its words, its arguments as a JSON Schema, and <code>off</code> where it cannot be done now, and a few named parts that mean the same in every app: a talk, a card, a field, an image, a link, a sidebar, and a value, a group or a list with words of its own (<a href="spec.html#3-the-data-model">spec 3</a>, <a href="spec.html#37-a-parts-words">3.7</a>).</p>
     <p><strong>An action is named by its path,</strong> a row by its <code>id</code>: removing the teapot is <code>["items", "b7", "remove"]</code>. A refusal says why, in the app's words, with a code every reader understands (<a href="spec.html#36-paths">3.6</a>, <a href="spec.html#63-refusals">6.3</a>).</p>
     <p><strong>A reader follows a scene by versions and small differences.</strong> It names the version it holds and is answered with what changed: <code>set</code>, <code>remove</code>, <code>insert</code>, <code>append</code>, <code>move</code>. A reply being written grows by <code>append</code>, a word at a time. A read can wait for a change, or wait until the scene is no longer <code>busy</code> (<a href="spec.html#5-versions-and-differences">5</a>, <a href="spec.html#61-read">6.1</a>, <a href="spec.html#64-more-is-coming">6.4</a>).</p>
     <p><strong>An app never writes a difference.</strong> It says what a scene is now, as a whole tree; the version is made from the tree's content and the difference by comparing two trees. A server keeps nothing for a reader but a cache, so it works over a stateless transport.</p>
@@ -250,7 +254,7 @@
       <span class="k">"remove"</span>: true
     },
     {
-      <span class="k">"path"</span>: [<span class="s">"order"</span>, <span class="s">"total"</span>],
+      <span class="k">"path"</span>: [<span class="s">"order"</span>, <span class="s">"members"</span>, <span class="s">"total"</span>],
       <span class="k">"set"</span>: <span class="s">"19.00 EUR"</span>
     }
   ]

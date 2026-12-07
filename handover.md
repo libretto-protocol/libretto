@@ -38,8 +38,7 @@ These come from the author's own instructions, which a fresh agent does not see 
 - **Language:** everything in English: replies, code, comments, commit messages, docs. Nothing about the author (no
   name, no personal detail) in any file.
 - **Tests wait entirely.** Do not write, update, run or delete any test until the author says so: they are designed at
-  the very end of this round. Remind the author of this at the end of each reply ("Still waiting for your word: the
-  tests."). When tests are taken up, no test is committed without the author's explicit yes in chat, given on a case
+  the very end of this round. Do not remind the author of them. When tests are taken up, no test is committed without the author's explicit yes in chat, given on a case
   that answers, specifically and briefly: what (each test by file and name, and how many); why (what it guards, the
   bug it would catch); fold (which existing tests cover it, and why it cannot be a case in one of them); level (why
   the cheapest level that catches it); cost (setup, I/O, timers, processes, said qualitatively); coupling (through the

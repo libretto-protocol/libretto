@@ -1,7 +1,8 @@
 // A small shop: its orders, their customers and items, and a desk whose
 // replies are written word by word. The reader may pay and the clerk may
 // ship. The context says who is asking, {"seat": "clerk"} for the clerk.
-import {action, busy, link, sidebar, refused, scene, talk} from '@viliai/libretto'
+import {action, busy, group, link, sidebar, refused, scene, talk}
+    from '@viliai/libretto'
 
 const
     PRICES = {'Tea, 250 g': 950, Teapot: 1900, Strainer: 450},
@@ -137,11 +138,11 @@ export const
                     title: customers.get(order.customer),
                 }),
                 orders: link(homeScene, {title: 'All orders'}),
-                order: {
+                order: group({
                     number: order.number,
                     status: order.status,
                     total: totalOf(order),
-                },
+                }, {title: 'Order ' + order.number}),
                 items: order.items.map(item => ({
                     id: item.id,
                     name: item.name,
