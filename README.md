@@ -15,7 +15,7 @@ The design comes from Vili, a platform of apps, in whose engine it was worked ou
 - [bindings/messages.md](bindings/messages.md): the requests as JSON messages, over HTTP or a connection such as stdio.
 - [bindings/http.md](bindings/http.md): REST, a scene's address as the resource, with an OpenAPI document.
 - [bindings/html.md](bindings/html.md): server-rendered pages and forms that work without JavaScript.
-- [bindings/mcp.md](bindings/mcp.md): the Model Context Protocol, so that a model reads a scene and acts in it.
+- [bindings/mcp.md](bindings/mcp.md): the Model Context Protocol, so that a model reads a scene and acts in it, and the person sees it drawn in the conversation as an MCP App.
 - [bindings/webmcp.md](bindings/webmcp.md): how a page that shows a scene offers its actions as tools to an agent in the browser.
 
 The library is to be published as `@viliai/libretto` on npm, from [github.com/viliai/libretto](https://github.com/viliai/libretto). It is licensed under the [Apache License 2.0](LICENSE), the specification as well as the code. Not here yet: the publishing itself.
@@ -33,7 +33,8 @@ node node/site.ts
 
 In the local showcase, **Open MCP Inspector** starts the official Inspector on an available loopback port and
 opens a new tab connected to the selected app. The first launch may download the Inspector through npm.
-The showcase stops its Inspector when it shuts down.
+The showcase stops its Inspector when it shuts down. Its Models tab also has the **MCP App** door: the page a host
+draws when a model calls `show`, in a frame of a small stand-in host, and in Inspector's Apps tab.
 
 The site has four pages: the homepage ([site/index.html](site/index.html)), the showcase, the SDK ([site/library.html](site/library.html)) and the specification with its bindings.
 
@@ -128,6 +129,8 @@ Piping commands selects the CLI. You can also choose it with `engage cli` or `en
 ## Presenters
 
 Nothing is drawn without a presenter, and each is imported and given by name: `webPresenter` to `mount` and `present` (`@viliai/libretto/web`), `htmlPresenter` to `html()` (`@viliai/libretto`), and `tuiPresenter` or `cliPresenter` to `mountTerminal` (`@viliai/libretto/web`) and to the terminal session; the `libretto` command names the one each `engage` mode uses. A presenter is a map of renderers by kind (`value`, `group`, `list`, `action`, `link`) and named part (`talk`, `card`, `field`, `image`, `sidebar`, `data`), so one of your own is usually `{...webPresenter, card: myCard}`. A whole scene may be drawn its own way: `mount`'s `scenes` by address, `html()`'s `scenes` by name. A renderer is given only the tree and the ways to act in it, so whatever it lets a person do is an action of the tree, which every other door has too. The React door goes further: its presenter is the app's own component ([examples/shop/presenter.jsx](examples/shop/presenter.jsx)).
+
+In a host that draws MCP Apps, `mountMcpApp(element, {presenter: webPresenter})` is the page drawn in the conversation when a model calls `show` ([bindings/mcp.md](bindings/mcp.md) section 7c): bundled into one HTML document and given to `mcp({page})`, it draws the scene and follows it with held reads, and what the person does there goes through the same tools the model calls ([examples/clients/mcp-app.js](examples/clients/mcp-app.js)).
 
 In a browser that has WebMCP, `mount(element, app, context, {presenter: webPresenter, webmcp: true})` offers its scene to an agent as tools ([bindings/webmcp.md](bindings/webmcp.md)): `read`, `open`, `act`, and one for each action, registered and taken back as the scene changes.
 

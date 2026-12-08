@@ -36,6 +36,7 @@ the command that does the same from a terminal, or how to serve the file.
 | | Objects | [objects.js](clients/objects.js) |
 | | REST | [rest.js](clients/rest.js) |
 | Models | MCP | [mcp.js](clients/mcp.js) |
+| | MCP App | [mcp-app.js](clients/mcp-app.js) |
 | | WebMCP | [webmcp.js](clients/webmcp.js) |
 
 ## Types

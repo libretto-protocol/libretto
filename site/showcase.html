@@ -189,6 +189,7 @@
   <section class="door messages-door" id="models" role="tabpanel" aria-labelledby="models-tab" hidden>
     <div class="tabs switch" role="tablist" aria-label="Model clients">
       <button role="tab" id="mcp-tab" aria-selected="true" aria-controls="mcp-panel">MCP</button>
+      <button role="tab" id="mcp-app-tab" aria-selected="false" aria-controls="mcp-app-panel" tabindex="-1">MCP App</button>
       <button role="tab" id="webmcp-tab" aria-selected="false" aria-controls="webmcp-panel" tabindex="-1">WebMCP</button>
     </div>
     <div id="mcp-panel" class="door-pair" role="tabpanel" aria-labelledby="mcp-tab">
@@ -218,6 +219,20 @@
         <p class="example-or">or</p>
         <div class="code-label">Use JavaScript</div>
         <pre class="code" id="mcp-source" tabindex="0"></pre>
+      </div>
+    </div>
+    <div id="mcp-app-panel" class="door-pair" role="tabpanel" aria-labelledby="mcp-app-tab" hidden>
+      <div class="door-main">
+        <p>A chat host that draws MCP Apps shows the scene in the conversation when a model calls <code>show</code>. What the person does there goes through the same tools the model calls. This panel plays that host.</p>
+        <p id="mcp-app-status" role="status"></p>
+        <iframe id="mcp-app-frame" title="The scene, drawn in the conversation" sandbox="allow-scripts"></iframe>
+        <p id="mcp-app-inspector-line"><a id="mcp-app-inspector" target="_blank" rel="noopener" referrerpolicy="origin">Open MCP Inspector</a> and call <code>show</code> to see a real host draw it.</p>
+        <details><summary>Messages between the page and the host</summary><pre class="code" id="mcp-app-log" tabindex="0"></pre></details>
+      </div>
+      <div class="door-code">
+        <div class="code-label">Use the Libretto library</div>
+        <pre class="code" id="mcp-app-source" tabindex="0"></pre>
+        <p id="mcp-app-setup"></p>
       </div>
     </div>
     <div id="webmcp-panel" class="door-pair" role="tabpanel" aria-labelledby="webmcp-tab" hidden>

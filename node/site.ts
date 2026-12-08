@@ -21,6 +21,30 @@ if (configuredOrigin) pageOrigins.push(configuredOrigin);
 const localPreview = !configuredOrigin || loopbackOrigins.includes(configuredOrigin);
 const TYPES: Record<string, string> = { md: 'text/plain; charset=utf-8', html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', ts: 'text/javascript; charset=utf-8', js: 'text/javascript; charset=utf-8', jsx: 'text/plain; charset=utf-8', json: 'application/json', svg: 'image/svg+xml' };
 type Seat = { door: string; userName: string; seat: string };
+
+/** The MCP App's page (bindings/mcp.md section 7c): the door's client file, bundled into one HTML document. */
+async function mcpPage(): Promise<string> {
+  const { outputFiles } = await build({
+    entryPoints: [fileURLToPath(new URL('examples/clients/mcp-app.js', PACKAGE))],
+    bundle: true, format: 'esm', platform: 'browser', target: 'es2022', write: false, minify: true, outdir: 'mcp-app',
+  });
+  const [script, look] = ['.js', '.css'].map(end => outputFiles.find(each => each.path.endsWith(end))?.text ?? '');
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Libretto</title>
+<style>${look!.replace(/<\/style/gi, '<\\/style')}
+body { margin: 0; padding: 0 12px 12px; }</style>
+</head>
+<body><main></main>
+<script type="module">${script!.replace(/<\/script/gi, '<\\/script')}</script>
+</body>
+</html>
+`;
+}
+const page = await mcpPage();
 type Entry = { door: string; address: string; action: string; taken: boolean; outcome: string };
 
 async function showcase(name: string, folder: string): Promise<HTTPHandler<Seat>> {
@@ -45,7 +69,7 @@ async function showcase(name: string, folder: string): Promise<HTTPHandler<Seat>
   const resources = observed.handler(rest({ swagger: true, info: {
     title: { counter: 'Counter', order: 'Simple Shop', mail: 'Email Client' }[name] ?? name,
   } }), http({ path: base + '/rest' }));
-  const tools = observed.handler(mcp<Seat>({ name, version: '0', origins: pageOrigins }), http({ path: base + '/mcp' }));
+  const tools = observed.handler(mcp<Seat>({ name, version: '0', origins: pageOrigins, page }), http({ path: base + '/mcp' }));
   const pages = observed.handler(html({ presenter: htmlPresenter }), http({ path: base + '/html' }));
   return async (seat, request) => {
     if (request.path === base + '/inspector') {
@@ -90,7 +114,7 @@ createRoot(document.querySelector('main')).render(<Presenter app={app.toObjects(
     if (request.method === 'GET' && request.path === base + '/presenter') return file('site/presenter.html', false);
     return await pages({ ...seat, door: 'Humans · Server-rendered HTML' }, request)
       ?? await resources({ ...seat, door: 'Programs · REST' }, request)
-      ?? await tools({ ...seat, door: 'Models · MCP' }, request)
+      ?? await tools({ ...seat, door: seat.door === 'Models · MCP App' ? seat.door : 'Models · MCP' }, request)
       ?? handle(seat, request);
   };
 }
@@ -148,7 +172,7 @@ const server = httpServerOf(() => handlers, request => {
   return {
     door: door === 'custom-presenter' ? 'Humans · Custom React app'
       : door === 'presenter' ? 'Humans · Generated web app'
-      : door === 'webmcp' ? 'Models · WebMCP'
+      : door === 'webmcp' ? 'Models · WebMCP' : door === 'mcp-app' ? 'Models · MCP App'
       : door === 'protocol' ? 'Programs · Protocol' : door === 'objects' ? 'Programs · Objects'
       : door === 'tui' ? 'SysAdmins · TUI' : door === 'cli' ? 'SysAdmins · CLI' : 'Messages',
     userName: 'Reader', seat: 'reader',

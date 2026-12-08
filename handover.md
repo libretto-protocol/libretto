@@ -20,8 +20,9 @@ before the next revisions. Read this file first, then `ROADMAP.md`. Earlier hand
   SysAdmins, Programs and Models doors. The header is Libretto · Showcase · SDK · Spec. Humans shows the generated
   web app, server-rendered HTML and a custom React app (Counter and Shop). SysAdmins has the TUI and CLI. Programs
   has the Messages, Protocol and Objects shells and the REST explorer with Swagger. Models has an inline MCP
-  explorer, native WebMCP and a localhost-only link that starts the official npm MCP Inspector, owned by the
-  showcase process. The code modal shows each app's `app.ts`, its `presenter.jsx` and `examples/server.js` on port 8080, with short
+  explorer, the MCP App (the page drawn when a model calls `show`, in a stand-in host frame written in
+  `site/showcase-mcp-app.ts`), native WebMCP and a localhost-only link that starts the official npm MCP Inspector,
+  owned by the showcase process; Inspector 2.18.0 draws the MCP App in its Apps tab. The code modal shows each app's `app.ts`, its `presenter.jsx` and `examples/server.js` on port 8080, with short
   client targets. Keep that contract.
 - **Composer and mail:** decisions 31 and 33 are implemented. The line-oriented CLI accepts named arguments in a
   focused talk. Multiline talks in the TUI and browser use Enter for paragraphs and have an explicit submit control.
@@ -169,14 +170,18 @@ fetchHandler(handlers, {context, limit})   // @viliai/libretto/fetch: (Request) 
 - **`html`** (`node/html.ts`, `bindings/html.md`): scene GET, native form POST with the version and action path, and
   a 303 to the next read. `html({presenter: htmlPresenter, scenes})` is always given its presenter by name; `scenes` (the CLI's `--scenes`) draws whole scenes by name.
 - **`mcp`** (`src/mcp.ts`, `bindings/mcp.md`): four tools (`read`, `act`, `destroy`, `check`), questions to the person
-  through `asking`; over HTTP POST only, 202, 400, 405, and the `Origin` rule (`origins`).
+  through `asking`; over HTTP POST only, 202, 400, 405, and the `Origin` rule (`origins`). With `page` (one HTML
+  document), a fifth tool `show` and the resource `ui://libretto/scene`: the MCP App (section 7c). The page's script is
+  `mountMcpApp` (`web/mcp-app.ts`), which reaches the server only through the host's `tools/call` and follows the
+  scene with held reads; the showcase bundles `examples/clients/mcp-app.js` into it with esbuild (`node/site.ts`).
 
 ### Presenters
 
 - **Web** (`web/`, `@viliai/libretto/web`, its own type-check with the DOM): `present(element, tree, {act, open, href,
   presenter, root})` draws a given tree with the `webPresenter` it is given by name, read-only without `act`; `update(changes)`, `replace(tree)`. Values, groups
   (`dl`), lists (`ul`; plain rows as a table with their actions in the last cell), actions (buttons, or forms from
-  their input schema), links, `talk`, `card`, `field`, `image`; `off` and refusals with `issues` shown. It patches its
+  their input schema), links, `talk`, `card`, `field`, `image`; `off` and refusals with `issues` shown. A form is sent on its button and on Enter,
+  never through its own `submit`, which a frame sandboxed without forms never fires. It patches its
   element in place and listens on it alone (`data-act`, `data-set`, `data-to`). `mount(element, app, context,
   {presenter, scenes, webmcp})` follows the hash and rereads on focus; with `webmcp: true` it offers the scene to an
   agent as tools (bindings/webmcp.md). `web/libretto.css` keys on `data-kind`.

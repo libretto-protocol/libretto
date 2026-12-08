@@ -1,5 +1,6 @@
 import { show } from './highlight.ts';
 import { showMcp } from './showcase-mcp.ts';
+import { showMcpApp } from './showcase-mcp-app.ts';
 import { showRest } from './showcase-rest.ts';
 
 const apps = {
@@ -340,14 +341,23 @@ function showMessages(name: AppName): void {
   };
 }
 
-let webmcp = false;
+let modelDoor: 'mcp' | 'mcp-app' | 'webmcp' = 'mcp';
 
 function showModel(name: AppName): void {
   const endpoint = location.origin + '/showcase/' + name + '/mcp';
   const frame = document.querySelector<HTMLIFrameElement>('#webmcp-preview')!;
-  byId('mcp-panel').hidden = webmcp;
-  byId('webmcp-panel').hidden = !webmcp;
-  if (webmcp) {
+  byId('mcp-panel').hidden = modelDoor !== 'mcp';
+  byId('mcp-app-panel').hidden = modelDoor !== 'mcp-app';
+  byId('webmcp-panel').hidden = modelDoor !== 'webmcp';
+  const local = location.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(location.hostname);
+  if (modelDoor === 'mcp-app') {
+    (byId('mcp-app-inspector') as HTMLAnchorElement).href = '/showcase/' + name + '/inspector';
+    byId('mcp-app-inspector-line').hidden = !local;
+    void showClient('mcp-app.js', 'mcp-app-source', undefined, 'mcp-app-setup');
+    closeShell = showMcpApp(endpoint, entryAddress(name));
+    return;
+  }
+  if (modelDoor === 'webmcp') {
     const url = 'webmcp.html?app=' + name + '#' + entryAddress(name);
     (byId('webmcp-link') as HTMLAnchorElement).href = url;
     frame.src = url;
@@ -357,8 +367,7 @@ function showModel(name: AppName): void {
   }
   const inspector = byId('mcp-inspector') as HTMLAnchorElement;
   inspector.href = '/showcase/' + name + '/inspector';
-  inspector.parentElement!.hidden = location.protocol !== 'http:'
-    || !['127.0.0.1', 'localhost'].includes(location.hostname);
+  inspector.parentElement!.hidden = !local;
   void showClient('mcp.js', 'mcp-source', 'mcp-command');
   closeShell = showMcp(endpoint, entryAddress(name));
 }
@@ -384,8 +393,8 @@ tabGroup(audiences.map(id => byId(id + '-tab')), tab => {
   for (const id of audiences) byId(id).hidden = id !== audience;
   showDoor(selectedApp);
 });
-tabGroup(['mcp-tab', 'webmcp-tab'].map(byId), tab => {
-  webmcp = tab.id === 'webmcp-tab';
+tabGroup(['mcp-tab', 'mcp-app-tab', 'webmcp-tab'].map(byId), tab => {
+  modelDoor = tab.id === 'webmcp-tab' ? 'webmcp' : tab.id === 'mcp-app-tab' ? 'mcp-app' : 'mcp';
   showDoor(selectedApp);
 });
 const programTabs = ['messages', 'protocol', 'objects', 'rest'] as const;
