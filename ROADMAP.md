@@ -7,9 +7,7 @@ that is done leaves it; the history says when.
 
 1. **The showcase:** MCP Apps await library support. Live source editing follows the working clients.
 2. **The website:** update the public pages to match the working showcase, current library and supported bindings.
-3. **Remaining docs:** reconcile the README and earlier decisions with the current library. Talk and card stay in
-   the core (decision 23). Restore any documentation removed with decision 16 that still describes them.
-4. **Tests,** designed last, which end this round: none are written, run or changed before then. Whether
+3. **Tests,** designed last, which end this round: none are written, run or changed before then. Whether
    `conformance` comes back is decided with them (a test of Vili's imports it).
 
 ## Waiting
