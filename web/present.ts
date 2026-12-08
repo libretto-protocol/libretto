@@ -489,8 +489,33 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
     }
   };
 
+  /**
+   * Sends a form of an action. A form is sent on its button and on Enter, never through its own `submit`, which a
+   * frame sandboxed without forms (an MCP App's) never fires; the browser's own checks of its fields still run.
+   */
+  const send = (form: HTMLFormElement): void => {
+    const path = pathIn(form.getAttribute('data-act'));
+    if (path === undefined || !form.reportValidity()) return;
+    const input: { [name: string]: Json } = {};
+    for (const control of form.querySelectorAll('input[name], select[name], textarea[name]')) {
+      const value = valueOf(control as HTMLInputElement);
+      if (value !== undefined) input[(control as HTMLInputElement).name] = value;
+    }
+    void take(path, input, form);
+  };
+  const formOf = (target: EventTarget | null): HTMLFormElement | undefined => {
+    const form = target instanceof Element ? target.closest('form[data-act]') : null;
+    return form instanceof HTMLFormElement && element.contains(form) ? form : undefined;
+  };
+
   const onClick = (event: Event): void => {
     const target = event.target instanceof Element ? event.target : undefined;
+    const submit = target?.closest('button[type="submit"]');
+    const sent = submit === null || submit === undefined ? undefined : formOf(submit);
+    if (sent !== undefined) {
+      event.preventDefault();
+      return send(sent);
+    }
     const button = target?.closest('button[data-act]');
     if (button !== null && button !== undefined && element.contains(button)) {
       const path = pathIn(button.getAttribute('data-act'));
@@ -503,17 +528,12 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
       options.open(link.getAttribute('data-to') as string);
     }
   };
+  // A form sent some other way, such as by `requestSubmit`, where the page may send forms.
   const onSubmit = (event: Event): void => {
-    const form = event.target instanceof HTMLFormElement ? event.target : undefined;
-    const path = pathIn(form?.getAttribute('data-act') ?? null);
-    if (form === undefined || path === undefined) return;
+    const form = formOf(event.target);
+    if (form === undefined) return;
     event.preventDefault();
-    const input: { [name: string]: Json } = {};
-    for (const control of form.querySelectorAll('input[name], select[name], textarea[name]')) {
-      const value = valueOf(control as HTMLInputElement);
-      if (value !== undefined) input[(control as HTMLInputElement).name] = value;
-    }
-    void take(path, input, form);
+    send(form);
   };
   const onChange = (event: Event): void => {
     const control = event.target instanceof Element ? event.target.closest('[data-set]') : null;
@@ -523,10 +543,15 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
   };
   const composerKey = (event: KeyboardEvent): void => {
     const field = event.target;
-    if (!(field instanceof HTMLTextAreaElement) || !field.dataset.composer || event.isComposing || event.key !== 'Enter') return;
-    if (field.dataset.composer === 'multiline' && !event.ctrlKey) return;
+    if (event.isComposing || event.key !== 'Enter') return;
+    const form = formOf(field);
+    if (form === undefined) return;
+    // Enter in a one-line field sends its form, as a browser would; in a composer, as the composer says.
+    const oneLine = field instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'reset', 'file'].includes(field.type);
+    const composer = field instanceof HTMLTextAreaElement && field.dataset.composer !== undefined && field.dataset.composer !== '' && (field.dataset.composer !== 'multiline' || event.ctrlKey);
+    if (!oneLine && !composer) return;
     event.preventDefault();
-    field.form?.requestSubmit();
+    send(form);
   };
   element.addEventListener('keydown', composerKey);
   element.addEventListener('click', onClick);

@@ -1,8 +1,8 @@
 # Libretto over the Model Context Protocol
 
-Working draft. 4 December 2026, updated 5 December 2026. For [spec.md](../spec.md), working draft, version 0.
+Working draft. 4 December 2026, updated 8 December 2026. For [spec.md](../spec.md), working draft, version 0.
 
-This document says how the three requests of spec section 6 travel over the Model Context Protocol, so that a model in any host reads a scene and acts in it. It is written against that protocol's revision 2026-07-28, the latest released on the day above, and a server that follows it also answers a client of an earlier revision (section 8). Section 10 lists what was read of that protocol and what was not checked.
+This document says how the three requests of spec section 6 travel over the Model Context Protocol, so that a model in any host reads a scene and acts in it, and how a server draws a scene for the person in the conversation where the host can (section 7c). It is written against that protocol's revision 2026-07-28, the latest released on the day above, and a server that follows it also answers a client of an earlier revision (section 8). Section 10 lists what was read of that protocol and what was not checked.
 
 The reference library serves MCP with `app.serve('stdio', 'mcp', options)` or `app.serve(url, 'mcp', options)`. A server of one's own can use `app.handler(mcp(options), http({path}))`.
 
@@ -117,7 +117,7 @@ A host caps what one answer may hold (section 10), so the binding reads less tha
 - A server has a `last` that it uses where a model gives none, chosen at set-up (the option `last`), 30 where nothing is chosen. So a long list reaches a model by its last rows, with `cut` saying how many it has (spec 6.6). A model that wants more gives a larger `last`. An act that gives `at` is answered with changes between the same views.
 - A server has a greatest size of answer, chosen at set-up (the option `most`), 40,000 characters where nothing is chosen. A read whose answer would pass it is refused with the code `large`, and the sentence names what the scene holds at its top, with the size of each, so that the model reads one of them by `part`. An act whose changes would pass it is answered without them: the action was taken, and the model reads again.
 
-The library's `mcp({...})` takes these as `McpOptions`, beside `name`, `version` and `title` (the server's, as `serverInfo` says them), `instructions` (said to a model ahead of the binding's own), `first` (the address a model reads first), `openWorld` (the tools' hint), `origins` (the browser origins let in over HTTP) and `asking` (section 7a).
+The library's `mcp({...})` takes these as `McpOptions`, beside `name`, `version` and `title` (the server's, as `serverInfo` says them), `instructions` (said to a model ahead of the binding's own), `first` (the address a model reads first), `openWorld` (the tools' hint), `origins` (the browser origins let in over HTTP), `asking` (section 7a) and `page` (section 7c).
 
 Section 6, tools made from an app's map, was taken out (section 9).
 
@@ -156,6 +156,23 @@ The binding rides the protocol's own HTTP transport (Streamable HTTP), answering
 
 A question for the person (section 7a) reaches a client of revision 2026-07-28 over HTTP as over any transport. A client of an earlier revision is asked only over a connection, which this transport does not keep, so it is not asked.
 
+## 7c. The scene drawn for the person, in the conversation
+
+A host that speaks the extension MCP Apps (`io.modelcontextprotocol/ui`, its specification of 26 January 2026) draws a page a server gives it in the conversation, in a sandboxed frame, beside a call of a tool. A server MAY offer a scene that way. Then the person reads the scene where the model works, and does what it offers there themselves.
+
+- **The tool `show`,** beside the four, with `address`: it shows the person the scene there. Its `_meta.ui.resourceUri` names the page, `ui://libretto/scene`. It answers what `read` answers without `since`, so the model sees what the person is shown, and a host that cannot draw the page still gives the model the scene. The model calls it where the person would rather see the scene, or should act there themselves; `read` draws nothing.
+- **The page** is the resource at that address, of the type `text/html;profile=mcp-app`, listed by `resources/list` and given by `resources/read` as one HTML document that holds all it needs, since the frame loads nothing from elsewhere: a presenter, its look, and the code below. Its `_meta.ui` says `prefersBorder: true`. A server that offers it says `resources` in its capabilities.
+- **What the person does there goes through the host** as calls of the same tools: `read` to draw the scene and to follow it, `act` and `destroy` to take an action, `check` where a presenter checks. So the person and the model act through one door, on one tree, as one seat: the seat of the connection. An action is sent to `act` first, and to `destroy` where `act` refuses it with the code `effect`, so a host that asks before a tool that cannot be undone asks the person as it would ask for the model.
+- **The page follows the scene with held reads:** a read with the version it holds as `since` and `wait`, again each time one is answered. What the model or anyone else does shows in the page as it happens, a reply written word by word too.
+- **The page talks to the host and to nothing else,** by the extension's messages over `postMessage`. It opens with `ui/initialize` (`protocolVersion` `2026-01-26`, `appInfo`, `appCapabilities`) and `ui/notifications/initialized`; takes the address from `ui/notifications/tool-input`; takes the host's theme from `hostContext` and `ui/notifications/host-context-changed`; says its height as it changes with `ui/notifications/size-changed`; and stops on `ui/resource-teardown`.
+- **The page asks nothing of the frame that a sandbox may refuse.** It sends a form on its button and on Enter, never through the form's own `submit`, which a frame without `allow-forms` never fires.
+
+The tool list is the same at every listing, as section 1 requires, so `show` is listed to a host that cannot draw the page too; its answer is the scene, which serves that host's model as `read` does.
+
+The reference library has it as the binding's option `page`, the HTML document. The page's script is `mountMcpApp(element, {presenter})` of `@viliai/libretto/web`, the web presenter's `mount` with the host in place of an app, bundled with its stylesheet into one document by whatever bundler the app uses ([examples/clients/mcp-app.js](../examples/clients/mcp-app.js); the showcase bundles it with esbuild, in `node/site.ts`).
+
+**What was tried, and what was not.** On 8 December 2026, the example counter and shop from the showcase, in two hosts. One is a stand-in written here from the specification (`site/showcase-mcp-app.ts`), which draws the page in a frame sandboxed with scripts alone: the page opened, drew the scene in the host's dark theme, took an increment, added an item on Enter, said a line to the desk and showed the reply, paid through `act` and then `destroy`, and showed an increment the model made through the MCP door while it was open. The other is MCP Inspector 2.18.0, which draws MCP Apps through the official host library behind its own sandbox proxy on another origin, and spoke revision 2025-11-25 to the server: it listed `show` as an app, called it with `/orders/42`, drew the order, and took a line said to the desk from the page, whose reply showed there. **No chat host has been tried.**
+
 ## 8. Two eras of the protocol
 
 The protocol's revision 2026-07-28 took out the handshake that every earlier revision opens with. A host may be on either side of that, so a server answers both, as the protocol allows, and tells them apart by how the client opens:
@@ -176,7 +193,7 @@ Adopted on 4 December 2026, on the author's instruction to adopt what the draft'
 5. **A version is kept by the model,** as an argument, or not at all. A model that forgets pays with a larger answer and nothing else.
 6. **The seat is what the transport proves:** a checked token over HTTP, the process's own seat over standard input and output.
 
-**Taken out on 5 December 2026.** A tool for each action, made from an app's map (its names, its rows, its actions that are off, its output schema), and the scene drawn for the person in the conversation as an MCP App, with a tool `show`. The library that made them was replaced, and the map with it. A tool for each action can be made again from the scenes' shapes (spec 6.9), which say every action the server knows a scene can offer, where a host is found that needs it; without one, everything goes through `act`, which works in every host that was looked at.
+**Taken out on 5 December 2026.** A tool for each action, made from an app's map (its names, its rows, its actions that are off, its output schema). The library that made it was replaced, and the map with it. The scene drawn for the person in the conversation was taken out with it, and built again on 8 December 2026 on the web presenter (section 7c). A tool for each action can be made again from the scenes' shapes (spec 6.9), which say every action the server knows a scene can offer, where a host is found that needs it; without one, everything goes through `act`, which works in every host that was looked at.
 
 ## 10. What was read, and what was not checked
 
@@ -187,6 +204,8 @@ Read on 4 December 2026. The sentences quoted in section 1, and the shapes of th
 - **A changed list of tools:** one coding host fetches the list again when told. Two interfaces through which models are called record the list once for a conversation. One chat host reads it again when a person asks.
 - **How long a call may run:** one host cuts a call over HTTP at 60 seconds unless set otherwise, a family of chat hosts at 240 seconds, and one library for agents at 5 seconds unless set otherwise.
 - **How much an answer may hold:** one host warns at 10,000 tokens, stops at 25,000 unless set otherwise, and writes an answer over 50,000 characters to a file in its place. A family of chat hosts takes about 150,000 characters.
+
+- **MCP Apps, its specification of 26 January 2026** (section 7c): read on 8 December 2026 through a tool that fetches a page and reports on it, and the shapes of the messages the page sends checked against the host library that MCP Inspector 2.18.0 carries (`@modelcontextprotocol/ext-apps` 2.0.4). Its draft after that date was not read.
 
 Not checked, or not found:
 
