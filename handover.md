@@ -108,6 +108,7 @@ app.handler(mcp({name, version, origins}), http({path}))
 app.handler(messages())                                   // (context, message, peer?) → answer | undefined
 await app.serve('stdio', 'mcp', {context})    // Node; {close(), closed}
 await app.serve(url, binding, {limit, context: request => …})   // {url, swagger?, …}
+fetchHandler(handlers, {context, limit})   // @viliai/libretto/fetch: (Request) → Promise<Response>
 ```
 
 - **Types:** `http({path})` is a mount (for `handler`); with `port` or `socket` it listens and needs `context`.

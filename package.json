@@ -25,6 +25,7 @@
     "./version": "./src/version.ts",
     "./types": "./src/types.ts",
     "./generator": "./node/generator.ts",
+    "./fetch": "./fetch/index.ts",
     "./web": "./web/index.ts",
     "./web/libretto.css": "./web/libretto.css",
     "./web/terminal.css": "./web/terminal.css",
@@ -32,7 +33,7 @@
     "./terminal": "./terminal/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json && tsc -p test/tsconfig.json && tsc -p node/tsconfig.json && tsc -p site/tsconfig.json && tsc -p web/tsconfig.json && tsc -p react/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p test/tsconfig.json && tsc -p node/tsconfig.json && tsc -p site/tsconfig.json && tsc -p web/tsconfig.json && tsc -p react/tsconfig.json && tsc -p fetch/tsconfig.json",
     "site": "node node/site.ts",
     "test": "node --test --test-reporter=spec test/*.test.ts"
   },

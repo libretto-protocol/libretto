@@ -59,6 +59,7 @@ await app.serve(8080, 'mcp', {context: {}})
 | Entry | What it holds |
 | --- | --- |
 | `@viliai/libretto` | `libretto`, `scene`, the tree's builders (`action`, `link`, `value`, `group`, `list`, `data`, `talk`, `card`, `field`, `image`, `sidebar`, and `part(name, members)` for a part named with a dot), `toObjects`, which opens scenes as live objects, the bindings (`messages`, `rest`, `mcp`, `http`); under Node also `html`, `htmlPresenter` and `stdio` |
+| `@viliai/libretto/fetch` | `fetchHandler(handlers, {context, limit})`: an app's HTTP handlers as one function from a Web `Request` to a `Response`, for Next.js route handlers, Remix, Hono, Bun, Deno and Cloudflare Workers |
 | `@viliai/libretto/web` | `mount`, `present` and `webPresenter`; `mountTerminal` with `tuiPresenter` and `cliPresenter`; and `web/libretto.css`, `web/terminal.css` |
 | `@viliai/libretto/react` | `useScene` and `useObjectScene` |
 | `@viliai/libretto/terminal` | `Session` and `Tui`, the command line and the keyboard terminal, with their presenters |
@@ -165,6 +166,6 @@ Check each TypeScript project, for example:
 npx tsc -p node/tsconfig.json
 ```
 
-The projects are `tsconfig.json`, `node/`, `site/`, `web/` and `react/`. The tests in `test` follow an earlier API and wait to be rewritten, so `test/tsconfig.json` and `pnpm typecheck`, which includes it, do not pass yet.
+The projects are `tsconfig.json`, `node/`, `site/`, `web/`, `react/` and `fetch/`. The tests in `test` follow an earlier API and wait to be rewritten, so `test/tsconfig.json` and `pnpm typecheck`, which includes it, do not pass yet.
 
 [measure/writing.ts](measure/writing.ts) measures what writing an app's data node by node costs a writer, and what handing it over with `data()` saves. It is a measurement and not a test.

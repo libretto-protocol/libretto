@@ -140,6 +140,7 @@ console.log(scene.counter)</pre>
       <li><code>html({presenter: htmlPresenter})</code>: <a href="spec.html?doc=bindings/html.md">pages and forms</a> that work without JavaScript.</li>
     </ul>
     <p>Or let the library listen: <code>app.serve(8080, 'mcp', {context})</code>, or <code>app.serve('stdio', 'mcp', {context})</code> for a model's host that starts the app as a program.</p>
+    <p>Or hand them to a framework or a serverless runtime: <code>fetchHandler(handlers, {context})</code> from <code>@viliai/libretto/fetch</code> makes one function from a Web <code>Request</code> to a <code>Response</code>, for a Next.js route handler, Remix, Hono, Bun, Deno or Cloudflare Workers. <code>html()</code> reads files and uses Node's built-ins, so it goes only where those are; the other doors go anywhere.</p>
   </div>
   <div class="side"><div class="stick">
     <div class="block">
@@ -222,6 +223,7 @@ libretto localhost:8080/mcp engage mcp</pre>
     <p>Each entry imports only what it uses, so a page that applies differences takes <code>/apply</code> alone.</p>
     <table class="compare">
       <tr><td><code>@viliai/libretto</code></td><td><code>libretto</code>, <code>scene</code>, the builders, the bindings; under Node also <code>html</code>, <code>htmlPresenter</code> and <code>stdio</code>, and <code>app.serve</code></td></tr>
+      <tr><td><code>@viliai/libretto/fetch</code></td><td><code>fetchHandler</code>: the handlers as one function from a Web <code>Request</code> to a <code>Response</code></td></tr>
       <tr><td><code>@viliai/libretto/web</code></td><td><code>mount</code>, <code>present</code>, <code>webPresenter</code>, <code>mountTerminal</code> and the terminal presenters, with <code>web/libretto.css</code> and <code>web/terminal.css</code></td></tr>
       <tr><td><code>@viliai/libretto/react</code></td><td><code>useScene</code> and <code>useObjectScene</code></td></tr>
       <tr><td><code>@viliai/libretto/terminal</code></td><td><code>Session</code>, <code>Tui</code>, <code>cliPresenter</code>, <code>tuiPresenter</code></td></tr>
