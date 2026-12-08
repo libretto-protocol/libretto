@@ -31,6 +31,7 @@ import { serveStdio, stdioConnection } from './stdio.ts';
 
 export * from '../src/index.ts';
 export type Binding<Context> = CoreBinding<Context> | HTML;
+export { mcpPage } from './mcp-page.ts';
 export { html, htmlPresenter, type HTML, type HTMLAt, type HTMLOptions, type HTMLPage, type HTMLPresenter, type HTMLRenderer, type HTMLScene } from './html.ts';
 
 /** A process's input and output, one message to a line, every message made with one context. */

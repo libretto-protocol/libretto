@@ -16,7 +16,8 @@ node examples/server.js examples/shop/app.ts
 ```
 
 [server.js](server.js) serves the module it is given on port 8080 (or `PORT`):
-HTML at `/html`, REST at `/rest` with Swagger, MCP at `/mcp`, and messages
+HTML at `/html`, REST at `/rest` with Swagger, MCP at `/mcp` with the page of
+its MCP App built from [clients/mcp-app.js](clients/mcp-app.js), and messages
 at `/`.
 
 ## Reach it

@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { stripTypeScriptTypes } from 'node:module';
-import { html, htmlPresenter, http, libretto, mcp, messages, rest, type HTTPHandler, type HTTPResponse, type Libretto, type Scene } from './index.ts';
+import { html, htmlPresenter, http, libretto, mcp, mcpPage, messages, rest, type HTTPHandler, type HTTPResponse, type Libretto, type Scene } from './index.ts';
 import { typesOf } from './generator.ts';
 import { httpServerOf } from './http-server.ts';
 import { localInspector } from './inspector.ts';
@@ -23,28 +23,7 @@ const TYPES: Record<string, string> = { md: 'text/plain; charset=utf-8', html: '
 type Seat = { door: string; userName: string; seat: string };
 
 /** The MCP App's page (bindings/mcp.md section 7c): the door's client file, bundled into one HTML document. */
-async function mcpPage(): Promise<string> {
-  const { outputFiles } = await build({
-    entryPoints: [fileURLToPath(new URL('examples/clients/mcp-app.js', PACKAGE))],
-    bundle: true, format: 'esm', platform: 'browser', target: 'es2022', write: false, minify: true, outdir: 'mcp-app',
-  });
-  const [script, look] = ['.js', '.css'].map(end => outputFiles.find(each => each.path.endsWith(end))?.text ?? '');
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Libretto</title>
-<style>${look!.replace(/<\/style/gi, '<\\/style')}
-body { margin: 0; padding: 0 12px 12px; }</style>
-</head>
-<body><main></main>
-<script type="module">${script!.replace(/<\/script/gi, '<\\/script')}</script>
-</body>
-</html>
-`;
-}
-const page = await mcpPage();
+const page = await mcpPage(fileURLToPath(new URL('examples/clients/mcp-app.js', PACKAGE)));
 type Entry = { door: string; address: string; action: string; taken: boolean; outcome: string };
 
 async function showcase(name: string, folder: string): Promise<HTTPHandler<Seat>> {

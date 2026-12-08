@@ -353,7 +353,7 @@ function showModel(name: AppName): void {
   if (modelDoor === 'mcp-app') {
     (byId('mcp-app-inspector') as HTMLAnchorElement).href = '/showcase/' + name + '/inspector';
     byId('mcp-app-inspector-line').hidden = !local;
-    void showClient('mcp-app.js', 'mcp-app-source', undefined, 'mcp-app-setup');
+    void showClient('mcp-app.js', 'mcp-app-source', 'mcp-app-command');
     closeShell = showMcpApp(endpoint, entryAddress(name));
     return;
   }

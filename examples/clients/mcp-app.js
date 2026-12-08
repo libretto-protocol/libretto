@@ -1,5 +1,4 @@
-// Bundle into one HTML document and give it to mcp({page}). A host that
-// draws MCP Apps, such as MCP Inspector, shows it when a model calls show.
+// libretto examples/shop/app.ts engage mcp --page examples/clients/mcp-app.js
 import {mountMcpApp, webPresenter} from '@viliai/libretto/web'
 import '@viliai/libretto/web/libretto.css'
 

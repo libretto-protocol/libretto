@@ -173,7 +173,8 @@ fetchHandler(handlers, {context, limit})   // @viliai/libretto/fetch: (Request) 
   through `asking`; over HTTP POST only, 202, 400, 405, and the `Origin` rule (`origins`). With `page` (one HTML
   document), a fifth tool `show` and the resource `ui://libretto/scene`: the MCP App (section 7c). The page's script is
   `mountMcpApp` (`web/mcp-app.ts`), which reaches the server only through the host's `tools/call` and follows the
-  scene with held reads; the showcase bundles `examples/clients/mcp-app.js` into it with esbuild (`node/site.ts`).
+  scene with held reads; `mcpPage(file)` (`node/mcp-page.ts`, loading esbuild only when called) bundles a module such as
+  `examples/clients/mcp-app.js` into it, as the showcase, `examples/server.js` and the command's `--page` do.
 
 ### Presenters
 
@@ -199,7 +200,7 @@ types`, `libretto help`. A target is an app module, or a transport followed by a
 `http+unix://%2Fa.sock/path`, `stdio://cmd args/` (the first word ending in `/` ends the command), or `stdio://`, this
 process's own. Serve targets on one port share a server, longest path first. Interactive input and output select the TUI by default. Pipes select the slash-command CLI. Explicit `engage terminal` remains an alias for `engage cli`. Options: `--context` (flat key=value pairs, JSON, or a module
 whose default export is the context or a function of each request), `--header`, `--limit`, `--swagger`, `--scenes`, `--watch`,
-`--name`, `--version`, `--collapsed`. Engage greets and prompts only on a terminal; messages are indented and coloured there.
+`--name`, `--version`, `--page`, `--collapsed`. Engage greets and prompts only on a terminal; messages are indented and coloured there.
 
 ### Examples
 

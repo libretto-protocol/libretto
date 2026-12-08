@@ -26,7 +26,7 @@ import type { HTTPHandler, HTTPRequest } from '../src/resources.ts';
 import { Scene } from '../src/scenes.ts';
 import type { Json } from '../src/types.ts';
 import { typesOf } from './generator.ts';
-import { html, htmlPresenter, http, libretto, mcp, messages, rest, stdio, type HTMLScene, type Libretto } from './index.ts';
+import { html, htmlPresenter, http, libretto, mcp, mcpPage, messages, rest, stdio, type HTMLScene, type Libretto } from './index.ts';
 import { httpServerOf, LIMIT } from './http-server.ts';
 import { serveStdio } from './stdio.ts';
 import { formatJson } from './terminal-format.ts';
@@ -108,10 +108,15 @@ Options
   --watch           reload an app module when its files change
   --name <name>     what mcp calls itself: its folder's name
   --version <v>     and its version: 0
+  --page <file>     a browser module calling mountMcpApp: mcp
+                    bundles it with esbuild into the page of
+                    an MCP App, and offers the tool show
 
 Examples
   libretto examples/counter/app.ts --context userName=Reader
   libretto examples/counter/app.ts engage mcp
+  libretto examples/shop/app.ts engage mcp \\
+      --page examples/clients/mcp-app.js
   libretto 127.0.0.1:8790/mcp engage mcp
   libretto examples/counter/app.ts serve \\
       8790 rest \\
@@ -175,7 +180,7 @@ const BINDINGS = ['messages', 'rest', 'mcp', 'html'] as const;
 type BindingName = typeof BINDINGS[number];
 type Target = { readonly kind: 'module'; readonly path: string } | { readonly kind: 'binding'; readonly binding: BindingName; readonly transport: Transport };
 
-const options = { collapsed: undefined as CollapseMode | undefined, scenes: undefined as string | undefined, context: undefined as string | undefined, headers: [] as string[], watch: false, name: undefined as string | undefined, version: undefined as string | undefined, limit: undefined as string | undefined, swagger: false };
+const options = { collapsed: undefined as CollapseMode | undefined, scenes: undefined as string | undefined, context: undefined as string | undefined, headers: [] as string[], watch: false, name: undefined as string | undefined, version: undefined as string | undefined, limit: undefined as string | undefined, swagger: false, page: undefined as string | undefined };
 let at = 0;
 
 /** The next word that is not an option, the options before it taken. A stdio command's words are read raw instead. */
@@ -199,6 +204,7 @@ function take(): string | undefined {
     else if (option === '--version') options.version = value();
     else if (option === '--limit') options.limit = value();
     else if (option === '--swagger') options.swagger = true;
+    else if (option === '--page') options.page = value();
     else fail(`There is no option ${option}.`);
   }
   return words[at++];
@@ -268,15 +274,15 @@ function inspectorArgs(target: Target): string[] {
   if (target.kind === 'module') {
     if (options.headers.length) return fail('--header applies to an HTTP target.');
     const command = [process.execPath, fileURLToPath(import.meta.url), target.path, 'serve', '-', 'mcp'];
-    for (const key of ['context', 'name', 'version'] as const) {
-      if (options[key] !== undefined) command.push('--' + key, options[key]);
+    for (const key of ['context', 'name', 'version', 'page'] as const) {
+      if (options[key] !== undefined) command.push('--' + key, key === 'page' ? resolve(options[key]) : options[key]);
     }
     if (options.watch) command.push('--watch');
     return ['--', ...command];
   }
   if (target.binding === 'rest' || target.binding === 'html') return fail('Give Inspector the URL of an MCP endpoint.');
-  if (options.context !== undefined || options.watch || options.name !== undefined || options.version !== undefined) {
-    return fail('Set the context, name, version and watch options on the app module being served.');
+  if (options.context !== undefined || options.watch || options.name !== undefined || options.version !== undefined || options.page !== undefined) {
+    return fail('Set the context, name, version, page and watch options on the app module being served.');
   }
   const transport = target.transport;
   if (transport.kind === 'http') {
@@ -376,6 +382,7 @@ const context: unknown = (mode !== undefined && mode !== 'rest') || served.some(
 const limit = options.limit === undefined ? LIMIT : Number(options.limit);
 if (!Number.isInteger(limit) || limit <= 0) fail(`--limit is a number of bytes: not ${options.limit}.`);
 if (options.swagger && mode !== 'rest' && !served.some(each => each.kind === 'binding' && each.binding === 'rest')) fail('--swagger serves Swagger UI beside rest, and none is served.');
+if (options.page !== undefined && !served.some(each => each.kind === 'binding' && each.binding === 'mcp')) fail('--page is the page of an MCP App, and no mcp is served.');
 const headers: { [name: string]: string } = {};
 for (const each of options.headers) {
   const colon = each.indexOf(':');
@@ -628,7 +635,10 @@ if (mode === 'rest') {
 // ---- Serve ----------------------------------------------------------------------------------------------------------
 
 /** What mcp says it is. */
-const mcpOptions = { name: options.name ?? (reached.kind === 'module' ? basename(folder) : 'libretto'), version: options.version ?? '0' };
+const mcpOptions = {
+  name: options.name ?? (reached.kind === 'module' ? basename(folder) : 'libretto'), version: options.version ?? '0',
+  ...(options.page === undefined ? {} : { page: await mcpPage(options.page).catch(error => fail(sentenceOf(error))) }),
+};
 
 /** A binding by its name. */
 const bindingOf = (name: BindingName) => name === 'html' ? html({ presenter: htmlPresenter, ...(scenes === undefined ? {} : { scenes }) }) : name === 'rest' ? rest({ swagger: options.swagger }) : name === 'mcp' ? mcp(mcpOptions) : messages();

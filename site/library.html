@@ -163,7 +163,7 @@ console.log(scene.counter)</pre>
     <h2>Presenters</h2>
     <p>Nothing is drawn without a presenter, and each is imported and given by name. A presenter is a map of renderers by kind and named part, so one of your own is a spread with one renderer replaced.</p>
     <ul>
-      <li><code>webPresenter</code> with <code>mount</code> (<code>@viliai/libretto/web</code>): the scene drawn in the browser, following its address. With <code>mountMcpApp</code> it is the page an MCP host draws in the conversation, bundled into one HTML document and given to <code>mcp({page})</code>; what the person does there goes through the same tools a model calls.</li>
+      <li><code>webPresenter</code> with <code>mount</code> (<code>@viliai/libretto/web</code>): the scene drawn in the browser, following its address. With <code>mountMcpApp</code> it is the page an MCP host draws in the conversation, bundled into one HTML document by <code>mcpPage(file)</code> and given to <code>mcp({page})</code>, or to the command as <code>--page</code>; what the person does there goes through the same tools a model calls.</li>
       <li><code>htmlPresenter</code> with <code>html()</code>: server-rendered pages.</li>
       <li><code>tuiPresenter</code> and <code>cliPresenter</code> with <code>mountTerminal</code>, and in the <code>libretto</code> command: a keyboard terminal and a command line.</li>
       <li>In React, <code>useObjectScene</code> (<code>@viliai/libretto/react</code>) gives a component the scene as objects; the component is the presenter.</li>
@@ -218,7 +218,11 @@ libretto examples/counter/app.ts engage objects
 libretto examples/shop/app.ts serve 8080 html localhost:8080/mcp mcp
 
 # what a model sees, in MCP Inspector
-libretto localhost:8080/mcp engage mcp</pre>
+libretto localhost:8080/mcp engage mcp
+
+# and the person, as an MCP App in its Apps tab
+libretto examples/shop/app.ts engage mcp \
+    --page examples/clients/mcp-app.js</pre>
     </div>
   </div></div>
 </section>

@@ -1,11 +1,12 @@
 // Serves the app module it is given, for example
 // node examples/server.js examples/counter/app.ts
-// as HTML, REST, MCP and messages on http://127.0.0.1:8080, or the port
-// PORT says. Its types come from its code, as libretto types writes them.
+// as HTML, REST, MCP with its MCP App and messages on http://127.0.0.1:8080,
+// or the port PORT says. Its types come from its code, as libretto types
+// writes them.
 import {createServer} from 'node:http'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
-import {html, htmlPresenter, http, libretto, mcp, messages, rest}
+import {html, htmlPresenter, http, libretto, mcp, mcpPage, messages, rest}
     from '@viliai/libretto'
 import {typesOf} from '@viliai/libretto/generator'
 
@@ -14,10 +15,11 @@ const
     port = Number(process.env.PORT ?? 8080),
     {default: scenes} = await import(pathToFileURL(file).href),
     app = await libretto(scenes, {types: typesOf(file)}),
+    page = await mcpPage('examples/clients/mcp-app.js'),
     handlers = [
         app.handler(html({presenter: htmlPresenter}), http({path: '/html'})),
         app.handler(rest({swagger: true}), http({path: '/rest'})),
-        app.handler(mcp({name: 'libretto', version: '0'}),
+        app.handler(mcp({name: 'libretto', version: '0', page}),
             http({path: '/mcp'})),
         app.handler(messages(), http()),
     ],
