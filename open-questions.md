@@ -168,6 +168,10 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     action the scene could ever offer. Runner-up, not taken: an app declaring such actions ahead, which asks every app
     for what most never need.
 
+45. **No server-rendering experiment** (8 December 2026). The React experiment in Next.js, a server component reading
+    a scene and a client going on from the same tree, is not done, and leaves the roadmap. The fetch adapter
+    (`@viliai/libretto/fetch`) stays, for serving an app from such a framework.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.
