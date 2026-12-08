@@ -176,7 +176,7 @@ Adopted on 4 December 2026, on the author's instruction to adopt what the draft'
 5. **A version is kept by the model,** as an argument, or not at all. A model that forgets pays with a larger answer and nothing else.
 6. **The seat is what the transport proves:** a checked token over HTTP, the process's own seat over standard input and output.
 
-**Taken out on 5 December 2026.** A tool for each action, made from an app's map (its names, its rows, its actions that are off, its output schema), and the scene drawn for the person in the conversation as an MCP App, with a tool `show`. The library that made them was replaced, and the map with it. A tool for each action can be made again from the scenes' shapes (spec 6.9), which say every action a scene can ever offer, where a host is found that needs it; without one, everything goes through `act`, which works in every host that was looked at.
+**Taken out on 5 December 2026.** A tool for each action, made from an app's map (its names, its rows, its actions that are off, its output schema), and the scene drawn for the person in the conversation as an MCP App, with a tool `show`. The library that made them was replaced, and the map with it. A tool for each action can be made again from the scenes' shapes (spec 6.9), which say every action the server knows a scene can offer, where a host is found that needs it; without one, everything goes through `act`, which works in every host that was looked at.
 
 ## 10. What was read, and what was not checked
 
