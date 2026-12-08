@@ -28,8 +28,8 @@ before the next revisions. Read this file first, then `ROADMAP.md`. Earlier hand
   Mail marks the current folder and thread independently with `sidebar.current` (spec 7.6). Run
   `node node/cli.ts examples/mail/app.ts engage tui` for the terminal, or
   `node examples/server.js examples/mail/app.ts` for its server-rendered HTML at `/html`.
-- **Website copy:** the structure is settled; the public copy and examples wait for the author's paragraph-by-paragraph
-  review. The SDK page (`site/library.html`) and the README describe the library as it is (checked 8 December 2026).
+- **Website copy:** the homepage, the SDK page, the showcase and the README describe the library as it is (checked
+  8 December 2026). The author has the site updated directly, with no review of the copy first.
 
 ## 2. The author's rules
 

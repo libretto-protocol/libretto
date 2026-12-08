@@ -6,8 +6,7 @@ that is done leaves it; the history says when.
 ## Next, in this order
 
 1. **The showcase:** MCP Apps await library support. Live source editing follows the working clients.
-2. **The website:** update the public pages to match the working showcase, current library and supported bindings.
-3. **Tests,** designed last, which end this round: none are written, run or changed before then. Whether
+2. **Tests,** designed last, which end this round: none are written, run or changed before then. Whether
    `conformance` comes back is decided with them (a test of Vili's imports it).
 
 ## Waiting
