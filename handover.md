@@ -56,7 +56,7 @@ These come from the author's own instructions, which a fresh agent does not see 
 - **Verify before claiming;** say plainly what was not verified. Stop every server you start, by its process ID; never
   `pkill` a pattern that can match the author's processes or your own shell.
 - **Commit after each piece of work.** Never commit the author's own uncommitted files or experiments.
-- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 46). A decision the author makes that
+- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 47). A decision the author makes that
   reverses or settles one goes there.
 
 ## 3. Vili

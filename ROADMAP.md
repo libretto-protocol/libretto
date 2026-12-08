@@ -12,6 +12,8 @@ that is done leaves it; the history says when.
 ## Waiting
 
 - Discuss a simple live game, with poker as one candidate. What should each player see update when another player acts?
+  Weigh with it whether a scene is told when a seat opens it and when it leaves (decision 47): who is at the table, a
+  player who left sitting out. Reliable only where a watch is open; over plain HTTP, a time limit.
 
 - **What the `rest` binding lacks:** `since` and held reads, `Idempotency-Key`, `HEAD` and `304`, and CORS.
 - **Value types in shapes:** a number and a string are the same kind to the skeleton.

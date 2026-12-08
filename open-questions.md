@@ -183,6 +183,14 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     Parts, `changed` for one part and a reactive core wait for a measurement or a real app. Runner-up, not taken:
     leaving memory the app's own business, as module variables with `changed`.
 
+47. **No kept scene** (8 December 2026), closing step 3 of decision 46. Steps 1 and 2 are done: an action moves the
+    seat with `go`, and mail keeps its folder and thread in the address. After them no case was found where a person
+    using an app gains from memory kept for one seat: what they see fits the address or the app's shared data. The
+    cases that need it (a database transaction per seat, a stream followed while read) are a developer's. What
+    could reach people is knowing when a seat opens a scene and when it leaves (who is here, a hold released, a
+    player who left), with no memory kept; it is weighed with the live game on the roadmap. Step 4 stays as decision
+    46 says. Runner-up, not taken: a SQL console with a transaction per seat as the case for a kept scene.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.
