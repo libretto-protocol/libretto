@@ -199,7 +199,7 @@ export function mcpBinding<Seat>(server: Pick<Protocol<Seat>, 'read' | 'act' | '
     {
       name: 'act',
       title: 'Do an action',
-      description: 'Does an action of a scene, named by its path in the tree. The answer {"taken": true} says the action was recorded; what it causes shows in the scene, then or later, so read again (with "settled": true to wait for the outcome). With "at", the answer carries the "changes" it made. A refusal has "taken": false and a "sentence" that says why, and "issues" by argument where the arguments did not fit. An action whose "effect" is "destroy" is done with the tool "destroy".',
+      description: 'Does an action of a scene, named by its path in the tree. The answer {"taken": true} says the action was recorded; what it causes shows in the scene, then or later, so read again (with "settled": true to wait for the outcome). With "at", the answer carries the "changes" it made. Where it says "moved", the action took you to that address: read there next. A refusal has "taken": false and a "sentence" that says why, and "issues" by argument where the arguments did not fit. An action whose "effect" is "destroy" is done with the tool "destroy".',
       inputSchema: {
         type: 'object',
         properties: { address: ADDRESS, path: PATH, input: INPUT, at: { type: 'string', description: 'The version you had read when you chose the action.' } },

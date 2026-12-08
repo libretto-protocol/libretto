@@ -56,7 +56,7 @@ These come from the author's own instructions, which a fresh agent does not see 
 - **Verify before claiming;** say plainly what was not verified. Stop every server you start, by its process ID; never
   `pkill` a pattern that can match the author's processes or your own shell.
 - **Commit after each piece of work.** Never commit the author's own uncommitted files or experiments.
-- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 42). A decision the author makes that
+- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 46). A decision the author makes that
   reverses or settles one goes there.
 
 ## 3. Vili
@@ -141,8 +141,10 @@ fetchHandler(handlers, {context, limit})   // @viliai/libretto/fetch: (Request) 
   The command line types a part's own member without its `$` (`/note.set`).
   A function is an action and a scene a link, as short forms. A short-form function with a parameter takes its input
   from the scene's `inputs`, the generator, or its own defaults (`src/defaults.ts` reads `fn.toString()`).
-- **An action's handler is given `{changed}`** beside its arguments (`ActionTools`): for what it goes on changing after
-  it answers, as the shop's desk writing its reply word by word.
+- **An action's handler is given `{changed, go}`** beside its arguments (`ActionTools`): `changed` for what it goes on
+  changing after it answers, as the shop's desk writing its reply word by word; `go(scene, params)` or `go(address)`
+  takes the seat that acted elsewhere, and the act answers `moved` (spec 6.2) with no `changes`. The web mount moves
+  the hash; the terminals and the HTML presenter already followed `moved`; `/react` and live objects hand it to the app.
 - **The protocol** (`protocolOf`): stateless; a version is a hash of the tree; a read is whole, or an empty difference
   where `since` is the version now; a read held from the version now is answered with the changes from it. A read and
   an act honour `part` and `last` (spec 6.6, `src/view.ts`): the answer is a view with `part` and `cut`, a held read

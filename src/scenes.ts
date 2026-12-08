@@ -197,9 +197,13 @@ export function withTypes<Context>(scenes: readonly Scene<Context>[], types: Typ
 
 /**
  * What an action's handler is given beside its arguments: `changed()` says that the app's state changed without an
- * act, so that every watched scene is read again and its watchers told.
+ * act, so that every watched scene is read again and its watchers told; `go(to, params)` takes the seat that acted to
+ * another scene, or to an address, as a link names it, and the act answers `moved` with it (spec 6.2).
  */
-export type ActionTools = { readonly changed: () => Promise<void> };
+export type ActionTools = {
+  readonly changed: () => Promise<void>;
+  readonly go: (to: string | SceneAddress, params?: AddressParams) => void;
+};
 
 /** A scene as a protocol knows it: its name and its address. */
 export type SceneOf = SceneAddress & { readonly name: string };
@@ -468,18 +472,26 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
       if (before !== undefined && !('tree' in before)) return { taken: false, ...(before as { sentence: string; code: string }) };
       if (typeof action.attached !== 'function') throw new Error(`The action at ${JSON.stringify(request.path)} of ${scene.name} has nothing that does it.`);
       // Beside its arguments, an action is given `changed`, for what it goes on changing after it answers: a reply that
-      // a timer writes word by word reads every watched scene again as each word is written.
-      const value = await (action.attached as (input: JsonGroup, tools: ActionTools) => Built | void | Promise<Built | void>)(input, { changed: reread });
+      // a timer writes word by word reads every watched scene again as each word is written. And `go`, for where it
+      // takes the seat: the last address it was given.
+      let moved: string | undefined;
+      const go = (to: string | SceneAddress, params?: AddressParams): void => {
+        if (typeof to === 'string' && params !== undefined) throw new Error('Give a scene to go with address parameters.');
+        moved = typeof to === 'string' ? to : addressOf(to, params);
+      };
+      const value = await (action.attached as (input: JsonGroup, tools: ActionTools) => Built | void | Promise<Built | void>)(input, { changed: reread, go });
       const whole = await read(context, request.address);
       const now = viewing(whole, of);
       await reread();
       // Where the act gave `at`, the answer brings the seat from it to the version now (spec 6.2); where what it viewed
-      // is no longer there, it reads again.
-      const changes = before === undefined || !('tree' in before) || !('tree' in now) ? undefined : changesOf(before.tree, now.tree);
+      // is no longer there, or the seat was taken elsewhere, it reads again.
+      const changes = moved !== undefined || before === undefined || !('tree' in before) || !('tree' in now) ? undefined : changesOf(before.tree, now.tree);
       return {
         taken: true,
+        // Where the seat can no longer read the scene, as after an action that deletes it, the answer has no version.
         ...('version' in whole ? { version: whole.version } : {}),
         ...(value === undefined ? {} : { value: toJson(value) }),
+        ...(moved === undefined ? {} : { moved }),
         ...(changes === undefined ? {} : { since: request.at, changes }),
         ...(changes === undefined || !('tree' in now) ? {} : viewed(of, { tree: now.tree, cut: (now as Whole).cut ?? [] })),
         ...('busy' in whole ? { busy: true } : {}),

@@ -41,7 +41,11 @@ export async function mount<Context>(element: HTMLElement, app: Pick<Libretto<Co
       }
       return { address, answer: last };
     },
-    act: (path, input, at) => app.act(context, { address, path, input, at }),
+    act: async (path, input, at) => {
+      const answer = await app.act(context, { address, path, input, at });
+      if (answer.taken && typeof answer.moved === 'string') location.hash = answer.moved;
+      return answer;
+    },
   }) : undefined;
 
   const shown = (answer: ReadAnswer): void => {
@@ -58,7 +62,12 @@ export async function mount<Context>(element: HTMLElement, app: Pick<Libretto<Co
     if (face !== undefined) return face.replace(said.tree);
     const root = options.scenes?.[address];
     face = present(element, said.tree, {
-      act: (path, input) => app.act(context, { address, path, ...(input === undefined ? {} : { input }) }),
+      // An action that takes the seat elsewhere moves the page there.
+      act: async (path, input) => {
+        const answer = await app.act(context, { address, path, ...(input === undefined ? {} : { input }) });
+        if (answer.taken && typeof answer.moved === 'string') location.hash = answer.moved;
+        return answer;
+      },
       presenter: options.presenter,
       ...(root === undefined ? {} : { root }),
     });
