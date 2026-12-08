@@ -172,6 +172,15 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     a scene and a client going on from the same tree, is not done, and leaves the roadmap. The fetch adapter
     (`@viliai/libretto/fetch`) stays, for serving an app from such a framework.
 
+46. **Scenes that stay alive: the direction, one step at a time** (8 December 2026). The library, not the protocol,
+    may come to keep a scene alive for a seat at an address, with a start and an end, so that work that goes on while
+    a scene is open (a stream, a model writing a reply) can be written cleanly. It is taken on in this order, each
+    step decided when the one before has shown what is left: (1) an action that moves the seat, which spec 6.2 has
+    and the library lacked; (2) the mail example rewritten on it, its folder and thread in the address; (3) a kept
+    scene, small, only if step 2 leaves a need for one; (4) the session as a piece Vili can take, when Vili is ready.
+    Parts, `changed` for one part and a reactive core wait for a measurement or a real app. Runner-up, not taken:
+    leaving memory the app's own business, as module variables with `changed`.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.
