@@ -265,8 +265,10 @@ function shapeOf<Context>(scene: Scene<Context>): Promise<{ shape: SceneShape; s
       try {
         const traced = new Map<string, JsonGroup | null>();
         const example = (empty ? {} : scene.context === undefined ? undefined : exampleOf(scene.context, traced)) as Context;
+        // A query parameter may be left out (decision 39), and is: only the address's own are made up.
+        const query = queryNamesOf(scene);
         const params = scene.shapeParams ?? Object.fromEntries(
-          Object.entries(scene.params).map(([name, schema]) => [name, exampleOf(schema, new Map(), name)]),
+          Object.entries(scene.params).filter(([name]) => !query.includes(name)).map(([name, schema]) => [name, exampleOf(schema, new Map(), name)]),
         ) as AddressParams;
         if (scene.shapeParams === undefined && isTemplate(scene.address)) {
           try {
