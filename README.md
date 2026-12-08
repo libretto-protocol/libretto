@@ -67,6 +67,23 @@ await app.serve(8080, 'mcp', {context: {}})
 | `@viliai/libretto/json`, `/path`, `/check`, `/view` | Reading a tree by its keys, paths, the data model's check, a read of one part |
 | `@viliai/libretto/build`, `/arguments`, `/version`, `/types` | The built form, checking arguments, versions, and the types |
 
+Beside these, the entries also export:
+
+| Export | What it is for |
+| --- | --- |
+| `part(name, members)` | A named part of one's own, its name holding a dot (spec 3.6); a face that does not know it draws its members as a group. |
+| `toJson(built)`, `write(built)`, `fromJson(json)` | A built tree as the written form, as JSON text, and back; `fromJson` answers `{ok, value}` or a sentence that names the path. |
+| `Action`, `Named`, `NodeWith` | The classes the builders make, for code that walks a built tree (`/build`). |
+| `toObjects(protocol)`, `Refused` | Each scene as a function that opens it as a live object, kept up to date; a refused read throws `Refused`, with its `code`. |
+| `withTypes(scenes, types)` | Scenes given the types their code says, as `libretto types` writes them; a scene's own schemas win. |
+| `refuse(status, sentence, headers?)`, `HTTPRefusal`, `isHTTPRefusal` | Thrown by a context function to refuse an HTTP request with that status, such as `401` with `www-authenticate`. |
+| `toOpenAPI(shapes, options?)`, `swaggerUI(document, base?)` | The OpenAPI document from the scenes' shapes, and a Swagger UI page for it, as `rest({swagger: true})` serves them. |
+| `socketOf(url)` | The socket and path of an `http+unix://` URL. |
+| `InputRequired`, `isInputRequired`, `Ask` | For an action that asks the person over MCP (bindings/mcp.md 7a): an engine that catches what an action throws lets `InputRequired` through. |
+| `h(tag, attributes, ...children)` | The element maker the web presenter draws with, for a renderer of one's own (`/web`). |
+| `mountTerminal(element, app, context, {address, mode, presenter, refreshInterval?})` | The terminal in a page: `mode` `tui` with `tuiPresenter` or `cli` with `cliPresenter`, reading again every `refreshInterval` ms where given (`/web`). |
+| `useScene(app, context, address, {refreshInterval?})` | Reads again every `refreshInterval` ms while the page is visible, where given (`/react`). |
+
 The `libretto` command reaches any app, a module, a URL or a program, and engages it or serves it: `libretto help` documents every option.
 
 ## Talking to the Order desk
