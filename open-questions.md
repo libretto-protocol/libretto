@@ -87,7 +87,9 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     folder's threads. Inbox initially selects its first thread. The main talk shows the conversation and accepts
     a reply. New mail takes To, Subject and Body in any order. Sending opens the resulting thread and makes it
     available in Sent. Save draft keeps an unfinished message in Drafts to reopen, edit and send in the same run.
-    Archive moves a thread out of Inbox and leaves it readable in Archive.
+    Archive moves a thread out of Inbox and leaves it readable in Archive. Since decision 46 the folder and thread
+    are in the address (`/?folder=sent&thread=b`, New mail at `/compose`), the rows are links, and sending, saving and
+    archiving take the seat on with `go`, so readers no longer move each other.
 
 34. **Mail pane order and navigation** (6 December 2026). Mail declares its thread list first so it takes
     the full left edge. The folder bar spans the remaining width. The existing ordering rule is in spec 7.6.

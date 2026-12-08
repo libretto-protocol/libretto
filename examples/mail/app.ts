@@ -1,9 +1,10 @@
 // One shared mailbox. Restarting the app restores its three conversations.
-import {action, scene, sidebar, talk} from '@viliai/libretto'
+import {action, link, scene, sidebar, talk} from '@viliai/libretto'
 
 const
     me = 'desk@example.org',
-    folders = ['Inbox', 'Drafts', 'Archive', 'Sent'],
+    folders = {inbox: 'Inbox', drafts: 'Drafts', archive: 'Archive',
+        sent: 'Sent'},
     message = (id, thread, sender, recipient, subject, body, timestamp) =>
         ({id, thread, sender, recipient, subject, body, timestamp}),
     messages = [
@@ -18,32 +19,22 @@ const
     ],
     archived = new Set(),
     drafts = new Map(),
-    view = {folder: 'Inbox', thread: 'a', draft: null},
     threads = folder => {
         const found = new Map()
         for (const mail of messages) {
-            const included = folder === 'Sent' ? mail.sender === me
-                : folder === 'Archive' ? archived.has(mail.thread)
+            const included = folder === 'sent' ? mail.sender === me
+                : folder === 'archive' ? archived.has(mail.thread)
                 : mail.recipient === me && !archived.has(mail.thread)
             if (included) found.set(mail.thread, mail.subject)
         }
         return found
     },
-    select = (folder, id) => {
-        view.folder = folder
-        view.thread = folder === 'Drafts' ? null : id
-        view.draft = folder === 'Drafts' ? drafts.get(id) : null
-    },
-    entries = folder => folder === 'Drafts'
+    entries = folder => folder === 'drafts'
         ? [...drafts].map(([id, draft]) => [id, draft.subject || 'Untitled'])
         : [...threads(folder)],
-    openFolder = folder => select(folder, entries(folder)[0]?.[0]),
-    fresh = () => {
-        view.thread = null
-        view.draft = {id: crypto.randomUUID(), to: '', subject: '', line: ''}
-    },
-    button = (id, title, handle) => ({
-        id, open: action(handle, {title}),
+    at = (folder, thread) => ({
+        ...(folder === 'inbox' ? {} : {folder}),
+        ...(thread === undefined ? {} : {thread}),
     }),
     string = (title, value) => ({type: 'string', title, default: value}),
     input = (properties, required) => ({
@@ -54,25 +45,24 @@ const
             line, new Date().toISOString()))
     },
     compose = draft => talk({
-        id: draft.id,
-        title: drafts.has(draft.id) ? 'Edit draft' : 'New mail',
+        id: draft.id ?? 'new',
+        title: draft.id ? 'Edit draft' : 'New mail',
         multiline: true,
         lines: [],
-        say: action(({to = '', subject = '', line, delivery = 'Send'}) => {
+        say: action(({to = '', subject = '', line, delivery = 'Send'},
+            {go}) => {
+            const id = draft.id ?? crypto.randomUUID().slice(0, 8)
             if (delivery === 'Save draft' || !to.trim() ||
                 !subject.trim() || !line.trim()) {
-                const saved = {...draft, to, subject, line}
-                drafts.set(draft.id, saved)
-                select('Drafts', draft.id)
-                if (delivery === 'Send')
-                    saved.notice = 'Draft saved. Sending needs To, Subject' +
-                        ' and Body.'
-                else delete saved.notice
+                drafts.set(id, {id, to, subject, line,
+                    ...(delivery === 'Send' ? {notice: 'Draft saved.' +
+                        ' Sending needs To, Subject and Body.'} : {})})
+                go(home, {folder: 'drafts', thread: id})
                 return
             }
-            append(draft.id, to, subject, line)
-            drafts.delete(draft.id)
-            select('Sent', draft.id)
+            append(id, to, subject, line)
+            drafts.delete(id)
+            go(home, {folder: 'sent', thread: id})
         }, {
             title: 'Send or save',
             input: input({
@@ -102,33 +92,51 @@ const
                 input: input({line: {type: 'string', title: 'Body',
                     minLength: 1}}, ['line']),
             }),
-            archive: action(() => {
+            archive: action((_, {go}) => {
                 archived.add(thread)
-                openFolder('Inbox')
+                go(home)
             }, {title: 'Archive thread',
                 off: archived.has(thread) ? 'Already archived.' : undefined}),
         })
-    }
+    },
+    mailbox = (folder, current, reading, composing = false) => ({
+        threads: sidebar({
+            beside: true, narrow: true,
+            ...(current === undefined ? {} : {current}),
+            value: entries(folder).map(([id, title]) =>
+                ({id, open: link(home, {params: at(folder, id), title})})),
+        }),
+        navigation: sidebar({
+            current: composing ? 'compose' : folder,
+            value: [
+                ...Object.entries(folders).map(([id, title]) =>
+                    ({id, open: link(home, {params: at(id), title})})),
+                {id: 'compose', open: link(composer, {title: 'New mail'})},
+            ],
+        }),
+        reading: reading === undefined ? [] : [reading],
+    })
 
-export const home = scene('home', () => ({
-    threads: sidebar({
-        beside: true, narrow: true,
-        ...(view.thread ? {current: view.thread}
-            : drafts.has(view.draft?.id) ? {current: view.draft.id} : {}),
-        value: entries(view.folder).map(([id, title]) =>
-            button(id, title, () => select(view.folder, id))),
-    }),
-    navigation: sidebar({
-        current: view.draft && !drafts.has(view.draft.id)
-            ? 'compose' : view.folder,
-        value: [
-            ...folders.map(name =>
-                button(name, name, () => openFolder(name))),
-            button('compose', 'New mail', fresh),
-        ],
-    }),
-    reading: view.draft ? [compose(view.draft)]
-        : view.thread ? [conversation(view.thread)] : [],
-}))
+export const
+    home = scene('home', (_, {folder = 'inbox', thread}) => {
+        const
+            listed = entries(folder),
+            id = thread ?? listed[0]?.[0]
 
-export default [home]
+        if (!listed.some(([each]) => each === id))
+            return mailbox(folder)
+        return mailbox(folder, id, folder === 'drafts'
+            ? compose(drafts.get(id)) : conversation(id))
+    }, {
+        params: {
+            folder: {type: 'string', enum: Object.keys(folders)},
+            thread: {type: 'string'},
+        },
+        context: {type: 'object'},
+    }),
+
+    composer = scene('compose', () =>
+        mailbox('inbox', undefined, compose({to: '', subject: '', line: ''}),
+            true), {address: '/compose'})
+
+export default [home, composer]
