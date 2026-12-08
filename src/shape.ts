@@ -19,7 +19,7 @@
  */
 import { pathParamsOf, queryParamsOf, routesOf, type SceneAddress } from './addresses.ts';
 import { NODE_MEMBERS, fieldsOf } from './apply.ts';
-import { Action, Named, NodeWith, Raw, type Built, type BuiltGroup } from './build.ts';
+import { Action, Named, NodeWith, Raw, type Built, type BuiltGroup } from './built.ts';
 import { isList } from './json.ts';
 import type { Json, JsonGroup } from './types.ts';
 

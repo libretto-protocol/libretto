@@ -73,12 +73,11 @@ Beside these, the entries also export:
 | --- | --- |
 | `part(name, members)` | A named part of one's own, its name holding a dot (spec 3.6); a face that does not know it draws its members as a group. |
 | `toJson(built)`, `write(built)`, `fromJson(json)` | A built tree as the written form, as JSON text, and back; `fromJson` answers `{ok, value}` or a sentence that names the path. |
-| `Action`, `Named`, `NodeWith` | The classes the builders make, for code that walks a built tree (`/build`). |
+| `Action`, `Named`, `NodeWith` (types) | The kinds of node the builders make, for code that walks a built tree (`/build`); an app makes them with the builders only. |
 | `toObjects(protocol)`, `Refused` | Each scene as a function that opens it as a live object, kept up to date; a refused read throws `Refused`, with its `code`. |
 | `withTypes(scenes, types)` | Scenes given the types their code says, as `libretto types` writes them; a scene's own schemas win. |
-| `refuse(status, sentence, headers?)`, `HTTPRefusal`, `isHTTPRefusal` | Thrown by a context function to refuse an HTTP request with that status, such as `401` with `www-authenticate`. |
-| `toOpenAPI(shapes, options?)`, `swaggerUI(document, base?)` | The OpenAPI document from the scenes' shapes, and a Swagger UI page for it, as `rest({swagger: true})` serves them. |
-| `socketOf(url)` | The socket and path of an `http+unix://` URL. |
+| `refuse(status, sentence, headers?)`, `HTTPRefusal` | Thrown by a context function to refuse an HTTP request with that status, such as `401` with `www-authenticate`. |
+| `toOpenAPI(shapes, options?)` | The OpenAPI document from the scenes' shapes, as `rest()` serves it; `rest({swagger: true})` adds a Swagger UI page. |
 | `InputRequired`, `isInputRequired`, `Ask` | For an action that asks the person over MCP (bindings/mcp.md 7a): an engine that catches what an action throws lets `InputRequired` through. |
 | `h(tag, attributes, ...children)` | The element maker the web presenter draws with, for a renderer of one's own (`/web`). |
 | `mountTerminal(element, app, context, {address, mode, presenter, refreshInterval?})` | The terminal in a page: `mode` `tui` with `tuiPresenter` or `cli` with `cliPresenter`, reading again every `refreshInterval` ms where given (`/web`). |

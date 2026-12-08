@@ -15,7 +15,8 @@
  */
 import { addressOf, addressSteps, isTemplate, queryNamesOf, queryParamsAt, routesOf, splitAddress, schemasOf, type AddressParams, type ParamSchemas, type SceneAddress } from './addresses.ts';
 import { NODE_MEMBERS, fieldsOf } from './apply.ts';
-import { Action, Named, NodeWith, Raw, actionAt, link, toJson, type Built, type BuiltGroup } from './build.ts';
+import { actionAt, link, toJson } from './build.ts';
+import { Action, Named, NodeWith, Raw, type Built, type BuiltGroup } from './built.ts';
 import { check } from './check.ts';
 import { fits } from './arguments.ts';
 import type { ActAnswer, ActRequest, Change, CheckAnswer, CheckRequest, Issues, Json, JsonGroup, Path, ReadAnswer, ReadRequest, ViewOf, Whole } from './types.ts';
