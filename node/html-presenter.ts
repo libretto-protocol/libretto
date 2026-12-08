@@ -1,6 +1,6 @@
 import { get, isList, isObject, itemsOf, keysOf, kindOf, markOf, membersOf, partName, same } from '../src/json.ts';
 import { at } from '../src/path.ts';
-import { argumentsOf, currentSidebarRow, mainConversation, sidebarAction, linkLabel, valueOf, wordsOf, type Schema, type Words } from '../src/presenter.ts';
+import { argumentsOf, currentSidebarRow, mainConversation, sidebarControl, linkLabel, valueOf, wordsOf, type Schema, type Words } from '../src/presenter.ts';
 import type { Json, JsonGroup, Path, Refusal, Whole } from '../src/types.ts';
 
 export type HTMLPage = {
@@ -159,7 +159,7 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
     }
     return '<ul data-kind="list">' + items.map((item, i) => {
       const at = childPath(item, i);
-      const action = inSidebar ? sidebarAction(item) : undefined;
+      const action = inSidebar ? sidebarControl(item) : undefined;
       return '<li' + (currentSidebarRow(current, item) ? ' aria-current="true"' : '') + '>' + (action ? draw(action.node, [...at, action.key]) : draw(item, at)) + '</li>';
     }).join('') + '</ul>';
   }

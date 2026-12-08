@@ -1,6 +1,6 @@
 import { get, isList, isObject, itemsOf, jsonValueKey, keysOf, markOf, membersOf, same } from '../src/json.ts';
 import { NODE_MEMBERS, fieldsOf as ownMembersOf } from '../src/apply.ts';
-import { argumentsOf, currentSidebarRow, mainConversation, sidebarAction, linkLabel, valueOf as heldBy, wordsOf } from '../src/presenter.ts';
+import { argumentsOf, currentSidebarRow, mainConversation, sidebarControl, linkLabel, valueOf as heldBy, wordsOf } from '../src/presenter.ts';
 import type { Json, JsonGroup, Path } from '../src/types.ts';
 import type { SessionApp } from './session.ts';
 import type { Talk } from '../src/talks.ts';
@@ -177,7 +177,7 @@ function rowsOf(tree: JsonGroup, presenter: TuiPresenter, fieldsFor: (node: Json
         const itemStep = isObject(item) && typeof item.id === 'string' ? item.id : index;
         const lines: Row[] = [];
         const path = [...valuePath, itemStep];
-        const action = sidebarAction(item);
+        const action = sidebarControl(item);
         if (action) visit(lines, action.node, [...path, action.key], action.key, 0);
         else visit(lines, item, path, String(itemStep), 0);
         if (lines[0] && currentSidebarRow(child.current, item)) lines[0].current = true;

@@ -25,7 +25,7 @@
  */
 import { at as nodeAt } from '../src/path.ts';
 import { apply } from '../src/apply.ts';
-import { argumentsOf, currentSidebarRow, mainConversation, sidebarAction, linkLabel, schemaOf, valueOf as heldBy, wordsOf, type Schema, type Words } from '../src/presenter.ts';
+import { argumentsOf, currentSidebarRow, mainConversation, sidebarControl, linkLabel, schemaOf, valueOf as heldBy, wordsOf, type Schema, type Words } from '../src/presenter.ts';
 import { get, isList, isObject, itemsOf, keysOf, kindOf, markOf, membersOf, partName } from '../src/json.ts';
 import type { ActAnswer, Change, Json, JsonGroup, Path } from '../src/types.ts';
 
@@ -322,7 +322,7 @@ export const webPresenter: Presenter = {
       const items = h('ul');
       itemsOf(value).forEach((item, index) => {
         const step = isObject(item) && typeof item.id === 'string' ? item.id : index;
-        const action = sidebarAction(item);
+        const action = sidebarControl(item);
         items.append(h('li', { 'data-key': String(step), 'aria-current': currentSidebarRow(sidebar.current, item) ? 'true' : undefined }, action
           ? at.draw(action.node, ['$value', step, action.key], action.key)
           : at.draw(item, ['$value', step], String(step))));

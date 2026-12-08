@@ -33,15 +33,15 @@ export function argumentsOf(input: Json | undefined): Array<{ name: string; sche
   return Object.keys(properties).map(name => ({ name, schema: schemaOf(properties[name]) ?? {}, required: required.includes(name) }));
 }
 
-/** A sidebar row, a group with its `id` and one member that is an action, can show just its control. */
-export function sidebarAction(row: Json): { key: string; node: Schema } | undefined {
+/** A sidebar row, a group with its `id` and one member that is an action or a link, can show just its control. */
+export function sidebarControl(row: Json): { key: string; node: Schema } | undefined {
   if (markOf(row) !== 'group' || !isObject(row) || typeof row.id !== 'string') return;
   const members = membersOf(row);
   const keys = keysOf(members);
   const key = keys[0];
   if (keys.length !== 1 || key === undefined) return;
   const node = get(members, key);
-  if (markOf(node) === 'action') return { key, node: node as Schema };
+  if (markOf(node) === 'action' || markOf(node) === 'link') return { key, node: node as Schema };
 }
 
 /** A sidebar layout can show its sole keyed conversation directly, keeping its path: a group's one list of one talk. */
