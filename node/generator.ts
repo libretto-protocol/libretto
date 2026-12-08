@@ -5,7 +5,8 @@
  * For each `scene(name, handler)` call in the app's files:
  * - `context`: the schema of the handler's parameter, where it has one;
  * - `inputs`: the schema of each action's parameter, where the action is a function that takes one, written short
- *   (`increment: ({step = 1}) => …`) or with `action(fn)` and no `input`; by its key, rows under `[]`.
+ *   (`increment: ({step = 1}) => …`) or with `action(fn)` and no `input`; by its key, rows under `[]`. A parameter
+ *   whose type says nothing (`_`, of type `any`) gives no input.
  *
  * A property's type comes from its annotation, or else from its default. A property with a default may be left out:
  * its schema says the default, and it is not required.
@@ -122,8 +123,10 @@ export function typesOf(file: string): Types {
   const inputsIn = (node: ts.Expression, key: string, inputs: { [key: string]: JsonGroup }): void => {
     const value = strip(node);
     if (isFunction(value)) {
+      // A parameter with no type, such as `_` in `(_, {go}) => …`, says nothing of an input: none is given.
       const first = value.parameters[0];
-      if (first !== undefined) inputs[key] = schemaOfParameter(first);
+      const schema = first === undefined ? undefined : schemaOfParameter(first);
+      if (schema !== undefined && Object.keys(schema).length > 0) inputs[key] = schema;
       return;
     }
     if (ts.isConditionalExpression(value)) {
