@@ -2,7 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { isObject } from '../src/json.ts';
 import { linesOf } from '../src/talks.ts';
 import { readFile } from 'node:fs/promises';
-import { addressSteps, routesOf } from '../src/addresses.ts';
+import { addressSteps, routesOf, splitAddress } from '../src/addresses.ts';
 import { actionAt, at } from '../src/path.ts';
 import { pathOf, type HTTPHandler, type HTTPRequest, type HTTPResponse } from '../src/resources.ts';
 import type { Protocol } from '../src/scenes.ts';
@@ -53,12 +53,15 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
   const base = pathOf(mount);
   const routes = routesOf(protocol.scenes);
   const memory = new HTMLFormMemory();
+  // An address's query is the app's (decision 39) and goes with it; `talk` is this binding's own.
   const href = (address: string): string | undefined => {
-    const steps = addressSteps(address);
+    const split = splitAddress(address);
+    const steps = split && addressSteps(split.path);
     if (!steps || steps.some(step => !step || step === '.' || step === '..' || /[\\/\x00-\x1f\x7f]/.test(step))) {
       return undefined;
     }
-    return (base + (steps.length ? '/' + steps.map(encodeURIComponent).join('/') : '')) || '/';
+    const query = new URLSearchParams(split!.query.map(([name, value]) => [name, value])).toString();
+    return ((base + (steps.length ? '/' + steps.map(encodeURIComponent).join('/') : '')) || '/') + (query ? '?' + query : '');
   };
   const document = (status: number, title: string, body: string): HTTPResponse => [status, {
     'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
@@ -69,7 +72,8 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
   const problem = (status: number, text: string) => document(status, 'Libretto', '<p data-kind="refusal">' + escapeHTML(text) + '</p>');
   const redirect = (address: string, talk?: Path): HTTPResponse => {
     const location = href(address);
-    return location ? [303, { location: location + (talk ? '?talk=' + encodeURIComponent(JSON.stringify(talk)) : ''), 'cache-control': 'no-store' }, ''] : problem(502, 'The app returned an invalid scene address.');
+    const asked = talk ? (location?.includes('?') ? '&' : '?') + 'talk=' + encodeURIComponent(JSON.stringify(talk)) : '';
+    return location ? [303, { location: location + asked, 'cache-control': 'no-store' }, ''] : problem(502, 'The app returned an invalid scene address.');
   };
 
   return async (context, req) => {
@@ -81,7 +85,10 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
     const found = steps && routes.match(steps, true);
     if (!found) return undefined;
     if (!found.params) return problem(404, 'There is no scene here.');
-    const address = found.address;
+    // The scene's address is the path with the request's query, all but `talk`.
+    const asked = new URLSearchParams(req.path.slice(full.length));
+    asked.delete('talk');
+    const address = found.address + (asked.size > 0 ? '?' + asked.toString() : '');
     if (req.method !== 'GET' && req.method !== 'POST') return [405, { allow: 'GET, POST' }, ''];
     if (req.method === 'POST') {
       if (!sameOrigin(req)) return problem(403, 'Submit the form from its own origin.');
