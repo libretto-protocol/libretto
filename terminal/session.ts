@@ -4,7 +4,7 @@
  * after that only its blocks that changed, a block being what the presenter printed between two blank lines.
  *
  * What it prints is drawn by presenters (text.ts): `terminalPresenter` for every scene, a scene's own by its address,
- * and a named part's own by its name, `talk` and `card` among them.
+ * and a named part's own by its name, `talk` and `approval` among them.
  *
  * It knows nothing of a terminal or of Node: it is given its edges, how to print and how to ask yes or no, and an app
  * (`libretto(…)`, local or remote) with the context it reads as.

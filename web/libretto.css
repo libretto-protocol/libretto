@@ -27,10 +27,10 @@
 :is([data-kind="scene"], [data-kind="sidebar-layout"]) > dl > div > dt:has(+ dd > :is(dl, ul, table, section)) {
   margin: 0 0 7px; font-size: 15px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em;
 }
-[data-kind="scene"] dd > :is(dl, ul, table, section, form), [data-kind="scene"] [data-kind="card"] {
+[data-kind="scene"] dd > :is(dl, ul, table, section, form), [data-kind="scene"] [data-kind="approval"] {
   background: var(--paper); border: 1px solid var(--edge); border-radius: 8px;
 }
-[data-kind="scene"] dd > :is(dl, section, form), [data-kind="scene"] [data-kind="card"] { padding: 12px 14px; }
+[data-kind="scene"] dd > :is(dl, section, form), [data-kind="scene"] [data-kind="approval"] { padding: 12px 14px; }
 [data-kind="scene"] dd > ul { padding: 12px 14px 12px 32px; }
 [data-kind="rows"] { width: 100%; border-spacing: 0; border-collapse: separate; }
 [data-kind="rows"] :is(th, td) { padding: 8px 12px; text-align: left; vertical-align: baseline; }

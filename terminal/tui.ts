@@ -82,10 +82,10 @@ export const tuiPresenter: TuiPresenter = {
     const { path, label, depth, rows } = at;
     const pad = '  '.repeat(depth);
       const extras: Row[] = [];
-      // Its cards by their `id`, then the app's own members; its `say` is the composer (spec 7.1, 3.8).
-      if (isList(node.cards)) at.visit(extras, node.cards, [...path, '$cards'], 'cards', 0);
+      // Its approvals by their `id`, then the app's own members; its `say` is the composer (spec 7.1, 3.8).
+      if (isList(node.approvals)) at.visit(extras, node.approvals, [...path, '$approvals'], 'approvals', 0);
       for (const key of keysOf(node)) {
-        if (!['id', 'title', 'description', 'lines', 'open', 'say', 'cards', 'error', 'multiline'].includes(key)) at.visit(extras, get(node, key)!, [...path, key], key, 0);
+        if (!['id', 'title', 'description', 'lines', 'open', 'say', 'approvals', 'error', 'multiline'].includes(key)) at.visit(extras, get(node, key)!, [...path, key], key, 0);
       }
       const composer: Control = { path: [...path, '$say'], node: isObject(node.say) ? node.say : {}, label: 'Message', indent: '', fields: [] };
       const pane = at.paneFor(path);

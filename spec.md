@@ -17,7 +17,7 @@ This document defines:
 - a data model (section 3) and its one required encoding, JSON (section 4);
 - versions and differences (section 5);
 - the requests: read, act and check (section 6);
-- the parts that mean the same in every app: a talk, a card, a field, an image, a link, a sidebar and data (section 7).
+- the parts that mean the same in every app: a talk, an approval, a field, an image, a link, a sidebar and data (section 7).
 
 It does not define how an app is written, how a face draws a tree, how a seat proves who it is, or how a request travels. A binding defines how a request is written, and so which transports can carry it (section 8).
 
@@ -127,9 +127,9 @@ The list is the one the Model Context Protocol allows in the forms a server asks
 
 A named part is a node with a name. **The name says what the part is and adds no way of reading or acting.** Whatever a named part offers is state and actions inside it, so a reader that ignores the name loses nothing it could do.
 
-Section 7 defines seven names: `talk`, `card`, `field`, `image`, `link`, `sidebar` and `data`. A name defined anywhere else MUST contain a `.` (`example.gauge`). `action`, `value`, `group` and `list` are never a part's name.
+Section 7 defines seven names: `talk`, `approval`, `field`, `image`, `link`, `sidebar` and `data`. A name defined anywhere else MUST contain a `.` (`example.gauge`). `action`, `value`, `group` and `list` are never a part's name.
 
-A part's members are those that section 7 defines for it, each written as section 7 says, and MAY be the app's own besides. Each of the app's own members is a node, under a key that follows 3.3, as a card's answers are.
+A part's members are those that section 7 defines for it, each written as section 7 says, and MAY be the app's own besides. Each of the app's own members is a node, under a key that follows 3.3, as an approval's answers are.
 
 A reader MUST treat a named part whose name it does not know as a group whose members are the part's members that are nodes.
 
@@ -148,7 +148,7 @@ A path names a node, or a field of one, by the steps from the top of the tree do
 - At a named part, a string step is one of the app's own members' keys.
 - **A string step that starts with `$` names a field the protocol defines**, and the rest of the step is the field's name: at a value `$value`, `$title`, `$description` and `$format`; at a group `$id`, `$title` and `$description`; at a list `$title` and `$description`; at an action one of its fields (3.5); at a named part one of the members section 7 defines for it.
 - A step at a field that holds data is the path's last step, but in a part's members that section 7 defines as a list of records with an `id`, a talk's `lines`, where a string step is a record's `id` and a `$` step one of its members.
-- A step at a member that section 7 says holds nodes, a sidebar's `$value` or a talk's `$cards`, goes on as at that node or list of nodes.
+- A step at a member that section 7 says holds nodes, a sidebar's `$value` or a talk's `$approvals`, goes on as at that node or list of nodes.
 
 The empty path names the top. A path names nodes, not JSON members: a group's `members` and a list's `items` are never steps, and nothing in a step is escaped.
 
@@ -623,7 +623,7 @@ A conversation: lines said, and the actions by which a seat takes part.
 | `open` | `false` once the talk has ended: no line can be said in it and none is coming. Absent or `true` otherwise. |
 | `multiline` | Optional boolean. When true, Enter starts a paragraph and a Send control submits the composer. Ordinary chat sends on Enter. |
 | `say` | An action, a node, that says a line. Its `input` requires a string named `line` and MAY declare additional arguments. Absent where this seat cannot speak here at all. |
-| `cards` | A list of `card` parts waiting for this seat's answer, each a node. |
+| `approvals` | A list of `approval` parts waiting for this seat's answer, each a node. |
 | `error` | Why the talk has stopped, as a sentence, where it stopped on a failure that left no line. Absent otherwise. |
 
 A line:
@@ -652,13 +652,13 @@ Rules:
 
 A seat that wants only finished lines waits for `said`. One that reacts sooner, to show the words as they come, can.
 
-### 7.2 `card`
+### 7.2 `approval`
 
 A question put to this seat, waiting for its answer.
 
 | Member | |
 | --- | --- |
-| `id` | The card's own. |
+| `id` | The approval's own. |
 | `title` | Optional. Its words as a face shows them, over its question. |
 | `description` | Optional. More on what it asks, as one sentence in the app's words. |
 | `summary` | What it asks, as a sentence. |

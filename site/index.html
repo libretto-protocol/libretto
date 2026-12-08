@@ -221,7 +221,7 @@
   <div class="prose">
     <div class="kicker">4 · How it works</div>
     <h2>One tree, followed as it changes</h2>
-    <p><strong>A scene is one tree.</strong> Its nodes are values, groups and lists, each in one form with its own title and description; actions, each with its words, its arguments as a JSON Schema, and <code>off</code> where it cannot be done now; and a few named parts that mean the same in every app: a talk, a card, a field, an image, a link, a sidebar and data (<a href="spec.html#3-the-data-model">spec 3</a>).</p>
+    <p><strong>A scene is one tree.</strong> Its nodes are values, groups and lists, each in one form with its own title and description; actions, each with its words, its arguments as a JSON Schema, and <code>off</code> where it cannot be done now; and a few named parts that mean the same in every app: a talk, an approval, a field, an image, a link, a sidebar and data (<a href="spec.html#3-the-data-model">spec 3</a>).</p>
     <p><strong>An action is named by its path,</strong> a row by its <code>id</code>: removing the teapot is <code>["items", "b7", "remove"]</code>, never through <code>members</code> or <code>items</code>, and a field the protocol defines is named with <code>$</code>, as <code>["order", "total", "$value"]</code>. A refusal says why, in the app's words, with a code every reader understands (<a href="spec.html#38-paths">3.8</a>, <a href="spec.html#63-refusals">6.3</a>).</p>
     <p><strong>A reader follows a scene by versions and small differences.</strong> It names the version it holds and is answered with what changed: <code>set</code>, <code>remove</code>, <code>insert</code>, <code>append</code>, <code>move</code>. A reply being written grows by <code>append</code>, a word at a time. A read can wait for a change, or wait until the scene is no longer <code>busy</code> (<a href="spec.html#5-versions-and-differences">5</a>, <a href="spec.html#61-read">6.1</a>, <a href="spec.html#64-more-is-coming">6.4</a>).</p>
     <p><strong>An app never writes a difference.</strong> It says what a scene is now, as a whole tree; the version is made from the tree's content and the difference by comparing two trees. A server keeps nothing for a reader but a cache, so it works over a stateless transport.</p>
@@ -321,7 +321,7 @@ libretto localhost:8080/mcp engage mcp</pre>
     <h2>Any interface you like, on the same scene</h2>
     <p>The interfaces Libretto draws by itself are a floor, not a limit. Nothing in it stands between an app and an interface entirely of its own.</p>
     <ul>
-      <li><strong>Change one part.</strong> Every interface is drawn by a presenter the app names: a renderer for each kind of node. Replace the renderer for a card, a list or an action, and keep the rest.</li>
+      <li><strong>Change one part.</strong> Every interface is drawn by a presenter the app names: a renderer for each kind of node. Replace the renderer for an approval, a list or an action, and keep the rest.</li>
       <li><strong>Draw a whole scene your way,</strong> or write the whole interface in React or any other framework. It reads the scene as objects and calls its actions.</li>
       <li><strong>The rules stay in one place.</strong> However it is drawn, an interface is given only the scene's state and actions, so a person can do nothing through it that a model or a program cannot.</li>
     </ul>
@@ -331,7 +331,7 @@ libretto localhost:8080/mcp engage mcp</pre>
     <div class="block">
       <div class="label"><span>One part of your own</span><span>JavaScript</span></div>
 <pre><span class="kw">await</span> <span class="fn">mount</span>(main, app, {}, {
-    <span class="k">presenter</span>: {...webPresenter, <span class="k">card</span>: myCard},
+    <span class="k">presenter</span>: {...webPresenter, <span class="k">approval</span>: myApproval},
 })</pre>
     </div>
     <div class="block">

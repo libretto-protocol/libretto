@@ -5,5 +5,5 @@
  * terminal, and `libretto <target> engage terminal` runs that.
  */
 export { Session, type SessionApp, type SessionEdges, type TerminalLook } from './session.ts';
-export { COLUMNS, ask, cardCliRenderer, cliPresenter, commandLines, commands, helpText, talkCliRenderer, typedOf, words, wrap, type Asked, type CliPresenter, type CliRenderer, type Command, type Style, type StyleKind, type TerminalPresented } from './text.ts';
+export { COLUMNS, approvalCliRenderer, ask, cliPresenter, commandLines, commands, helpText, talkCliRenderer, typedOf, words, wrap, type Asked, type CliPresenter, type CliRenderer, type Command, type Style, type StyleKind, type TerminalPresented } from './text.ts';
 export { Tui, tuiPresenter, type CollapseMode, type TuiAt, type TuiKey, type TuiPresenter, type TuiRenderer, type TuiRow } from './tui.ts';

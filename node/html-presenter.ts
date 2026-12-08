@@ -183,8 +183,8 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
 
 /**
  * The HTML presenter: a renderer for each kind (`value`, `group`, `list`, `action`, `link`) and named part (`talk`,
- * `card`, `field`, `image`, `sidebar`), each writing HTML text that works without JavaScript. Give it to `html()`, or
- * spread it and put your own renderer in place of one: `{...htmlPresenter, card: myCard}`.
+ * `approval`, `field`, `image`, `sidebar`), each writing HTML text that works without JavaScript. Give it to `html()`, or
+ * spread it and put your own renderer in place of one: `{...htmlPresenter, approval: myApproval}`.
  */
 export const htmlPresenter: HTMLPresenter = {
   value: node => {
@@ -217,12 +217,12 @@ export const htmlPresenter: HTMLPresenter = {
   // JSON handed on as it is (spec 7.7), which only the app's own renderer draws: this one says what it is.
   data: node => '<p data-kind="data">' + escapeHTML(stringOf((node as JsonGroup).description) ?? '') + '</p>',
 
-  card: (node, at) => {
-    const card = node as JsonGroup;
+  approval: (node, at) => {
+    const approval = node as JsonGroup;
     // Its answers are the app's own members, each a node.
-    return '<article data-kind="card"' + attr('title', stringOf(card.description)) + '>' + (typeof card.title === 'string' ? '<h4>' + escapeHTML(card.title) + '</h4>' : '') +
-      (typeof card.summary === 'string' ? '<p>' + escapeHTML(card.summary) + '</p>' : '') +
-      keysOf(card).filter(k => !['id', 'title', 'description', 'summary'].includes(k)).map(k => at.draw(get(card, k)!, [...at.path, k])).join('') + '</article>';
+    return '<article data-kind="approval"' + attr('title', stringOf(approval.description)) + '>' + (typeof approval.title === 'string' ? '<h4>' + escapeHTML(approval.title) + '</h4>' : '') +
+      (typeof approval.summary === 'string' ? '<p>' + escapeHTML(approval.summary) + '</p>' : '') +
+      keysOf(approval).filter(k => !['id', 'title', 'description', 'summary'].includes(k)).map(k => at.draw(get(approval, k)!, [...at.path, k])).join('') + '</article>';
   },
 
   sidebar: (node, at) => {
@@ -246,10 +246,10 @@ export const htmlPresenter: HTMLPresenter = {
         '><span data-kind="speaker">' + escapeHTML(stringOf(line.speaker) ?? '') + '</span>' + note('only', stringOf(line.only)) +
         '<span data-kind="text">' + escapeHTML(stringOf(line.text) ?? '') + '</span>' + note('reason', stringOf(line.reason)) + '</li>').join('') +
       '</ol>' + note('error', stringOf(talk.error)) + (talk.open === false ? note('ended', 'The talk has ended.') : '') +
-      // Its cards by their `id`, its own `say` named with `$`, then the app's own members (spec 3.8).
-      (isList(talk.cards) ? talk.cards.map((card, i) => at.draw(card, [...at.path, '$cards', isObject(card) && typeof card.id === 'string' ? card.id : i])).join('') : '') +
+      // Its approvals by their `id`, its own `say` named with `$`, then the app's own members (spec 3.8).
+      (isList(talk.approvals) ? talk.approvals.map((approval, i) => at.draw(approval, [...at.path, '$approvals', isObject(approval) && typeof approval.id === 'string' ? approval.id : i])).join('') : '') +
       (talk.say === undefined ? '' : at.draw(talk.say, [...at.path, '$say'], 'say')) +
-      keysOf(talk).filter(k => !['id', 'title', 'description', 'lines', 'open', 'error', 'multiline', 'say', 'cards'].includes(k)).map(k => at.draw(get(talk, k)!, [...at.path, k])).join('') + '</section>';
+      keysOf(talk).filter(k => !['id', 'title', 'description', 'lines', 'open', 'error', 'multiline', 'say', 'approvals'].includes(k)).map(k => at.draw(get(talk, k)!, [...at.path, k])).join('') + '</section>';
   },
 
   group: (node, at) => {

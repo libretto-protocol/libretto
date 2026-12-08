@@ -56,7 +56,7 @@ These come from the author's own instructions, which a fresh agent does not see 
 - **Verify before claiming;** say plainly what was not verified. Stop every server you start, by its process ID; never
   `pkill` a pattern that can match the author's processes or your own shell.
 - **Commit after each piece of work.** Never commit the author's own uncommitted files or experiments.
-- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 47). A decision the author makes that
+- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 48). A decision the author makes that
   reverses or settles one goes there.
 
 ## 3. Vili
@@ -134,7 +134,7 @@ fetchHandler(handlers, {context, limit})   // @viliai/libretto/fetch: (Request) 
   `id` is the row's); `value(v, {title, description, format})`, `group(members, {title, description})` and
   `list(items, {title, description})` give one a title of its own; `data(json, {description})` hands JSON on as it is;
   `action(fn, {title, description, input, output, effect, off})`, the handler first; `link(sceneOrAddress, {title,
-  description})`; `talk`, `card`, `field`, `image`, each with its own `title` and `description`.
+  description})`; `talk`, `approval`, `field`, `image`, each with its own `title` and `description`.
 - **Paths** (spec 3.8; `src/apply.ts` `stepInto`, `src/path.ts` `children`): a path names nodes, never `members` or
   `items`: `["order", "pay"]`, `["items", "b7", "remove"]`; a step that starts with `$` names a field the protocol
   defines, `["order", "total", "$value"]`, `["desk", "$say"]`. No key and no `id` starts with `$`; nothing is escaped.
@@ -183,7 +183,7 @@ fetchHandler(handlers, {context, limit})   // @viliai/libretto/fetch: (Request) 
 - **Web** (`web/`, `@viliai/libretto/web`, its own type-check with the DOM): `present(element, tree, {act, open, href,
   presenter, root})` draws a given tree with the `webPresenter` it is given by name, read-only without `act`; `update(changes)`, `replace(tree)`. Values, groups
   (`dl`), lists (`ul`; plain rows as a table with their actions in the last cell), actions (buttons, or forms from
-  their input schema), links, `talk`, `card`, `field`, `image`; `off` and refusals with `issues` shown. A form is sent on its button and on Enter,
+  their input schema), links, `talk`, `approval`, `field`, `image`; `off` and refusals with `issues` shown. A form is sent on its button and on Enter,
   never through its own `submit`, which a frame sandboxed without forms never fires. It patches its
   element in place and listens on it alone (`data-act`, `data-set`, `data-to`). `mount(element, app, context,
   {presenter, scenes, webmcp})` follows the hash and rereads on focus; with `webmcp: true` it offers the scene to an

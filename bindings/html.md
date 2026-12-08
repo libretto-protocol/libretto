@@ -44,14 +44,14 @@ Submitting a talk's `say` form clears its message and redirects to a GET with th
 
 ## Presenters
 
-Nothing is drawn without a presenter, and `html()` is always given one by name. `htmlPresenter` has a renderer for each kind (`value`, `group`, `list`, `action`, `link`) and named part (`talk`, `card`, `field`, `image`, `sidebar`, `data`). A renderer takes the node and `at`: its `path` and `key`, `draw(child, path)` to draw a child as the presenter does, `form(action, path)` for an action's working form, `list`, `href`, `words` and `scene`, the scene's whole tree. `words` holds the node's own title, description and format (spec 3.7), and a group labels each member by its title or its key. To draw one kind or part another way, spread it and replace that renderer:
+Nothing is drawn without a presenter, and `html()` is always given one by name. `htmlPresenter` has a renderer for each kind (`value`, `group`, `list`, `action`, `link`) and named part (`talk`, `approval`, `field`, `image`, `sidebar`, `data`). A renderer takes the node and `at`: its `path` and `key`, `draw(child, path)` to draw a child as the presenter does, `form(action, path)` for an action's working form, `list`, `href`, `words` and `scene`, the scene's whole tree. `words` holds the node's own title, description and format (spec 3.7), and a group labels each member by its title or its key. To draw one kind or part another way, spread it and replace that renderer:
 
 ```js
 import {html, htmlPresenter} from '@viliai/libretto'
 
 const presenter = {
     ...htmlPresenter,
-    card: (node, at) => '<aside>' + htmlPresenter.card(node, at) + '</aside>',
+    approval: (node, at) => '<aside>' + htmlPresenter.approval(node, at) + '</aside>',
 }
 
 app.handler(html({presenter}), http({path: '/html'}))

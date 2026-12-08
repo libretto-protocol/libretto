@@ -83,7 +83,7 @@ export const data = (json: Json, words: { readonly title?: string; readonly desc
 
 /** The parts this version defines (spec section 7), each with the members it always has. */
 export const talk = (members: BuiltObject & { readonly lines: readonly Built[]; readonly title?: string; readonly description?: string }): Named => new Named('talk', members);
-export const card = (members: BuiltObject & { readonly id: string; readonly summary: string; readonly title?: string; readonly description?: string }): Named => new Named('card', members);
+export const approval = (members: BuiltObject & { readonly id: string; readonly summary: string; readonly title?: string; readonly description?: string }): Named => new Named('approval', members);
 export const field = (members: BuiltObject & { readonly value: Built; readonly set: Action; readonly title?: string; readonly description?: string }): Named => {
   for (const word of ['title', 'description'] as const) {
     if (members[word] !== undefined && typeof members[word] !== 'string') throw new Error(`A field's ${word} is a string.`);

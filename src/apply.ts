@@ -33,8 +33,8 @@ export const NODE_FIELDS: { readonly [kind: string]: readonly string[] } = {
 };
 /** Each named part's own members (spec section 7), in the order they are written. A path names each with `$`. */
 export const PART_MEMBERS: { readonly [part: string]: readonly string[] } = {
-  talk: ['id', 'title', 'description', 'lines', 'open', 'multiline', 'say', 'cards', 'error'],
-  card: ['id', 'title', 'description', 'summary'],
+  talk: ['id', 'title', 'description', 'lines', 'open', 'multiline', 'say', 'approvals', 'error'],
+  approval: ['id', 'title', 'description', 'summary'],
   field: ['title', 'description', 'value', 'set'],
   image: ['title', 'description', 'src'],
   link: ['title', 'description', 'to'],
@@ -43,11 +43,11 @@ export const PART_MEMBERS: { readonly [part: string]: readonly string[] } = {
 };
 
 /**
- * The own members of a part that hold nodes (spec section 7): one node, or a list of them, as a talk's cards. Every
+ * The own members of a part that hold nodes (spec section 7): one node, or a list of them, as a talk's approvals. Every
  * other own member holds data, written as it is.
  */
 export const NODE_MEMBERS: { readonly [part: string]: { readonly [member: string]: 'node' | 'nodes' } } = {
-  talk: { say: 'node', cards: 'nodes' },
+  talk: { say: 'node', approvals: 'nodes' },
   field: { set: 'node' },
   sidebar: { value: 'node' },
 };

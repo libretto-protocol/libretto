@@ -18,12 +18,12 @@ export const isName = (key: string): boolean => NAME.test(key);
 export const PARTS: readonly string[] = Object.keys(PART_MEMBERS);
 
 /** What a part's own member holds (spec section 7). */
-type Holds = 'string' | 'boolean' | 'action' | 'node' | 'records' | 'cards' | 'data';
+type Holds = 'string' | 'boolean' | 'action' | 'node' | 'records' | 'approvals' | 'data';
 const WORDS = { title: ['string', false], description: ['string', false] } as const;
 /** Each part's own members: what each holds, and whether the part always has it. */
 const RULES: { readonly [part: string]: { readonly [member: string]: readonly [Holds, boolean] } } = {
-  talk: { id: ['string', false], ...WORDS, lines: ['records', true], open: ['boolean', false], multiline: ['boolean', false], say: ['action', false], cards: ['cards', false], error: ['string', false] },
-  card: { id: ['string', true], ...WORDS, summary: ['string', true] },
+  talk: { id: ['string', false], ...WORDS, lines: ['records', true], open: ['boolean', false], multiline: ['boolean', false], say: ['action', false], approvals: ['approvals', false], error: ['string', false] },
+  approval: { id: ['string', true], ...WORDS, summary: ['string', true] },
   field: { ...WORDS, value: ['data', true], set: ['action', true] },
   image: { title: ['string', false], description: ['string', true], src: ['string', false] },
   link: { ...WORDS, to: ['string', true] },
@@ -184,7 +184,7 @@ export function check(tree: Json): string[] {
         if (holds === 'string' && typeof value !== 'string') say(`${one}'s \`${name}\` is a string.`);
         else if (holds === 'boolean' && typeof value !== 'boolean') say(`${one}'s \`${name}\` is true or false.`);
         else if (holds === 'action' && memberOf(value as JsonGroup, MARK) !== 'action') say(`${one}'s \`${name}\` is an action.`);
-        else if (holds === 'cards' && !(isList(value) && value.every(each => isObject(each) && memberOf(each, MARK) === 'card'))) say(`${one}'s \`${name}\` is a list of cards.`);
+        else if (holds === 'approvals' && !(isList(value) && value.every(each => isObject(each) && memberOf(each, MARK) === 'approval'))) say(`${one}'s \`${name}\` is a list of approvals.`);
         else if (holds === 'records') {
           if (!isList(value)) { say(`${one}'s \`${name}\` is a list.`); return; }
           const seen = new Set<string>();

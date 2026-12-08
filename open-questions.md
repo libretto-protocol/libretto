@@ -191,6 +191,13 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     player who left), with no memory kept; it is weighed with the live game on the roadmap. Step 4 stays as decision
     46 says. Runner-up, not taken: a SQL console with a transaction per seat as the case for a kept scene.
 
+48. **A card is an approval** (8 December 2026). The part `card` is named `approval` and a talk's `cards` is
+    `approvals` (spec 3, 7.1, 7.2), so that Libretto and Vili have one word for one thing: Vili's own specification
+    already says an approval, a talk's `approvals`. The library follows: the builder is `approval`, a path step is
+    `$approvals`, and the presenters name the part by its new word. The old words are gone, with no alias and no
+    reader of them: `card` is now a name no part has. Decisions 16, 23 and 42, A10, A14 and B15 keep the old word as
+    they were written.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.

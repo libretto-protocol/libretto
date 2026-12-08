@@ -7,15 +7,15 @@
  *
  * Each node is drawn by its kind, and a named part by its name: a value as text, a group as a `dl`, a list as a
  * `ul`, an action as a button (a form where it takes input, its fields from the input's schema), a link as an `a`,
- * and `talk`, `card`, `field` and `image` as spec section 7 says them. Every element says what it draws in
+ * and `talk`, `approval`, `field` and `image` as spec section 7 says them. Every element says what it draws in
  * `data-kind`, for a stylesheet. An action's `off` is shown, its button disabled; a refusal's sentence and `issues` are
  * shown beside it until the action is taken.
  *
  * **Without `act`** the tree is drawn to be read: its actions are shown and cannot be taken.
  *
  * **A presenter** draws each kind and named part: `webPresenter`, which `present` is always given by name, or one's
- * own, often `{...webPresenter, card: (node, at) => …}`, where `at.draw` draws a child as the presenter does and
- * `webPresenter.card(node, at)` draws the node as the web presenter would, to wrap it. `root` draws the whole tree.
+ * own, often `{...webPresenter, approval: (node, at) => …}`, where `at.draw` draws a child as the presenter does and
+ * `webPresenter.approval(node, at)` draws the node as the web presenter would, to wrap it. `root` draws the whole tree.
  *
  * **Updating** draws the tree again and patches the element in place: an element that is still there stays, with what
  * a person typed in it and where the focus is; rows are matched by their `id`. So that nothing is lost in a patch,
@@ -197,8 +197,8 @@ const notes = (node: JsonGroup, at: At): Array<HTMLElement | undefined> => [
 
 /**
  * The web presenter: a renderer for each kind (`value`, `group`, `list`, `action`, `link`) and named part (`talk`,
- * `card`, `field`, `image`, `sidebar`, …). Give it to `present` or `mount`, or spread it and put your own renderer in
- * place of one: `{...webPresenter, card: myCard}`.
+ * `approval`, `field`, `image`, `sidebar`, …). Give it to `present` or `mount`, or spread it and put your own renderer in
+ * place of one: `{...webPresenter, approval: myApproval}`.
  */
 export const webPresenter: Presenter = {
   value: node => {
@@ -357,29 +357,29 @@ export const webPresenter: Presenter = {
     section.append(lines);
     if (typeof talk.error === 'string') section.append(h('p', kindAttribute('error'), talk.error));
     if (talk.open === false) section.append(h('p', kindAttribute('ended'), 'The talk has ended.'));
-    // Its cards are named in its own list by their `id`; its `say` is its own member, named with `$` (spec 3.8).
-    if (isList(talk.cards)) {
-      const cards = h('div', kindAttribute('cards'));
-      talk.cards.forEach((card, index) => {
-        const step = isObject(card) && typeof card.id === 'string' ? card.id : index;
-        cards.append(h('div', { 'data-key': String(step) }, at.draw(card, ['$cards', step], String(step))));
+    // Its approvals are named in its own list by their `id`; its `say` is its own member, named with `$` (spec 3.8).
+    if (isList(talk.approvals)) {
+      const approvals = h('div', kindAttribute('approvals'));
+      talk.approvals.forEach((approval, index) => {
+        const step = isObject(approval) && typeof approval.id === 'string' ? approval.id : index;
+        approvals.append(h('div', { 'data-key': String(step) }, at.draw(approval, ['$approvals', step], String(step))));
       });
-      section.append(cards);
+      section.append(approvals);
     }
     const say = get(talk, 'say');
     if (say !== undefined) section.append(at.draw(say, '$say', 'say'));
-    const rest = keysOf(talk).filter(key => !['id', 'title', 'description', 'lines', 'open', 'say', 'cards', 'error', 'multiline'].includes(key));
+    const rest = keysOf(talk).filter(key => !['id', 'title', 'description', 'lines', 'open', 'say', 'approvals', 'error', 'multiline'].includes(key));
     for (const key of rest) section.append(h('div', { 'data-key': key }, h('span', {}, wordsOf(get(talk, key)).title ?? key), at.draw(get(talk, key) as Json, key, key)));
     return section;
   },
 
-  card: (node, at) => {
-    const card = node as JsonGroup;
-    const article = h('article', { ...kindAttribute('card'), title: typeof card.description === 'string' ? card.description : undefined });
-    if (typeof card.title === 'string') article.append(h('h4', {}, card.title));
-    if (typeof card.summary === 'string') article.append(h('p', kindAttribute('summary'), card.summary));
+  approval: (node, at) => {
+    const approval = node as JsonGroup;
+    const article = h('article', { ...kindAttribute('approval'), title: typeof approval.description === 'string' ? approval.description : undefined });
+    if (typeof approval.title === 'string') article.append(h('h4', {}, approval.title));
+    if (typeof approval.summary === 'string') article.append(h('p', kindAttribute('summary'), approval.summary));
     // Its answers are the app's own members, each a node.
-    for (const key of keysOf(card)) if (!['id', 'title', 'description', 'summary'].includes(key)) article.append(at.draw(get(card, key) as Json, key, key));
+    for (const key of keysOf(approval)) if (!['id', 'title', 'description', 'summary'].includes(key)) article.append(at.draw(get(approval, key) as Json, key, key));
     return article;
   },
 

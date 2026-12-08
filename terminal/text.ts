@@ -201,7 +201,7 @@ const talkSummary: CliRenderer = p => [p.style('heading', isObject(p.node) && ty
 
 /**
  * The command-line presenter: a renderer for each kind (`value`, `group`, `list`, `action`, `link`) and named part
- * (`field`, `talk`, `card`), each drawing its node as lines from the tree alone. A plain value is `key: value`; a list
+ * (`field`, `talk`, `approval`), each drawing its node as lines from the tree alone. A plain value is `key: value`; a list
  * is numbered, a row on one line where it fits, and its rows' actions are said once under it, each taking a row by its
  * number or id; a group is its members under its key; an action is the command that takes it, where it is. Give it to
  * the session or `mountTerminal`, or spread it and put your own renderer in place of one.
@@ -291,7 +291,7 @@ export const cliPresenter: CliPresenter = {
 
   talk: talkSummary,
 
-  card: p => cardCliRenderer(p),
+  approval: p => approvalCliRenderer(p),
 };
 
 /** Every command a tree offers, in the tree's order: its actions and its links, one command for each list's rows. */
@@ -550,20 +550,20 @@ export const talkCliRenderer: CliRenderer = p => {
 export const talkControls: CliRenderer = p => {
   const node = isObject(p.node) ? p.node : {};
   const out: string[] = [];
-  const cards = ((get(node, 'cards') as Json[] | undefined) ?? []).filter(isObject);
-  cards.forEach((card, index) => out.push(...p.draw('card', card, [...p.path, '$cards', typeof get(card, 'id') === 'string' ? get(card, 'id') as string : index]).map(line => `  ${line}`)));
+  const approvals = ((get(node, 'approvals') as Json[] | undefined) ?? []).filter(isObject);
+  approvals.forEach((approval, index) => out.push(...p.draw('approval', approval, [...p.path, '$approvals', typeof get(approval, 'id') === 'string' ? get(approval, 'id') as string : index]).map(line => `  ${line}`)));
   const say = get(node, 'say');
   if (get(node, 'open') === false) out.push(`  ${p.style('dim', 'The talk has ended.')}`);
   else if (isAction(say)) out.push(...p.draw('say', say, [...p.path, '$say']).map(line => `  ${line}`));
-  for (const name of keysOf(node).filter(each => ['id', 'lines', 'say', 'cards', 'open', 'error', 'title', 'description', 'multiline'].indexOf(each) < 0)) out.push(...p.draw(name, get(node, name), [...p.path, name]).map(line => `  ${line}`));
+  for (const name of keysOf(node).filter(each => ['id', 'lines', 'say', 'approvals', 'open', 'error', 'title', 'description', 'multiline'].indexOf(each) < 0)) out.push(...p.draw(name, get(node, name), [...p.path, name]).map(line => `  ${line}`));
   const error = get(node, 'error');
   if (typeof error === 'string') out.push(`  ${p.style('refusal', error)}`);
   return out;
 };
 
-/** A card in a terminal: what it asks, then each answer as the command that gives it. */
+/** An approval in a terminal: what it asks, then each answer as the command that gives it. */
 
-export const cardCliRenderer: CliRenderer = p => {
+export const approvalCliRenderer: CliRenderer = p => {
   const node = isObject(p.node) ? p.node : {};
   const summary = get(node, 'summary');
   const title = get(node, 'title');
@@ -574,4 +574,4 @@ export const cardCliRenderer: CliRenderer = p => {
   ];
 };
 
-/** The presenters of the named parts the terminal draws its own way: a talk and a card (spec 7.1 and 7.2). */
+/** The presenters of the named parts the terminal draws its own way: a talk and an approval (spec 7.1 and 7.2). */
