@@ -8,7 +8,7 @@ test('the plain form leaves out actions and marks, gives back escaped keys, and 
     order: { number: 42, $$ref: 'kept' },
     customer: { $: 'link', to: '/customers/7', name: 'A. Reader' },
     items: [{ id: 'a1', name: 'Tea', remove: { $: 'action', description: 'Removes.' } }],
-    desk: { $: 'talk', lines: [{ id: 'l1', text: 'Hi', status: 'said' }], say: { $: 'action', description: 'Says.' } },
+    desk: { $: 'conversation', lines: [{ id: 'l1', text: 'Hi', status: 'said' }], say: { $: 'action', description: 'Says.' } },
     pay: { $: 'action', description: 'Pays.', off: 'Paid.' },
   };
   assert.deepEqual(plainOf(tree), {

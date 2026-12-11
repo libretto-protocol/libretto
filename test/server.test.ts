@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { action, apply, same, serve, talk, type App, type Difference, type JsonGroup, type Outcome, type ReadAnswer, type Taken, type Whole } from '../src/index.ts';
+import { action, apply, same, serve, conversation, type App, type Difference, type JsonGroup, type Outcome, type ReadAnswer, type Taken, type Whole } from '../src/index.ts';
 import { flush, handClock } from './helpers.ts';
 import { MAP, items } from './map-fixture.ts';
 
@@ -191,11 +191,11 @@ test('an act or a check at an address that has moved is refused as gone and says
   assert.deepEqual(await server.check('ada', { address: '/old', path: ['add'] }), { ok: false, ...refusal });
 });
 
-/** An app with one scene at `/`: a note, and a talk whose lines are the ids given. */
+/** An app with one scene at `/`: a note, and a conversation whose lines are the ids given. */
 function desk(): { state: { note: string; lines: string[] }; app: App<string> } {
   const state = { note: 'start', lines: ['l1', 'l2', 'l3'] };
   const app: App<string> = () => ({
-    tree: { note: state.note, desk: talk({ lines: state.lines.map(id => ({ id, text: `line ${id}`, status: 'said' })) }) },
+    tree: { note: state.note, desk: conversation({ lines: state.lines.map(id => ({ id, text: `line ${id}`, status: 'said' })) }) },
   });
   return { state, app };
 }
@@ -206,7 +206,7 @@ test('a read of a view from a version is answered that view\'s changes, and noth
   const seat = serve(app).seat('ada');
   const asked = { address: '/', part: ['desk', 'lines'], last: 2 };
   const first = await seat.read(asked) as Whole;
-  assert.deepEqual(first, { version: first.version, tree: { desk: { $: 'talk', lines: [line('l2'), line('l3')] } }, part: ['desk', 'lines'], cut: [{ path: ['desk', 'lines'], count: 3 }] });
+  assert.deepEqual(first, { version: first.version, tree: { desk: { $: 'conversation', lines: [line('l2'), line('l3')] } }, part: ['desk', 'lines'], cut: [{ path: ['desk', 'lines'], count: 3 }] });
 
   // The scene changes outside the view only: no changes, at the scene's new version.
   state.note = 'changed';
@@ -222,7 +222,7 @@ test('a read of a view from a version is answered that view\'s changes, and noth
   for (const change of next.changes) assert.deepEqual(change.path.slice(0, 2), ['desk', 'lines']);
   const applied = apply(first.tree, next.changes);
   assert.ok(applied.ok);
-  assert.deepEqual(applied.value, { desk: { $: 'talk', lines: [line('l3'), line('l4')] } });
+  assert.deepEqual(applied.value, { desk: { $: 'conversation', lines: [line('l3'), line('l4')] } });
 
   // A part that is not there is refused, and so is a request that is not a view's.
   assert.deepEqual(await seat.read({ address: '/', part: ['shelf'] }), { sentence: 'Nothing is at ["shelf"] now.', code: 'gone' });
@@ -252,7 +252,7 @@ test('a read that waits on a view is held while only the rest of the scene chang
   assert.ok(answer !== undefined && 'changes' in answer, 'answered a difference, not the whole view');
   const applied = apply(first.tree, (answer as unknown as Difference).changes);
   assert.ok(applied.ok);
-  assert.deepEqual(applied.value, { desk: { $: 'talk', lines: [line('l3'), line('l4')] } });
+  assert.deepEqual(applied.value, { desk: { $: 'conversation', lines: [line('l3'), line('l4')] } });
 });
 
 test('an act sent again with its key is answered as it was and done once, and a refusal before doing anything is not kept', async () => {

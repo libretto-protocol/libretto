@@ -1,5 +1,5 @@
 /** What the map, plain API and session tests share: a small app of items, and its map. */
-import { action, talk, type App, type AppMap, type JsonGroup, type MappedAction, type Outcome } from '../src/index.ts';
+import { action, conversation, type App, type AppMap, type JsonGroup, type MappedAction, type Outcome } from '../src/index.ts';
 
 const ADD: MappedAction = { title: 'Add', description: 'Adds an item.', input: { type: 'object', properties: { name: { type: 'string', minLength: 1 } }, required: ['name'] }, output: { type: 'object', properties: { id: { type: 'string' } } } };
 const REMOVE: MappedAction = { description: 'Removes it.', effect: 'destroy' };
@@ -35,7 +35,7 @@ export function items(): { state: { items: Array<{ id: string; name: string }>; 
           }),
           close: action({ description: 'Closes the list.', off: 'The list is open for good.' }, () => {}),
           open: action({ description: 'Opens a new list.' }, (): Outcome => ({ moved: '/items/new' })),
-          desk: talk({
+          desk: conversation({
             lines: state.lines.map(line => ({ id: line.id, text: line.text, status: 'said', ...(line.own ? { own: true } : {}), ...(line.speaker === undefined ? {} : { speaker: line.speaker }) })),
             say: action(SAY, (input: JsonGroup) => {
               state.lines.push({ id: `l${state.lines.length + 1}`, text: input.line as string, own: true });

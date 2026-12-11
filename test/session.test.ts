@@ -40,13 +40,13 @@ test('a session prints the page whole, then only what changed, and says what a l
   await flush();
 });
 
-test('in a talk a line is said, the line typed is not printed twice, and :back and :open move between scenes', async () => {
+test('in a conversation a line is said, the line typed is not printed twice, and :back and :open move between scenes', async () => {
   const { said, session: one, server } = session();
   await one.start();
   said.length = 0;
   await one.handle('/desk');
-  assert.match(said[0] as string, /^desk \(a talk\)\n\nNothing has been said yet\./);
-  assert.equal(one.inTalk, true);
+  assert.match(said[0] as string, /^desk \(a conversation\)\n\nNothing has been said yet\./);
+  assert.equal(one.inConversation, true);
 
   said.length = 0;
   await one.handle('Is bread fresh?', true);
@@ -57,7 +57,7 @@ test('in a talk a line is said, the line typed is not printed twice, and :back a
 
   said.length = 0;
   await one.handle(':back');
-  assert.equal(one.inTalk, false);
+  assert.equal(one.inConversation, false);
   assert.match(said[0] as string, /^\/items\n/);
   said.length = 0;
   await one.handle(':open /items/b');

@@ -109,7 +109,7 @@ test('a change that does not fit is said so, and the tree is as it was', () => {
     // the top of a tree is a group, and only a set names it
     [AB, [{ path: [], remove: true }], 0],
     [AB, [{ path: [], set: [1] }], 0],
-    [AB, [{ path: [], set: { $: 'talk', lines: [] } }], 0],
+    [AB, [{ path: [], set: { $: 'conversation', lines: [] } }], 0],
     // an appended text is a string, and holds no half of a surrogate pair
     ['{"s":"a"}', [{ path: ['s'], append: '\ud83d' }], 0],
     // a later change that does not fit drops the whole difference
@@ -155,8 +155,8 @@ test('the tree and the changes given are never written to, and what did not chan
   assert.equal(right.n, 2);
 });
 
-test('the example of spec 5.4 gives the talk it describes', () => {
-  const before = tree('{"debate":{"$":"talk","lines":[{"id":"l1","speaker":"Ada","text":"Trains.","status":"said"},{"id":"l2","speaker":"Ben","text":"Planes go more","status":"writing"}],"say":{"$":"action","description":"Says a line.","off":"A line is being written."}}}');
+test('the example of spec 5.4 gives the conversation it describes', () => {
+  const before = tree('{"debate":{"$":"conversation","lines":[{"id":"l1","speaker":"Ada","text":"Trains.","status":"said"},{"id":"l2","speaker":"Ben","text":"Planes go more","status":"writing"}],"say":{"$":"action","description":"Says a line.","off":"A line is being written."}}}');
   const changes = JSON.parse(`[
     {
       "path": ["debate", "lines"],
@@ -169,5 +169,5 @@ test('the example of spec 5.4 gives the talk it describes', () => {
   ]`) as Change[];
   const applied = apply(before, changes);
   assert.ok(applied.ok, applied.ok ? '' : applied.sentence);
-  assert.equal(writeJson(applied.value), '{"debate":{"$":"talk","lines":[{"id":"l1","speaker":"Ada","text":"Trains.","status":"said"},{"id":"l3","speaker":"Host","text":"One minute left.","status":"said"},{"id":"l2","speaker":"Ben","text":"Planes go more places.","status":"said"}],"say":{"$":"action","description":"Says a line."}}}');
+  assert.equal(writeJson(applied.value), '{"debate":{"$":"conversation","lines":[{"id":"l1","speaker":"Ada","text":"Trains.","status":"said"},{"id":"l3","speaker":"Host","text":"One minute left.","status":"said"},{"id":"l2","speaker":"Ben","text":"Planes go more places.","status":"said"}],"say":{"$":"action","description":"Says a line."}}}');
 });

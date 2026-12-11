@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { answerQuestion, ask, changedText, pageText, talkLines, talkText, type Answered, type Json, type JsonGroup } from '../src/index.ts';
+import { answerQuestion, ask, changedText, pageText, conversationLines, conversationText, type Answered, type Json, type JsonGroup } from '../src/index.ts';
 import { orderText } from './helpers.ts';
 
-/** The order of spec 4.4, with a talk, a choice and a yes or no added. */
+/** The order of spec 4.4, with a conversation, a choice and a yes or no added. */
 const order = (): JsonGroup => ({
   ...(JSON.parse(orderText()) as JsonGroup),
   wrap: {
@@ -83,9 +83,9 @@ test('what changed is each section whose text changed, the commands only where t
   assert.doesNotMatch(text, /not now/);
 });
 
-test('a talk shows its said lines by who said them, and leaves out a line still being written', () => {
+test('a conversation shows its said lines by who said them, and leaves out a line still being written', () => {
   const desk: JsonGroup = {
-    $: 'talk',
+    $: 'conversation',
     lines: [
       { id: 'l1', speaker: 'A. Reader', text: 'When does it ship?', status: 'said', own: true },
       { id: 'l2', speaker: 'Desk', text: 'Tomorrow.', status: 'said', ai: true },
@@ -96,18 +96,18 @@ test('a talk shows its said lines by who said them, and leaves out a line still 
     ] as Json[],
     say: { $: 'action', description: 'Says a line.', off: 'The desk is answering.' },
   };
-  assert.deepEqual(talkLines(desk), [
+  assert.deepEqual(conversationLines(desk), [
     { id: 'l1', text: 'You> When does it ship?' },
     { id: 'l2', text: 'Desk [AI]> Tomorrow.' },
     { id: 'l3', text: 'Desk [AI]> It was (it failed: The model stopped.)' },
     { id: 'l4', text: 'Host> (to A. Reader) Just you' },
     { id: 'l5', text: 'Notice> The shop closes soon.' },
   ]);
-  const text = talkText('desk', desk);
-  assert.match(text, /^desk \(a talk\)\n/);
+  const text = conversationText('desk', desk);
+  assert.match(text, /^desk \(a conversation\)\n/);
   assert.match(text, /You cannot speak now: The desk is answering\. :back goes back\.$/);
   assert.doesNotMatch(text, /Half a/);
-  assert.match(talkText('desk', { $: 'talk', lines: [], open: false }), /Nothing has been said yet\.\n\nThe talk has ended\./);
+  assert.match(conversationText('desk', { $: 'conversation', lines: [], open: false }), /Nothing has been said yet\.\n\nThe conversation has ended\./);
 });
 
 test('a question for the person is asked as lines read by its schema, and is answered, turned down or set aside', async () => {

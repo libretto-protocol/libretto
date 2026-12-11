@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { get, keysOf, kindOf, partName, readJson, same, type Json, type JsonGroup } from '../src/index.ts';
 
 test('a tree in the written form is looked at with its marks read and its escape taken off', () => {
-  const read = readJson('{"$$ref":1,"$$":2,"go":{"$":"action"},"desk":{"$":"talk","lines":[],"$$x":null}}');
+  const read = readJson('{"$$ref":1,"$$":2,"go":{"$":"action"},"desk":{"$":"conversation","lines":[],"$$x":null}}');
   assert.ok(read.ok);
   const tree = read.value as JsonGroup;
   assert.deepEqual(keysOf(tree), ['$ref', '$', 'go', 'desk']);
@@ -11,7 +11,7 @@ test('a tree in the written form is looked at with its marks read and its escape
   assert.equal(get(tree, '$'), 2);
   assert.equal(get(tree, 'constructor'), undefined);
   assert.deepEqual([tree, 1, 'a', null, [], get(tree, 'go'), get(tree, 'desk')].map(node => kindOf(node as Json)), ['group', 'number', 'string', 'null', 'list', 'action', 'part']);
-  assert.equal(partName(get(tree, 'desk') as Json), 'talk');
+  assert.equal(partName(get(tree, 'desk') as Json), 'conversation');
   assert.equal(partName(get(tree, 'go') as Json), undefined);
   assert.deepEqual(keysOf(get(tree, 'desk') as JsonGroup), ['lines', '$x']);
   // Two trees are the same only with their members in the same order.
