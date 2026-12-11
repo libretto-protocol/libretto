@@ -77,7 +77,7 @@ Engage
                      Ctrl+T / Ctrl+R cycle panes while editing
                      1–9 select panes (Ctrl+digit where forwarded)
   cli                slash commands (default for pipes)
-                     :t lists talks, :back leaves a talk
+                     :t lists conversations, :back leaves one
   terminal           alias for cli
   rest               HTTP shell and local Swagger UI for a module
                      or a REST mount (HTTP or Unix socket)

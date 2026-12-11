@@ -44,7 +44,7 @@ export function sidebarControl(row: Json): { key: string; node: Schema } | undef
   if (markOf(node) === 'action' || markOf(node) === 'link') return { key, node: node as Schema };
 }
 
-/** A sidebar layout can show its sole keyed conversation directly, keeping its path: a group's one list of one talk. */
+/** A sidebar layout can show its sole keyed conversation directly, keeping its path: a group's one list of one conversation. */
 export function mainConversation(group: Schema): { key: string; item?: { id: string; node: Schema } } | undefined {
   const members = membersOf(group);
   const keys = keysOf(members);
@@ -56,7 +56,7 @@ export function mainConversation(group: Schema): { key: string; item?: { id: str
   const items = itemsOf(list);
   if (!items.length) return { key };
   const node = items[0];
-  if (items.length === 1 && isObject(node) && node.$ === 'talk' && typeof node.id === 'string' && typeof node.title === 'string') {
+  if (items.length === 1 && isObject(node) && node.$ === 'conversation' && typeof node.id === 'string' && typeof node.title === 'string') {
     return { key, item: { id: node.id, node } };
   }
 }

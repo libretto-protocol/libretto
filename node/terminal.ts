@@ -59,7 +59,7 @@ export async function runTerminal<Context>(app: SessionApp<Context>, context: Co
   handling = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   async function poll(): Promise<void> {
-    try { if (session.inTalk) await refresh?.(); }
+    try { if (session.inConversation) await refresh?.(); }
     catch (error) { if (session.running) say(String(error)); }
     if (session.running) timer = setTimeout(poll, 1000);
   }

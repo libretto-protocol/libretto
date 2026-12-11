@@ -34,17 +34,17 @@ The HTML presenter remembers successfully submitted arguments for the same brows
 
 An HTTP-only session cookie with `SameSite=Lax` identifies the browser at this mount. Each HTML handler keeps up to 32 forms per browser and 256 browsers in memory. Forms larger than 8 KiB including their schema and key are skipped. Restarting the handler clears the saved values. With cookies disabled the forms still submit and use their schema defaults after a redirect.
 
-## Talks
+## Conversations
 
-A talk's `say` form includes every declared argument. When the talk sets `multiline: true`, its `arg.line` control is a textarea. Enter adds a paragraph and the submit button sends the form.
+A conversation's `say` form includes every declared argument. When the conversation sets `multiline: true`, its `arg.line` control is a textarea. Enter adds a paragraph and the submit button sends the form.
 
-A talk appears in scene order. A `sidebar` reserves an edge for its content (spec 7.6). Server-rendered pages use the default web presenter's layout and sizing with JavaScript disabled.
+A conversation appears in scene order. A `sidebar` reserves an edge for its content (spec 7.6). Server-rendered pages use the default web presenter's layout and sizing with JavaScript disabled.
 
-Submitting a talk's `say` form clears its message and redirects to a GET with the talk path in the `talk` query parameter. While a line there is being written, the handler briefly waits for it to finish. A longer reply gets a waiting page that refreshes the GET until the full reply is available. The page also links directly back to the scene.
+Submitting a conversation's `say` form clears its message and redirects to a GET with the conversation path in the `conversation` query parameter. While a line there is being written, the handler briefly waits for it to finish. A longer reply gets a waiting page that refreshes the GET until the full reply is available. The page also links directly back to the scene.
 
 ## Presenters
 
-Nothing is drawn without a presenter, and `html()` is always given one by name. `htmlPresenter` has a renderer for each kind (`value`, `group`, `list`, `action`, `link`) and named part (`talk`, `approval`, `field`, `image`, `sidebar`, `data`). A renderer takes the node and `at`: its `path` and `key`, `draw(child, path)` to draw a child as the presenter does, `form(action, path)` for an action's working form, `list`, `href`, `words` and `scene`, the scene's whole tree. `words` holds the node's own title, description and format (spec 3.7), and a group labels each member by its title or its key. To draw one kind or part another way, spread it and replace that renderer:
+Nothing is drawn without a presenter, and `html()` is always given one by name. `htmlPresenter` has a renderer for each kind (`value`, `group`, `list`, `action`, `link`) and named part (`conversation`, `approval`, `field`, `image`, `sidebar`, `data`). A renderer takes the node and `at`: its `path` and `key`, `draw(child, path)` to draw a child as the presenter does, `form(action, path)` for an action's working form, `list`, `href`, `words` and `scene`, the scene's whole tree. `words` holds the node's own title, description and format (spec 3.7), and a group labels each member by its title or its key. To draw one kind or part another way, spread it and replace that renderer:
 
 ```js
 import {html, htmlPresenter} from '@viliai/libretto'

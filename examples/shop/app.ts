@@ -1,7 +1,7 @@
 // A small shop: its orders, their customers and items, and a desk whose
 // replies are written word by word. The reader may pay and the clerk may
 // ship. The context says who is asking, {"seat": "clerk"} for the clerk.
-import {action, busy, group, link, sidebar, refused, scene, talk}
+import {action, busy, group, link, sidebar, refused, scene, conversation}
     from '@viliai/libretto'
 
 const
@@ -106,7 +106,7 @@ export const
             const closed = order.status === 'open'
                 ? undefined : 'The order is already paid.'
 
-            const desk = talk({
+            const desk = conversation({
                 title: 'Desk',
                 lines: order.lines.map(line => ({
                     id: line.id,

@@ -110,7 +110,7 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
   recall: ((path: Path, schema: Json | undefined) => JsonGroup | undefined) | undefined, presenter: HTMLPresenter): HTMLPage {
   function form(action: JsonGroup, path: Path, liveValue?: Json): string {
     const parent = path.at(-1) === '$say' ? at(scene.tree, path.slice(0, -1)) : undefined;
-    const composer = isObject(parent) && parent.$ === 'talk';
+    const composer = isObject(parent) && parent.$ === 'conversation';
     const label = escapeHTML(stringOf(action.title) ?? (composer ? 'Send' : String(path.at(-1) ?? '')));
     const named = JSON.stringify(path);
     const feedback = sent && JSON.stringify(sent.path) === named ? sent : undefined;
@@ -182,7 +182,7 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
 }
 
 /**
- * The HTML presenter: a renderer for each kind (`value`, `group`, `list`, `action`, `link`) and named part (`talk`,
+ * The HTML presenter: a renderer for each kind (`value`, `group`, `list`, `action`, `link`) and named part (`conversation`,
  * `approval`, `field`, `image`, `sidebar`), each writing HTML text that works without JavaScript. Give it to `html()`, or
  * spread it and put your own renderer in place of one: `{...htmlPresenter, approval: myApproval}`.
  */
@@ -238,18 +238,18 @@ export const htmlPresenter: HTMLPresenter = {
       extras.map(k => at.draw(get(sidebar, k)!, [...at.path, k])).join('') + '</section>';
   },
 
-  talk: (node, at) => {
-    const talk = node as JsonGroup;
-    const lines = isList(talk.lines) ? talk.lines.filter(isObject) : [];
-    return '<section data-kind="talk"><h3>' + escapeHTML(stringOf(talk.title) ?? linkLabel(at.key)) + '</h3>' + (lines.length ? '' : '<p data-kind="empty">Nothing has been said yet.</p>') +
+  conversation: (node, at) => {
+    const conversation = node as JsonGroup;
+    const lines = isList(conversation.lines) ? conversation.lines.filter(isObject) : [];
+    return '<section data-kind="conversation"><h3>' + escapeHTML(stringOf(conversation.title) ?? linkLabel(at.key)) + '</h3>' + (lines.length ? '' : '<p data-kind="empty">Nothing has been said yet.</p>') +
       '<ol data-kind="lines">' + lines.map(line => '<li data-kind="line"' + attr('data-status', stringOf(line.status)) + (line.own ? ' data-own' : '') +
         '><span data-kind="speaker">' + escapeHTML(stringOf(line.speaker) ?? '') + '</span>' + note('only', stringOf(line.only)) +
         '<span data-kind="text">' + escapeHTML(stringOf(line.text) ?? '') + '</span>' + note('reason', stringOf(line.reason)) + '</li>').join('') +
-      '</ol>' + note('error', stringOf(talk.error)) + (talk.open === false ? note('ended', 'The talk has ended.') : '') +
+      '</ol>' + note('error', stringOf(conversation.error)) + (conversation.open === false ? note('ended', 'The conversation has ended.') : '') +
       // Its approvals by their `id`, its own `say` named with `$`, then the app's own members (spec 3.8).
-      (isList(talk.approvals) ? talk.approvals.map((approval, i) => at.draw(approval, [...at.path, '$approvals', isObject(approval) && typeof approval.id === 'string' ? approval.id : i])).join('') : '') +
-      (talk.say === undefined ? '' : at.draw(talk.say, [...at.path, '$say'], 'say')) +
-      keysOf(talk).filter(k => !['id', 'title', 'description', 'lines', 'open', 'error', 'multiline', 'say', 'approvals'].includes(k)).map(k => at.draw(get(talk, k)!, [...at.path, k])).join('') + '</section>';
+      (isList(conversation.approvals) ? conversation.approvals.map((approval, i) => at.draw(approval, [...at.path, '$approvals', isObject(approval) && typeof approval.id === 'string' ? approval.id : i])).join('') : '') +
+      (conversation.say === undefined ? '' : at.draw(conversation.say, [...at.path, '$say'], 'say')) +
+      keysOf(conversation).filter(k => !['id', 'title', 'description', 'lines', 'open', 'error', 'multiline', 'say', 'approvals'].includes(k)).map(k => at.draw(get(conversation, k)!, [...at.path, k])).join('') + '</section>';
   },
 
   group: (node, at) => {
@@ -266,11 +266,11 @@ export const htmlPresenter: HTMLPresenter = {
       }
       if (conversation?.key === k) {
         const item = conversation.item;
-        return item ? '<div data-member="talk"><dd>' + at.draw(item.node, [...at.path, k, item.id]) + '</dd></div>' : '';
+        return item ? '<div data-member="conversation"><dd>' + at.draw(item.node, [...at.path, k, item.id]) + '</dd></div>' : '';
       }
       // A member is labelled by its own title, or its key; a link's title is what it shows, so its key labels it.
       const kind = partName(child) ?? kindOf(child);
-      const label = kind !== 'action' && kind !== 'field' && kind !== 'talk' && (kind !== 'link' || (isObject(child) && typeof child.title === 'string'));
+      const label = kind !== 'action' && kind !== 'field' && kind !== 'conversation' && (kind !== 'link' || (isObject(child) && typeof child.title === 'string'));
       const said: Words = kind === 'link' ? {} : wordsOf(child);
       return '<div' + attr('data-member', kind) + '>' + (label ? '<dt' + attr('title', said.description) + '>' + escapeHTML(said.title ?? k) + '</dt>' : '') + '<dd>' + at.draw(child, [...at.path, k]) + '</dd></div>';
     }).join('') + '</dl>';

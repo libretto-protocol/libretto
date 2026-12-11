@@ -3,19 +3,19 @@ import { NODE_MEMBERS, fieldsOf as ownMembersOf } from '../src/apply.ts';
 import { argumentsOf, currentSidebarRow, mainConversation, sidebarControl, linkLabel, valueOf as heldBy, wordsOf } from '../src/presenter.ts';
 import type { Json, JsonGroup, Path } from '../src/types.ts';
 import type { SessionApp } from './session.ts';
-import type { Talk } from '../src/talks.ts';
+import type { Conversation } from '../src/conversations.ts';
 import { clean, editLine } from './edit-line.ts';
-import { TalkPane, type Line, type Span, type Tone } from './talk-pane.ts';
+import { ConversationPane, type Line, type Span, type Tone } from './conversation-pane.ts';
 import { choicesOf, type Choice } from './choices.ts';
 import { valueOf } from './text.ts';
 
 export type CollapseMode = 'groups' | 'lists' | 'all';
 type Control = { folded?: boolean; path: Path; node: JsonGroup; label: string; indent: string; fields: Field[] };
-type Row = { current?: boolean; tone?: Tone; styledLength?: number; text: string; path?: Path; control?: Control; talk?: Tab; sidebar?: Sidebar; across?: Row[][] };
-type Tab = Talk & { extras: Row[]; composer: Control; pane: TalkPane };
+type Row = { current?: boolean; tone?: Tone; styledLength?: number; text: string; path?: Path; control?: Control; conversation?: Tab; sidebar?: Sidebar; across?: Row[][] };
+type Tab = Conversation & { extras: Row[]; composer: Control; pane: ConversationPane };
 type Sidebar = { narrow: boolean; beside: boolean; after: boolean; content: Row[]; main: Row[] };
 type Field = { checklist?: Choice[]; name: string; label: string; schema: JsonGroup; required: boolean; choices: readonly Json[]; text: string };
-type FocusPane = { controls: Control[]; talk?: Tab };
+type FocusPane = { controls: Control[]; conversation?: Tab };
 type Edit = { field: Field; before: string; cursor: number; replace: boolean };
 export type TuiKey = { name: string; text?: string; shift?: boolean; pane?: number };
 
@@ -38,8 +38,8 @@ export type TuiAt = {
   readonly sidebar: (node: JsonGroup, path: Path, label: string) => Sidebar;
   /** The fields an action's form has, keeping what was typed. */
   readonly fieldsFor: (node: JsonGroup, path: Path) => Field[];
-  /** The pane that holds a talk's transcript and composer. */
-  readonly paneFor: (path: Path) => TalkPane;
+  /** The pane that holds a conversation's transcript and composer. */
+  readonly paneFor: (path: Path) => ConversationPane;
   /** Whether a list or group heading is folded. */
   readonly foldedAt: (path: Path, kind: 'lists' | 'groups') => boolean;
 };
@@ -52,8 +52,8 @@ export type TuiRow = Row;
 
 /**
  * The TUI presenter: a renderer for each kind (`value`, `group`, `list`, `action`, `link`) and named part (`sidebar`,
- * `talk`), each adding the rows a keyboard moves through: a control for an action or a link, a folding heading for a
- * group or a list, a region for a sidebar and a pane for a talk. Give it to the TUI, or spread it and put your own
+ * `conversation`), each adding the rows a keyboard moves through: a control for an action or a link, a folding heading for a
+ * group or a list, a region for a sidebar and a pane for a conversation. Give it to the TUI, or spread it and put your own
  * renderer in place of one.
  */
 export const tuiPresenter: TuiPresenter = {
@@ -77,7 +77,7 @@ export const tuiPresenter: TuiPresenter = {
     at.rows.push({ path: at.path, text: '', sidebar: at.sidebar(node as JsonGroup, at.path, at.label) });
   },
 
-  talk: (node, at) => {
+  conversation: (node, at) => {
     if (!isObject(node)) return;
     const { path, label, depth, rows } = at;
     const pad = '  '.repeat(depth);
@@ -102,8 +102,8 @@ export const tuiPresenter: TuiPresenter = {
           extras.push({ text: '[ ' + label + ' ]', control: { ...composer, label, fields: fields.filter(field => field !== body) } });
         }
       }
-      const talk = { key: label, path, node, title: typeof node.title === 'string' ? node.title : linkLabel(label), extras, composer, pane };
-      rows.push({ path, text: '', talk });
+      const conversation = { key: label, path, node, title: typeof node.title === 'string' ? node.title : linkLabel(label), extras, composer, pane };
+      rows.push({ path, text: '', conversation });
   },
 
   group: (node, at) => {
@@ -162,7 +162,7 @@ export const tuiPresenter: TuiPresenter = {
   },
 };
 
-function rowsOf(tree: JsonGroup, presenter: TuiPresenter, fieldsFor: (node: JsonGroup, path: Path) => Field[], paneFor: (path: Path) => TalkPane,
+function rowsOf(tree: JsonGroup, presenter: TuiPresenter, fieldsFor: (node: JsonGroup, path: Path) => Field[], paneFor: (path: Path) => ConversationPane,
   foldedAt: (path: Path, kind: 'lists' | 'groups') => boolean): Row[] {
   const rows: Row[] = [];
   function sidebarOf(child: JsonGroup, path: Path, label: string): Sidebar {
@@ -256,10 +256,10 @@ export class Tui<Context> {
   private regions: FocusPane[] = [];
   private region = 0;
   private readonly horizontal = new Map<Control, Control[]>();
-  private readonly talkOf = new Map<Control, Tab>();
-  private get active(): Tab | undefined { return this.selected && this.talkOf.get(this.selected); }
+  private readonly conversationOf = new Map<Control, Tab>();
+  private get active(): Tab | undefined { return this.selected && this.conversationOf.get(this.selected); }
   private composing = false;
-  private readonly panes = new Map<string, TalkPane>();
+  private readonly panes = new Map<string, ConversationPane>();
   private readonly offsets = new Map<string, number>();
   private readonly anchors = new Map<string, { key: string; gap: number }>();
   private scrollRegion = '';
@@ -298,7 +298,7 @@ export class Tui<Context> {
     this.redraw = redraw;
   }
 
-  get inTalk(): boolean { return !!this.active; }
+  get inConversation(): boolean { return !!this.active; }
   get editing(): boolean { return this.composing || !!this.edit || this.location !== undefined; }
 
   /** The browser hands Tab back to the page at either edge of the controls. */
@@ -376,12 +376,12 @@ export class Tui<Context> {
     this.rows = rowsOf(tree, this.presenter, (node, path) => this.fieldsFor(node, path), path => {
       const key = JSON.stringify([this.address, path]);
       let pane = this.panes.get(key);
-      if (!pane) { pane = new TalkPane(); this.panes.set(key, pane); }
+      if (!pane) { pane = new ConversationPane(); this.panes.set(key, pane); }
       return pane;
     }, (path, kind) => this.folds.get(JSON.stringify([this.address, path])) ?? (this.initialFold === 'all' || this.initialFold === kind));
     this.indexPanes();
     const controls = this.controls();
-    const current = controls.find(item => id(item) === id(previous) && (this.talkOf.get(item)?.composer === item) === wasComposer);
+    const current = controls.find(item => id(item) === id(previous) && (this.conversationOf.get(item)?.composer === item) === wasComposer);
     if (!current || !previous || !same(previous.node, current.node)) {
       if (this.edit || this.confirming) this.message = 'This action changed. Choose it again.';
       this.edit = undefined;
@@ -402,15 +402,15 @@ export class Tui<Context> {
   private indexPanes(): void {
     this.regions = [];
     this.horizontal.clear();
-    this.talkOf.clear();
-    const visit = (rows: Row[], pane: FocusPane, talk?: Tab, across?: Control[]) => {
+    this.conversationOf.clear();
+    const visit = (rows: Row[], pane: FocusPane, conversation?: Tab, across?: Control[]) => {
       const register = () => {
         if (!this.regions.includes(pane)) this.regions.push(pane);
       };
       const add = (control: Control) => {
         register();
         pane.controls.push(control);
-        if (talk) this.talkOf.set(control, talk);
+        if (conversation) this.conversationOf.set(control, conversation);
         if (across) { across.push(control); this.horizontal.set(control, across); }
       };
       for (const row of rows) {
@@ -422,14 +422,14 @@ export class Tui<Context> {
           if (!row.sidebar.after) visit(row.sidebar.main, pane);
         } else if (row.across) {
           const band: Control[] = [];
-          for (const item of row.across) visit(item, pane, talk, band);
-        } else if (row.talk) {
-          const region = pane.talk ? { controls: [], talk: row.talk } : pane;
-          region.talk = row.talk;
-          visit(row.talk.extras, region, row.talk);
+          for (const item of row.across) visit(item, pane, conversation, band);
+        } else if (row.conversation) {
+          const region = pane.conversation ? { controls: [], conversation: row.conversation } : pane;
+          region.conversation = row.conversation;
+          visit(row.conversation.extras, region, row.conversation);
           if (!this.regions.includes(region)) this.regions.push(region);
-          region.controls.push(row.talk.composer);
-          this.talkOf.set(row.talk.composer, row.talk);
+          region.controls.push(row.conversation.composer);
+          this.conversationOf.set(row.conversation.composer, row.conversation);
         } else if (row.control) add(row.control);
         else if (row.text) register();
       }
@@ -445,7 +445,7 @@ export class Tui<Context> {
     this.edit = undefined;
     this.composing = false;
     this.region = index;
-    this.selected = pane.controls.find(control => this.talkOf.get(control) === pane.talk) ?? pane.controls[0];
+    this.selected = pane.controls.find(control => this.conversationOf.get(control) === pane.conversation) ?? pane.controls[0];
     this.column = this.selected?.fields.length ? 0 : -1;
     this.follow = true;
     this.message = 'Pane ' + (index + 1) + ' of ' + this.regions.length;
@@ -459,7 +459,7 @@ export class Tui<Context> {
   private async sendMessage(tab: Tab, confirmed = false): Promise<void> {
     const say = tab.node.say;
     if (tab.node.open === false || !isObject(say) || say.$ !== 'action' || typeof say.off === 'string') {
-      this.message = isObject(say) && typeof say.off === 'string' ? say.off : 'This talk is read-only.';
+      this.message = isObject(say) && typeof say.off === 'string' ? say.off : 'This conversation is read-only.';
       return;
     }
     if (!tab.pane.body) return;
@@ -517,11 +517,11 @@ export class Tui<Context> {
       const index = control.fields.findIndex(f => answer.issues && Object.prototype.hasOwnProperty.call(answer.issues, f.name));
       if (index >= 0 && this.selected && id(this.selected) === id(control)) {
         const field = control.fields[index]!;
-        const talk = this.active;
-        if (talk && field.name === 'line') {
-          this.selected = talk.composer;
+        const conversation = this.active;
+        if (conversation && field.name === 'line') {
+          this.selected = conversation.composer;
           this.column = -1;
-        } else if (talk && id(talk.composer) === id(control)) {
+        } else if (conversation && id(conversation.composer) === id(control)) {
           this.selected = this.regions[this.region]?.controls.find(item => item.fields.includes(field)) ?? this.selected;
           this.column = this.selected.fields.indexOf(field);
         } else this.column = index;
@@ -775,7 +775,7 @@ export class Tui<Context> {
       return out;
     };
 
-    const talkLines = (tab: Tab, size: number, paneHeight: number): Line[] => {
+    const conversationLines = (tab: Tab, size: number, paneHeight: number): Line[] => {
       const clip = (text: string) => Array.from(clean(text)).slice(0, size).join('');
       const title = tab.title;
       const focused = !this.confirming && this.location === undefined && this.selected === tab.composer;
@@ -783,7 +783,7 @@ export class Tui<Context> {
       const rule = { text: '─'.repeat(size) };
       const extras = rows(tab.extras, size);
       const say = tab.node.say;
-      const reason = tab.node.error ?? (tab.node.open === false ? 'This talk has ended.' :
+      const reason = tab.node.error ?? (tab.node.open === false ? 'This conversation has ended.' :
         isObject(say) ? say.off : 'Read-only');
       if (typeof reason === 'string') extras.push(...wrap(reason, size));
       const extrasRegion = 'extras:' + JSON.stringify(tab.path);
@@ -867,7 +867,7 @@ export class Tui<Context> {
             used += (used ? 1 : 0) + width;
           }
           out.push(...center(band, size));
-        } else if (row.talk) out.push(...talkLines(row.talk, size, fillsEnd ? remaining : Math.min(height, 8)));
+        } else if (row.conversation) out.push(...conversationLines(row.conversation, size, fillsEnd ? remaining : Math.min(height, 8)));
         else if (row.control) out.push(...controlLines(row, row.control, size, inset));
         else {
           const text = row.text ? inset + row.text : '';
@@ -879,7 +879,7 @@ export class Tui<Context> {
             line.spans = [{ tone: 'current', start: line.text.length - line.text.trimStart().length, end: Array.from(line.text.trimEnd()).length }];
           }
         }
-        if (align === 'center' && !row.across && !row.sidebar && !row.talk) {
+        if (align === 'center' && !row.across && !row.sidebar && !row.conversation) {
           const block = out.splice(start);
           out.push(...center(block, size));
         }
@@ -899,7 +899,7 @@ export class Tui<Context> {
       '*                 Required field.',
       '[ Add an item ]   Enter runs the action. A disabled action shows its reason.',
       'Confirm? [y/N]    y confirms. n, Enter or Esc cancels.',
-      'Below the rule    Enter sends chat or adds a paragraph in multiline talks.',
+      'Below the rule    Enter sends chat or adds a paragraph in multiline conversations.',
       '',
       'Editing',
       '← / →, Home / End    Move the cursor in text.',
@@ -914,7 +914,7 @@ export class Tui<Context> {
       't / T             Next / previous pane',
       'Ctrl+T / Ctrl+R   Next / previous pane, including while editing',
       '1–9 / Ctrl+1–9    Select a pane. Use plain digits outside editing.',
-      'In a talk         Tab visits the fields and Send. Esc leaves the draft.',
+      'In a conversation Tab visits the fields and Send. Esc leaves the draft.',
       '↑ / ↓, Ctrl+K/J   Scroll one transcript line while typing',
       'Page Up / Down    Scroll one page',
       'Esc               Cancel a field edit or go back',

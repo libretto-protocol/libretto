@@ -25,7 +25,7 @@ before the next revisions. Read this file first, then `ROADMAP.md`. Earlier hand
   owned by the showcase process; Inspector 2.18.0 draws the MCP App in its Apps tab. The code modal shows each app's `app.ts`, its `presenter.jsx` and `examples/server.js` on port 8080, with short
   client targets. Keep that contract.
 - **Composer and mail:** decisions 31 and 33 are implemented. The line-oriented CLI accepts named arguments in a
-  focused talk. Multiline talks in the TUI and browser use Enter for paragraphs and have an explicit submit control.
+  focused conversation. Multiline conversations in the TUI and browser use Enter for paragraphs and have an explicit submit control.
   Mail marks the current folder and thread independently with `sidebar.current` (spec 7.6). Run
   `node node/cli.ts examples/mail/app.ts engage tui` for the terminal, or
   `node examples/server.js examples/mail/app.ts` for its server-rendered HTML at `/html`.
@@ -56,7 +56,7 @@ These come from the author's own instructions, which a fresh agent does not see 
 - **Verify before claiming;** say plainly what was not verified. Stop every server you start, by its process ID; never
   `pkill` a pattern that can match the author's processes or your own shell.
 - **Commit after each piece of work.** Never commit the author's own uncommitted files or experiments.
-- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 48). A decision the author makes that
+- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 49). A decision the author makes that
   reverses or settles one goes there.
 
 ## 3. Vili
@@ -134,7 +134,7 @@ fetchHandler(handlers, {context, limit})   // @viliai/libretto/fetch: (Request) 
   `id` is the row's); `value(v, {title, description, format})`, `group(members, {title, description})` and
   `list(items, {title, description})` give one a title of its own; `data(json, {description})` hands JSON on as it is;
   `action(fn, {title, description, input, output, effect, off})`, the handler first; `link(sceneOrAddress, {title,
-  description})`; `talk`, `approval`, `field`, `image`, each with its own `title` and `description`.
+  description})`; `conversation`, `approval`, `field`, `image`, each with its own `title` and `description`.
 - **Paths** (spec 3.8; `src/apply.ts` `stepInto`, `src/path.ts` `children`): a path names nodes, never `members` or
   `items`: `["order", "pay"]`, `["items", "b7", "remove"]`; a step that starts with `$` names a field the protocol
   defines, `["order", "total", "$value"]`, `["desk", "$say"]`. No key and no `id` starts with `$`; nothing is escaped.
@@ -183,15 +183,15 @@ fetchHandler(handlers, {context, limit})   // @viliai/libretto/fetch: (Request) 
 - **Web** (`web/`, `@viliai/libretto/web`, its own type-check with the DOM): `present(element, tree, {act, open, href,
   presenter, root})` draws a given tree with the `webPresenter` it is given by name, read-only without `act`; `update(changes)`, `replace(tree)`. Values, groups
   (`dl`), lists (`ul`; plain rows as a table with their actions in the last cell), actions (buttons, or forms from
-  their input schema), links, `talk`, `approval`, `field`, `image`; `off` and refusals with `issues` shown. A form is sent on its button and on Enter,
+  their input schema), links, `conversation`, `approval`, `field`, `image`; `off` and refusals with `issues` shown. A form is sent on its button and on Enter,
   never through its own `submit`, which a frame sandboxed without forms never fires. It patches its
   element in place and listens on it alone (`data-act`, `data-set`, `data-to`). `mount(element, app, context,
   {presenter, scenes, webmcp})` follows the hash and rereads on focus; with `webmcp: true` it offers the scene to an
   agent as tools (bindings/webmcp.md). `web/libretto.css` keys on `data-kind`.
-- **TUI** (`terminal/tui.ts`, `node/tui.ts`, `libretto <target> engage tui`): action fields sit beside their button. Tab visits each control, arrows or `hjkl` navigate, Enter edits or activates, and `H` opens help. Scenes with sidebars put H Help in the bottom-left corner of the sidebar layout and show status below the address. Each action keeps its values for the session. Destructive actions ask for confirmation. HTTP scenes refresh every second; typing survives changes to other parts of the scene. Talks render in scene order. A talk at the end of a region fills its remaining rows regardless of focus. Its transcript scrolls above the composer. Tab reaches talk actions and composer fields directly. Left and Right move along a horizontal bar. Ctrl+T and Ctrl+R cycle panes in either direction, including while editing. Digits select panes outside editing, and Ctrl+digit selects them where the terminal forwards the chord. Esc leaves typing. Scrolling up holds the reading position as replies arrive.
+- **TUI** (`terminal/tui.ts`, `node/tui.ts`, `libretto <target> engage tui`): action fields sit beside their button. Tab visits each control, arrows or `hjkl` navigate, Enter edits or activates, and `H` opens help. Scenes with sidebars put H Help in the bottom-left corner of the sidebar layout and show status below the address. Each action keeps its values for the session. Destructive actions ask for confirmation. HTTP scenes refresh every second; typing survives changes to other parts of the scene. Conversations render in scene order. A conversation at the end of a region fills its remaining rows regardless of focus. Its transcript scrolls above the composer. Tab reaches conversation actions and composer fields directly. Left and Right move along a horizontal bar. Ctrl+T and Ctrl+R cycle panes in either direction, including while editing. Digits select panes outside editing, and Ctrl+digit selects them where the terminal forwards the chord. Esc leaves typing. Scrolling up holds the reading position as replies arrive.
 - **CLI** (`terminal/`, `@viliai/libretto/terminal`; `node/terminal.ts`; `libretto <target> engage cli`):
   each action printed where the tree has it as the `/` command that takes it; a list's row actions once under it,
-  after a blank line, as `For any row, by its number or id:`; links with their command; each talk with its `:t` command. `:t desk.value` opens the shop's desk, accepts plain messages and prints each completed line once. `:back` returns to the same scene. The session
+  after a blank line, as `For any row, by its number or id:`; links with their command; each conversation with its `:t` command. `:t desk.value` opens the shop's desk, accepts plain messages and prints each completed line once. `:back` returns to the same scene. The session
   watches its scene, prints the page whole, then only the blocks that changed; `:open`, `:back`, `:redraw`, `:help`,
   `:quit`; drawn by the `cliPresenter` it is given (`TerminalLook`), and the TUI by `tuiPresenter`; `mountTerminal` takes one with its `mode` (decision 40).
 

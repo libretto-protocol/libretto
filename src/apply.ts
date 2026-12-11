@@ -33,7 +33,7 @@ export const NODE_FIELDS: { readonly [kind: string]: readonly string[] } = {
 };
 /** Each named part's own members (spec section 7), in the order they are written. A path names each with `$`. */
 export const PART_MEMBERS: { readonly [part: string]: readonly string[] } = {
-  talk: ['id', 'title', 'description', 'lines', 'open', 'multiline', 'say', 'approvals', 'error'],
+  conversation: ['id', 'title', 'description', 'lines', 'open', 'multiline', 'say', 'approvals', 'error'],
   approval: ['id', 'title', 'description', 'summary'],
   field: ['title', 'description', 'value', 'set'],
   image: ['title', 'description', 'src'],
@@ -43,17 +43,17 @@ export const PART_MEMBERS: { readonly [part: string]: readonly string[] } = {
 };
 
 /**
- * The own members of a part that hold nodes (spec section 7): one node, or a list of them, as a talk's approvals. Every
+ * The own members of a part that hold nodes (spec section 7): one node, or a list of them, as a conversation's approvals. Every
  * other own member holds data, written as it is.
  */
 export const NODE_MEMBERS: { readonly [part: string]: { readonly [member: string]: 'node' | 'nodes' } } = {
-  talk: { say: 'node', approvals: 'nodes' },
+  conversation: { say: 'node', approvals: 'nodes' },
   field: { set: 'node' },
   sidebar: { value: 'node' },
 };
 
-/** The own members of a part that hold a list of records with an `id` (spec 3.8, 7.1): a talk's `lines`. */
-export const RECORD_MEMBERS: { readonly [part: string]: readonly string[] } = { talk: ['lines'] };
+/** The own members of a part that hold a list of records with an `id` (spec 3.8, 7.1): a conversation's `lines`. */
+export const RECORD_MEMBERS: { readonly [part: string]: readonly string[] } = { conversation: ['lines'] };
 
 /** Whether a part's own member holds data, which no path goes inside (spec 3.8, 5.2). */
 export const holdsData = (mark: string, name: string): boolean =>
@@ -134,7 +134,7 @@ export function rowAt(list: JsonList, id: string): number {
 /**
  * What a step names under a node, or undefined (spec 3.8). At a group a string step is a member's key; at a list a
  * row's `id` or a position; at a named part one of the app's own members. A step that starts with `$` names a field
- * the protocol defines, as it is. At a list of records, a talk's `lines`, a step is a record's `id` or a position.
+ * the protocol defines, as it is. At a list of records, a conversation's `lines`, a step is a record's `id` or a position.
  */
 export function stepInto(here: Json | undefined, step: Step): Json | undefined {
   if (Array.isArray(here)) {
@@ -453,7 +453,7 @@ function one(run: Run, given: unknown): void {
   }
   const nodes = change.insert;
   if (!Array.isArray(nodes)) throw new Misfit('`insert` is a list of nodes.');
-  // A list's items, or a part's own list, as a talk's lines.
+  // A list's items, or a part's own list, as a conversation's lines.
   let list: Json[];
   if (markOf(target) === 'list') {
     const node = mine(run, target as Members);

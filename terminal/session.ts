@@ -4,7 +4,7 @@
  * after that only its blocks that changed, a block being what the presenter printed between two blank lines.
  *
  * What it prints is drawn by presenters (text.ts): `terminalPresenter` for every scene, a scene's own by its address,
- * and a named part's own by its name, `talk` and `approval` among them.
+ * and a named part's own by its name, `conversation` and `approval` among them.
  *
  * It knows nothing of a terminal or of Node: it is given its edges, how to print and how to ask yes or no, and an app
  * (`libretto(…)`, local or remote) with the context it reads as.
@@ -15,12 +15,12 @@
  */
 import { get, isObject, keysOf, kindOf, markOf, membersOf, partName } from '../src/json.ts';
 import { at } from '../src/path.ts';
-import { linesOf, talksIn, type Talk } from '../src/talks.ts';
+import { linesOf, conversationsIn, type Conversation } from '../src/conversations.ts';
 import { linkLabel, wordsOf } from '../src/presenter.ts';
 import type { Protocol } from '../src/scenes.ts';
 import { wholeAnswers } from '../src/whole.ts';
 import type { ActAnswer, Json, JsonGroup, Path, ReadAnswer } from '../src/types.ts';
-import { ask, helpText, talkControls, talkLine, talkName, typedOf, type CliPresenter, type CliRenderer, type Style, type TerminalPresented } from './text.ts';
+import { ask, helpText, conversationControls, conversationLine, conversationName, typedOf, type CliPresenter, type CliRenderer, type Style, type TerminalPresented } from './text.ts';
 
 export type SessionEdges = {
   /** Prints text, one or more lines. */
@@ -80,13 +80,13 @@ export class Session<Context> {
   private tree: JsonGroup | undefined;
   private stop: (() => void) | undefined;
   private printed: readonly string[] | undefined;
-  private focused: Talk | undefined;
+  private focused: Conversation | undefined;
   private readonly reported = new Set<Json>();
-  get inTalk(): boolean { return !!this.focused; }
+  get inConversation(): boolean { return !!this.focused; }
   get prompt(): string { return this.focused ? this.focused.key + '> ' : '> '; }
 
-  private focus(talk?: Talk): void {
-    this.focused = talk;
+  private focus(conversation?: Conversation): void {
+    this.focused = conversation;
     this.reported.clear();
     this.edges.prompt?.(this.prompt);
   }
@@ -144,7 +144,7 @@ export class Session<Context> {
     if (this.focused) {
       const { title, path, node } = this.focused;
       // Keep controls in the usual change log. Transcript lines are printed once by ID.
-      return [style('heading', title), ...talkControls(presented(title, node, path))];
+      return [style('heading', title), ...conversationControls(presented(title, node, path))];
     }
     // A scene is its members a blank line apart, unless it is drawn its own way.
     const own = this.look.scenes?.[this.address];
@@ -160,7 +160,7 @@ export class Session<Context> {
     for (const line of linesOf(this.focused.node)) {
       if (line.status === 'writing' || this.reported.has(line.id!)) continue;
       this.reported.add(line.id!);
-      fresh.push(talkLine(line, this.style));
+      fresh.push(conversationLine(line, this.style));
     }
     if (fresh.length) this.edges.say(fresh.join('\n'));
   }
@@ -181,7 +181,7 @@ export class Session<Context> {
     if (tree === undefined || this.printed === undefined) return;
     if (this.focused) {
       const node = at(tree, this.focused.path);
-      if (!isObject(node) || node.$ !== 'talk') { this.focus(); return this.draw(); }
+      if (!isObject(node) || node.$ !== 'conversation') { this.focus(); return this.draw(); }
       this.focused = { ...this.focused, node };
       this.printReplies();
     }
@@ -254,7 +254,7 @@ export class Session<Context> {
     if ('say' in asked && this.focused) {
       const say = this.focused.node.say;
       if (this.focused.node.open === false || !isObject(say) || say.$ !== 'action' || typeof say.off === 'string') {
-        return this.edges.say(isObject(say) && typeof say.off === 'string' ? say.off : 'This talk is read-only.');
+        return this.edges.say(isObject(say) && typeof say.off === 'string' ? say.off : 'This conversation is read-only.');
       }
       const properties = isObject(say.input) && isObject(say.input.properties) ? say.input.properties : {};
       if (Object.keys(properties).some(name => name !== 'line')) {
@@ -272,12 +272,12 @@ export class Session<Context> {
         return asked.words[0] === undefined ? this.edges.say(this.style('refusal', ':open takes an address, such as :open /orders.')) : this.open(asked.words[0]);
       case 't': {
         const tree = this.tree ?? {};
-        const talks = talksIn(tree);
-        const name = (talk: Talk) => talkName(talk.path);
-        if (!asked.words.length) return this.edges.say(talks.map(talk => talk.title + ' · :t ' + name(talk)).join('\n') || 'No talks here.');
-        const talk = talks.find(talk => name(talk) === asked.words.join(' '));
-        if (!talk) return this.edges.say('No such talk. :t lists the talks here.');
-        this.focus(talk);
+        const conversations = conversationsIn(tree);
+        const name = (conversation: Conversation) => conversationName(conversation.path);
+        if (!asked.words.length) return this.edges.say(conversations.map(conversation => conversation.title + ' · :t ' + name(conversation)).join('\n') || 'No conversations here.');
+        const conversation = conversations.find(conversation => name(conversation) === asked.words.join(' '));
+        if (!conversation) return this.edges.say('No such conversation. :t lists the conversations here.');
+        this.focus(conversation);
         return this.draw();
       }
       case 'back':

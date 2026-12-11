@@ -381,7 +381,7 @@ export function difference(before: JsonGroup, after: JsonGroup, options: Differe
     if (kind !== markOf(b) || memberOf(a, MARK) !== memberOf(b, MARK)) return set(b);
     switch (kind) {
       case undefined:
-        // A record of a part's own list, a talk's line: its members are the protocol's.
+        // A record of a part's own list, a conversation's line: its members are the protocol's.
         return settle(b, mark, fields(a, b, [], []));
       case 'action': case 'value':
         return settle(b, mark, fields(a, b, kind === 'action' ? FIELDS : NODE_FIELDS.value as readonly string[], []));

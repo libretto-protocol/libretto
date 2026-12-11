@@ -39,17 +39,17 @@ const
         </label>
     },
 
-    Conversation = ({talk, moved}) => {
+    Conversation = ({conversation, moved}) => {
         const
-            fields = talk.say.input.properties,
+            fields = conversation.say.input.properties,
             blank = () => Object.fromEntries(Object.entries(fields)
                 .map(([name, schema]) => [name, schema.default ?? ''])),
             [values, setValues] = useState(blank),
             [error, setError] = useState('')
 
-        return <article className="mail-talk">
-            <h2>{talk.title}</h2>
-            {talk.lines.map(line =>
+        return <article className="mail-conversation">
+            <h2>{conversation.title}</h2>
+            {conversation.lines.map(line =>
                 <section key={line.id} data-own={line.own || undefined}>
                     <strong>{line.speaker}</strong>
                     <p>{line.text}</p>
@@ -57,7 +57,7 @@ const
             )}
             <form onSubmit={async event => {
                 event.preventDefault()
-                if (await act(() => talk.say(values), setError, moved))
+                if (await act(() => conversation.say(values), setError, moved))
                     setValues(blank())
             }}>
                 {Object.entries(fields).map(([name, schema]) =>
@@ -65,14 +65,15 @@ const
                         value={values[name]}
                         set={value => setValues({...values, ...value})} />,
                 )}
-                <button>{talk.say.title}</button>
-                {talk.archive && <button type="button"
-                    disabled={!!talk.archive.off}
-                    onClick={() => act(talk.archive, setError, moved)}>
-                    {talk.archive.title}
+                <button>{conversation.say.title}</button>
+                {conversation.archive && <button type="button"
+                    disabled={!!conversation.archive.off}
+                    onClick={() => act(conversation.archive, setError, moved)}>
+                    {conversation.archive.title}
                 </button>}
             </form>
-            {(error || talk.error) && <p role="alert">{error || talk.error}</p>}
+            {(error || conversation.error) &&
+                <p role="alert">{error || conversation.error}</p>}
         </article>
     }
 
@@ -84,12 +85,13 @@ export default function Presenter({app}) {
 
     if (error) return <p>{error}</p>
     if (!scene) return <p>Opening mail…</p>
-    const [talk] = scene.reading
+    const [conversation] = scene.reading
     return <div className="mail">
         <List sidebar={scene.navigation} label="Folders" go={open} />
         <List sidebar={scene.threads} label="Threads" go={open} />
-        {talk
-            ? <Conversation key={talk.id} talk={talk} moved={moved} />
+        {conversation
+            ? <Conversation key={conversation.id}
+                conversation={conversation} moved={moved} />
             : <p className="muted">Nothing here.</p>}
     </div>
 }

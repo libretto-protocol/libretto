@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { isObject } from '../src/json.ts';
-import { linesOf } from '../src/talks.ts';
+import { linesOf } from '../src/conversations.ts';
 import { readFile } from 'node:fs/promises';
 import { addressSteps, routesOf, splitAddress } from '../src/addresses.ts';
 import { actionAt, at } from '../src/path.ts';
@@ -53,7 +53,7 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
   const base = pathOf(mount);
   const routes = routesOf(protocol.scenes);
   const memory = new HTMLFormMemory();
-  // An address's query is the app's (decision 39) and goes with it; `talk` is this binding's own.
+  // An address's query is the app's (decision 39) and goes with it; `conversation` is this binding's own.
   const href = (address: string): string | undefined => {
     const split = splitAddress(address);
     const steps = split && addressSteps(split.path);
@@ -70,9 +70,9 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
   }, '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<title>' + escapeHTML(title) + '</title><link rel="stylesheet" href="' + escapeHTML(base + cssPath) + '"></head><body><main data-kind="scene">' + body + '</main></body></html>'];
   const problem = (status: number, text: string) => document(status, 'Libretto', '<p data-kind="refusal">' + escapeHTML(text) + '</p>');
-  const redirect = (address: string, talk?: Path): HTTPResponse => {
+  const redirect = (address: string, conversation?: Path): HTTPResponse => {
     const location = href(address);
-    const asked = talk ? (location?.includes('?') ? '&' : '?') + 'talk=' + encodeURIComponent(JSON.stringify(talk)) : '';
+    const asked = conversation ? (location?.includes('?') ? '&' : '?') + 'conversation=' + encodeURIComponent(JSON.stringify(conversation)) : '';
     return location ? [303, { location: location + asked, 'cache-control': 'no-store' }, ''] : problem(502, 'The app returned an invalid scene address.');
   };
 
@@ -85,9 +85,9 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
     const found = steps && routes.match(steps, true);
     if (!found) return undefined;
     if (!found.params) return problem(404, 'There is no scene here.');
-    // The scene's address is the path with the request's query, all but `talk`.
+    // The scene's address is the path with the request's query, all but `conversation`.
     const asked = new URLSearchParams(req.path.slice(full.length));
-    asked.delete('talk');
+    asked.delete('conversation');
     const address = found.address + (asked.size > 0 ? '?' + asked.toString() : '');
     if (req.method !== 'GET' && req.method !== 'POST') return [405, { allow: 'GET, POST' }, ''];
     if (req.method === 'POST') {
@@ -112,16 +112,16 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
         (sent ? '<p data-kind="refusal">' + escapeHTML(sent.refusal.sentence) + '</p>' : '') + content));
     };
     if (req.method === 'GET') {
-      const chosen = new URLSearchParams(req.path.slice(full.length)).get('talk');
+      const chosen = new URLSearchParams(req.path.slice(full.length)).get('conversation');
       if (!chosen) return show(scene);
       let path: unknown;
-      try { path = JSON.parse(chosen); } catch { return problem(400, 'Invalid talk path.'); }
-      if (!Array.isArray(path) || !path.length || !path.every(step => typeof step === 'string')) return problem(400, 'Invalid talk path.');
+      try { path = JSON.parse(chosen); } catch { return problem(400, 'Invalid conversation path.'); }
+      if (!Array.isArray(path) || !path.length || !path.every(step => typeof step === 'string')) return problem(400, 'Invalid conversation path.');
       let current = scene;
       const until = Date.now() + 2400;
       for (;;) {
-        const talk = at(current.tree, path);
-        if (!isObject(talk) || talk.$ !== 'talk' || !linesOf(talk).some(line => line.status === 'writing')) return show(current);
+        const conversation = at(current.tree, path);
+        if (!isObject(conversation) || conversation.$ !== 'conversation' || !linesOf(conversation).some(line => line.status === 'writing')) return show(current);
         if (Date.now() >= until) {
           const [status, headers, body] = document(200, 'Waiting for a reply', '<p>The reply is being written…</p><a href="' + escapeHTML(href(address)!) + '">Open scene</a>');
           return withCookie([status, { ...headers, refresh: '1' }, body]);
@@ -150,8 +150,8 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
     const answer = await protocol.act(context, { address, path, at: version, input });
     if (answer.taken) {
       const parent = path.slice(0, -1);
-      const talk = at(scene.tree, parent);
-      if (path.at(-1) === '$say' && isObject(talk) && talk.$ === 'talk') {
+      const conversation = at(scene.tree, parent);
+      if (path.at(-1) === '$say' && isObject(conversation) && conversation.$ === 'conversation') {
         return withCookie(redirect(answer.moved ?? address, answer.moved ? undefined : parent));
       }
       remember(forms, address, path, action.input, input);

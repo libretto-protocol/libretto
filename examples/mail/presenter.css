@@ -2,14 +2,14 @@
 .mail nav { display: grid; gap: 4px; }
 .mail nav button { text-align: start; border: 0; background: none; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
 .mail nav button[aria-current] { background: color-mix(in srgb, currentColor 12%, transparent); font-weight: 600; }
-.mail-talk { display: grid; gap: 12px; min-width: 0; }
-.mail-talk h2 { margin: 0; }
-.mail-talk section { border-inline-start: 3px solid color-mix(in srgb, currentColor 25%, transparent); padding-inline-start: 10px; }
-.mail-talk section[data-own] { border-color: #0f9d8a; }
-.mail-talk section p { margin: 4px 0 0; overflow-wrap: anywhere; }
-.mail-talk form { display: grid; gap: 8px; }
-.mail-talk label { display: grid; gap: 4px; }
-.mail-talk form button { justify-self: start; }
+.mail-conversation { display: grid; gap: 12px; min-width: 0; }
+.mail-conversation h2 { margin: 0; }
+.mail-conversation section { border-inline-start: 3px solid color-mix(in srgb, currentColor 25%, transparent); padding-inline-start: 10px; }
+.mail-conversation section[data-own] { border-color: #0f9d8a; }
+.mail-conversation section p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.mail-conversation form { display: grid; gap: 8px; }
+.mail-conversation label { display: grid; gap: 4px; }
+.mail-conversation form button { justify-self: start; }
 .mail .muted { opacity: .6; }
 
 @media (max-width: 640px) {

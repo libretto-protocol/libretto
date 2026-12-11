@@ -98,7 +98,7 @@ A server MUST NOT remember, for a connection or a process, which scene a caller 
 
 ## 5. A read that waits
 
-A read with `wait` or `settled` is held by the server, and its answer is what gives the model its next turn. This is how a model follows a talk or waits for the outcome of what it did.
+A read with `wait` or `settled` is held by the server, and its answer is what gives the model its next turn. This is how a model follows a conversation or waits for the outcome of what it did.
 
 Hosts cut a call that runs long, each at its own time (section 10). So:
 
@@ -209,7 +209,7 @@ Read on 4 December 2026. The sentences quoted in section 1, and the shapes of th
 
 Not checked, or not found:
 
-- **One host was tried, once.** On 4 December 2026 a coding host, version 2.1.325, started the example shop as a program and listed the four tools. Asked to open an order, add an item, ask the desk and wait for its reply, a model made four calls and none was refused: a read, an act that gave `at` and was answered with the changes, an act in the talk that was answered `busy`, and a read with `settled` that was held until the reply was finished. It gave no `since` on that last read and so got the whole tree. Which revision of the protocol the host spoke was not looked at. Everything else about hosts is from their documents.
+- **One host was tried, once.** On 4 December 2026 a coding host, version 2.1.325, started the example shop as a program and listed the four tools. Asked to open an order, add an item, ask the desk and wait for its reply, a model made four calls and none was refused: a read, an act that gave `at` and was answered with the changes, an act in the conversation that was answered `busy`, and a read with `settled` that was held until the reply was finished. It gave no `since` on that last read and so got the whole tree. Which revision of the protocol the host spoke was not looked at. Everything else about hosts is from their documents.
 - What several hosts do with a changed list, how long they let a call run and how much they take: their documents did not say, or could not be read on that day.
 - Which revision each host speaks.
 - The protocol over HTTP is written (section 7b) without its authorization, and was tried by hand with `curl` on 5 December 2026: a list of tools, a ping, a notification answered `202`, a body that is not JSON, a `GET`, and an `Origin` that was not given. Over a process's input and output it was tried by hand with a few messages, not from a host.

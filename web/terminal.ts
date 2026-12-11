@@ -1,4 +1,4 @@
-import { styledRuns, type Line } from '../terminal/talk-pane.ts';
+import { styledRuns, type Line } from '../terminal/conversation-pane.ts';
 import { ansiStyle, tones } from '../terminal/ansi.ts';
 import { deletionKey } from '../terminal/edit-line.ts';
 import type { Protocol } from '../src/scenes.ts';

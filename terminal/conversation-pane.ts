@@ -1,6 +1,6 @@
 import { same } from '../src/json.ts';
 import type { JsonGroup } from '../src/types.ts';
-import { linesOf, type Talk } from '../src/talks.ts';
+import { linesOf, type Conversation } from '../src/conversations.ts';
 import type { TuiKey } from './tui.ts';
 
 import { clean, editLine } from './edit-line.ts';
@@ -22,8 +22,8 @@ export function styledRuns(line: Line): { text: string; tone: Tone | 'focus' | '
 }
 type Fragment = { id: string; column: number; text: string };
 
-/** A draft and a reading position belong to one talk, across watch updates and tab changes. */
-export class TalkPane {
+/** A draft and a reading position belong to one conversation, across watch updates and tab changes. */
+export class ConversationPane {
   body: { text: string } | undefined;
   draft = '';
   cursor = 0;
@@ -87,8 +87,8 @@ export class TalkPane {
     this.fragments = fragments;
   }
 
-  transcript(talk: Talk, width: number, height: number): string[] {
-    this.reflow(talk.node, width);
+  transcript(conversation: Conversation, width: number, height: number): string[] {
+    this.reflow(conversation.node, width);
     const fragments = this.fragments;
     this.height = Math.max(1, height - Number(this.unread && height > 1));
     const bottom = Math.max(0, fragments.length - this.height);

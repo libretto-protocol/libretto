@@ -198,6 +198,15 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     reader of them: `card` is now a name no part has. Decisions 16, 23 and 42, A10, A14 and B15 keep the old word as
     they were written.
 
+49. **A talk is a conversation** (12 December 2026). The part `talk` is named `conversation` (spec 3.6, 7.1), so
+    that one thing has one word: Vili's own specification (`scenes.73`) already names it a conversation, and Vili
+    could not write that name while this spec kept it for no part, since a name it does not define must hold a dot.
+    Decided as decision 48 was for `approval`. The library follows: the builder is `conversation`, a tree says
+    `{"$": "conversation", …}`, the paths `$say`, `$approvals` and `$lines` are as they were, the HTML binding's query
+    parameter is `conversation`, and the presenters name the part by its new word. The CLI's command stays `:t`. The
+    old word is gone, with no alias and no reader of it: `talk` is now a name no part has. The decisions above and the
+    lists below keep the old word as they were written.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.

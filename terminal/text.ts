@@ -187,8 +187,8 @@ function commandLine(p: TerminalPresented, action: JsonGroup, path: Path, own?: 
 
 const indented = (lines: readonly string[], by = '  '): string[] => lines.map(line => line === '' ? '' : line.split('\n').map(each => `${by}${each}`).join('\n'));
 
-/** How a talk is named in `:t`: its path's steps without a leading `$`, each percent-encoded, joined by `.`. */
-export const talkName = (path: Path): string => path.map(step => encodeURIComponent(String(step).replace(/^\$/, '')).replace(/\./g, '%2E')).join('.');
+/** How a conversation is named in `:t`: its path's steps without a leading `$`, each percent-encoded, joined by `.`. */
+export const conversationName = (path: Path): string => path.map(step => encodeURIComponent(String(step).replace(/^\$/, '')).replace(/\./g, '%2E')).join('.');
 
 /** A node on one line where it fits: `key: value`, a link, a short row or group. */
 const oneLine = (p: TerminalPresented): string[] | undefined => {
@@ -196,12 +196,12 @@ const oneLine = (p: TerminalPresented): string[] | undefined => {
   return one === undefined ? undefined : [wrap(one, '    ').replace(/ /g, ' ')];
 };
 
-/** A talk on the page: its title and the command that opens it. The session prints its lines once it is opened. */
-const talkSummary: CliRenderer = p => [p.style('heading', isObject(p.node) && typeof p.node.title === 'string' ? p.node.title : linkLabel(p.key)) + ' (talk) · :t ' + talkName(p.path)];
+/** A conversation on the page: its title and the command that opens it. The session prints its lines once it is opened. */
+const conversationSummary: CliRenderer = p => [p.style('heading', isObject(p.node) && typeof p.node.title === 'string' ? p.node.title : linkLabel(p.key)) + ' (conversation) · :t ' + conversationName(p.path)];
 
 /**
  * The command-line presenter: a renderer for each kind (`value`, `group`, `list`, `action`, `link`) and named part
- * (`field`, `talk`, `approval`), each drawing its node as lines from the tree alone. A plain value is `key: value`; a list
+ * (`field`, `conversation`, `approval`), each drawing its node as lines from the tree alone. A plain value is `key: value`; a list
  * is numbered, a row on one line where it fits, and its rows' actions are said once under it, each taking a row by its
  * number or id; a group is its members under its key; an action is the command that takes it, where it is. Give it to
  * the session or `mountTerminal`, or spread it and put your own renderer in place of one.
@@ -238,7 +238,7 @@ export const cliPresenter: CliPresenter = {
       if (markOf(item) === 'list') return out.push(...indented(p.draw(number.trimEnd(), item, here)));
       if (markOf(item) === 'value') return out.push(`  ${number}${textOf(heldBy(item))}`);
       if (!isObject(item)) return out.push(`  ${number}${textOf(item)}`);
-      if (partName(item) === 'talk') return out.push(...indented(p.draw(String(id), item, here)));
+      if (partName(item) === 'conversation') return out.push(...indented(p.draw(String(id), item, here)));
       if (partName(item) === 'link') return out.push(wrap('  ' + number + inline(p, item, here, key), '     ').replace(/ /g, ' '));
       // A row is a group: its members, its `id` its own (spec 3.4).
       const members = markOf(item) === 'group' ? membersOf(item) : item;
@@ -289,7 +289,7 @@ export const cliPresenter: CliPresenter = {
     return out;
   },
 
-  talk: talkSummary,
+  conversation: conversationSummary,
 
   approval: p => approvalCliRenderer(p),
 };
@@ -505,8 +505,8 @@ export function helpText(tree: JsonGroup | undefined, style: Style = plain): str
   const own = [
     ['/<command> …', 'Does what the page offers. A row is named by its number or its id, an argument as name=value, quoted where it has a space.'],
     [':open <address>', 'Opens another scene.'],
-    [':t [name]', 'Lists talks or opens one. Type a message and press Enter to send it.'],
-    [':back', 'Leaves the talk, then goes back through scenes.'],
+    [':t [name]', 'Lists conversations or opens one. Type a message and press Enter to send it.'],
+    [':back', 'Leaves the conversation, then goes back through scenes.'],
     [':redraw', 'Prints the page whole again.'],
     [':help', 'Prints this.'],
     [':quit', 'Leaves.'],
@@ -515,7 +515,7 @@ export function helpText(tree: JsonGroup | undefined, style: Style = plain): str
   return [`${style('heading', 'This terminal')}\n${own.join('\n')}`, ...(page.length === 0 ? [] : [`${style('heading', 'This page')}\n${page.join('\n')}`])].join('\n\n');
 }
 
-/** A talk in a terminal: its said lines by who said them, its questions, and the command that says a line. */
+/** A conversation in a terminal: its said lines by who said them, its questions, and the command that says a line. */
 
 const lineText = (value: Json | undefined): string => typeof value === 'string' ? value : value === undefined || value === null ? '' : String(value);
 
@@ -526,8 +526,8 @@ function speakerOf(line: JsonGroup): string {
   return `${typeof speaker === 'string' ? speaker : 'Notice'}${get(line, 'ai') === true ? ' [AI]' : ''}`;
 }
 
-/** The talk's lines that are said, each as a person reads it; a line still being written is left out until it is said. */
-export function talkLine(line: JsonGroup, style: Style): string {
+/** The conversation's lines that are said, each as a person reads it; a line still being written is left out until it is said. */
+export function conversationLine(line: JsonGroup, style: Style): string {
   const status = get(line, 'status');
   const reason = get(line, 'reason');
   const only = get(line, 'only');
@@ -536,24 +536,24 @@ export function talkLine(line: JsonGroup, style: Style): string {
   return wrap(`  ${style('speaker', `${speakerOf(line)}>`)} ${apart}${lineText(get(line, 'text'))}${after}`, '      ');
 }
 
-export const talkCliRenderer: CliRenderer = p => {
+export const conversationCliRenderer: CliRenderer = p => {
   const node = isObject(p.node) ? p.node : {};
   const out = [p.style('heading', p.key)];
   const lines = ((get(node, 'lines') as Json[] | undefined) ?? []).filter(isObject);
   const said = lines.filter(line => get(line, 'status') !== 'writing');
   if (said.length === 0) out.push(`  ${p.style('dim', 'Nothing has been said yet.')}`);
-  for (const line of said) out.push(talkLine(line, p.style));
+  for (const line of said) out.push(conversationLine(line, p.style));
   if (lines.length > said.length) out.push(`  ${p.style('dim', 'A line is being written.')}`);
-  return [...out, ...talkControls(p)];
+  return [...out, ...conversationControls(p)];
 };
 
-export const talkControls: CliRenderer = p => {
+export const conversationControls: CliRenderer = p => {
   const node = isObject(p.node) ? p.node : {};
   const out: string[] = [];
   const approvals = ((get(node, 'approvals') as Json[] | undefined) ?? []).filter(isObject);
   approvals.forEach((approval, index) => out.push(...p.draw('approval', approval, [...p.path, '$approvals', typeof get(approval, 'id') === 'string' ? get(approval, 'id') as string : index]).map(line => `  ${line}`)));
   const say = get(node, 'say');
-  if (get(node, 'open') === false) out.push(`  ${p.style('dim', 'The talk has ended.')}`);
+  if (get(node, 'open') === false) out.push(`  ${p.style('dim', 'The conversation has ended.')}`);
   else if (isAction(say)) out.push(...p.draw('say', say, [...p.path, '$say']).map(line => `  ${line}`));
   for (const name of keysOf(node).filter(each => ['id', 'lines', 'say', 'approvals', 'open', 'error', 'title', 'description', 'multiline'].indexOf(each) < 0)) out.push(...p.draw(name, get(node, name), [...p.path, name]).map(line => `  ${line}`));
   const error = get(node, 'error');
@@ -574,4 +574,4 @@ export const approvalCliRenderer: CliRenderer = p => {
   ];
 };
 
-/** The presenters of the named parts the terminal draws its own way: a talk and an approval (spec 7.1 and 7.2). */
+/** The presenters of the named parts the terminal draws its own way: a conversation and an approval (spec 7.1 and 7.2). */

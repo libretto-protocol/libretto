@@ -1,5 +1,5 @@
 // One shared mailbox. Restarting the app restores its three conversations.
-import {action, link, scene, sidebar, talk} from '@viliai/libretto'
+import {action, link, scene, sidebar, conversation} from '@viliai/libretto'
 
 const
     me = 'desk@example.org',
@@ -44,7 +44,7 @@ const
         messages.push(message(crypto.randomUUID(), thread, me, to, subject,
             line, new Date().toISOString()))
     },
-    compose = draft => talk({
+    compose = draft => conversation({
         id: draft.id ?? 'new',
         title: draft.id ? 'Edit draft' : 'New mail',
         multiline: true,
@@ -81,7 +81,7 @@ const
             first = mail[0],
             to = first.sender === me ? first.recipient : first.sender
 
-        return talk({
+        return conversation({
             id: thread, title: first.subject, multiline: true,
             lines: mail.map(each => ({
                 id: each.id, speaker: each.sender, own: each.sender === me,

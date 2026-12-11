@@ -1,5 +1,5 @@
 import { emitKeypressEvents, type Key } from 'node:readline';
-import { styledRuns, type Line } from '../terminal/talk-pane.ts';
+import { styledRuns, type Line } from '../terminal/conversation-pane.ts';
 import { deletionKey } from '../terminal/edit-line.ts';
 import { Tui, type CollapseMode, type SessionApp, type TuiPresenter } from '../terminal/index.ts';
 
@@ -69,7 +69,7 @@ export async function runTui<Context>(app: SessionApp<Context>, context: Context
       return;
     }
     // Raw terminals send LF for Ctrl+J and CR for the Return key.
-    if (tui.inTalk && text === '\n') { void tui.key({ name: 'scrolldown' }); return; }
+    if (tui.inConversation && text === '\n') { void tui.key({ name: 'scrolldown' }); return; }
     if (key.ctrl && (key.name === 'j' || key.name === 'k')) { void tui.key({ name: key.name === 'j' ? 'scrolldown' : 'scrollup' }); return; }
     if (key.ctrl || (key.meta && key.name !== 'escape')) return;
     const name = key.name === 'return' ? 'enter' : key.name ?? '';

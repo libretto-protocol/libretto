@@ -7,7 +7,7 @@
  *
  * Each node is drawn by its kind, and a named part by its name: a value as text, a group as a `dl`, a list as a
  * `ul`, an action as a button (a form where it takes input, its fields from the input's schema), a link as an `a`,
- * and `talk`, `approval`, `field` and `image` as spec section 7 says them. Every element says what it draws in
+ * and `conversation`, `approval`, `field` and `image` as spec section 7 says them. Every element says what it draws in
  * `data-kind`, for a stylesheet. An action's `off` is shown, its button disabled; a refusal's sentence and `issues` are
  * shown beside it until the action is taken.
  *
@@ -196,7 +196,7 @@ const notes = (node: JsonGroup, at: At): Array<HTMLElement | undefined> => [
 ];
 
 /**
- * The web presenter: a renderer for each kind (`value`, `group`, `list`, `action`, `link`) and named part (`talk`,
+ * The web presenter: a renderer for each kind (`value`, `group`, `list`, `action`, `link`) and named part (`conversation`,
  * `approval`, `field`, `image`, `sidebar`, …). Give it to `present` or `mount`, or spread it and put your own renderer in
  * place of one: `{...webPresenter, approval: myApproval}`.
  */
@@ -221,14 +221,14 @@ export const webPresenter: Presenter = {
       }
       if (conversation?.key === key) {
         const item = conversation.item;
-        if (item) list.append(h('div', { 'data-key': pathText([key, item.id]), 'data-member': 'talk' },
+        if (item) list.append(h('div', { 'data-key': pathText([key, item.id]), 'data-member': 'conversation' },
           h('dd', {}, at.draw(item.node, [key, item.id], item.id))));
         continue;
       }
       const kind = kindOf(child);
       const part = partName(child);
       // A member is labelled by its own title, or its key; a link's title is what it shows, so its key labels it.
-      const labelled = kind !== 'action' && part !== 'field' && part !== 'talk' && (part !== 'link' || (isObject(child) && typeof child.title === 'string'));
+      const labelled = kind !== 'action' && part !== 'field' && part !== 'conversation' && (part !== 'link' || (isObject(child) && typeof child.title === 'string'));
       const said: Words = part === 'link' ? {} : wordsOf(child);
       const label = labelled ? h('dt', said.description === undefined ? {} : { title: said.description }, said.title ?? key) : undefined;
       list.append(h('div', { 'data-key': key, 'data-member': part ?? kind }, label, h('dd', {}, at.draw(child, key, key))));
@@ -281,7 +281,7 @@ export const webPresenter: Presenter = {
     const action = node as JsonGroup;
     const path = pathText(at.path);
     const parent = at.path.at(-1) === '$say' ? nodeAt(at.tree, at.path.slice(0, -1)) : undefined;
-    const composer = isObject(parent) && parent.$ === 'talk';
+    const composer = isObject(parent) && parent.$ === 'conversation';
     const label = labelOf(action, composer ? 'Send' : at.key);
     const off = typeof action.off === 'string' || !at.acts || at.pending(at.path);
     const common = { 'data-act': path, 'data-effect': typeof action.effect === 'string' ? action.effect : undefined, title: typeof action.description === 'string' ? action.description : undefined };
@@ -336,12 +336,12 @@ export const webPresenter: Presenter = {
     return region;
   },
 
-  talk: (node, at) => {
-    const talk = node as JsonGroup;
-    const section = h('section', kindAttribute('talk'));
-    section.append(h('h3', {}, typeof talk.title === 'string' ? talk.title : linkLabel(at.key ?? 'talk')));
+  conversation: (node, at) => {
+    const conversation = node as JsonGroup;
+    const section = h('section', kindAttribute('conversation'));
+    section.append(h('h3', {}, typeof conversation.title === 'string' ? conversation.title : linkLabel(at.key ?? 'conversation')));
     const lines = h('ol', kindAttribute('lines'));
-    for (const line of isList(talk.lines) ? talk.lines : []) {
+    for (const line of isList(conversation.lines) ? conversation.lines : []) {
       if (!isObject(line)) continue;
       const status = typeof line.status === 'string' ? line.status : 'said';
       lines.append(h('li', {
@@ -355,21 +355,21 @@ export const webPresenter: Presenter = {
     }
     if (lines.childElementCount === 0) section.append(h('p', kindAttribute('empty'), 'Nothing has been said yet.'));
     section.append(lines);
-    if (typeof talk.error === 'string') section.append(h('p', kindAttribute('error'), talk.error));
-    if (talk.open === false) section.append(h('p', kindAttribute('ended'), 'The talk has ended.'));
+    if (typeof conversation.error === 'string') section.append(h('p', kindAttribute('error'), conversation.error));
+    if (conversation.open === false) section.append(h('p', kindAttribute('ended'), 'The conversation has ended.'));
     // Its approvals are named in its own list by their `id`; its `say` is its own member, named with `$` (spec 3.8).
-    if (isList(talk.approvals)) {
+    if (isList(conversation.approvals)) {
       const approvals = h('div', kindAttribute('approvals'));
-      talk.approvals.forEach((approval, index) => {
+      conversation.approvals.forEach((approval, index) => {
         const step = isObject(approval) && typeof approval.id === 'string' ? approval.id : index;
         approvals.append(h('div', { 'data-key': String(step) }, at.draw(approval, ['$approvals', step], String(step))));
       });
       section.append(approvals);
     }
-    const say = get(talk, 'say');
+    const say = get(conversation, 'say');
     if (say !== undefined) section.append(at.draw(say, '$say', 'say'));
-    const rest = keysOf(talk).filter(key => !['id', 'title', 'description', 'lines', 'open', 'say', 'approvals', 'error', 'multiline'].includes(key));
-    for (const key of rest) section.append(h('div', { 'data-key': key }, h('span', {}, wordsOf(get(talk, key)).title ?? key), at.draw(get(talk, key) as Json, key, key)));
+    const rest = keysOf(conversation).filter(key => !['id', 'title', 'description', 'lines', 'open', 'say', 'approvals', 'error', 'multiline'].includes(key));
+    for (const key of rest) section.append(h('div', { 'data-key': key }, h('span', {}, wordsOf(get(conversation, key)).title ?? key), at.draw(get(conversation, key) as Json, key, key)));
     return section;
   },
 
@@ -463,7 +463,7 @@ export function present(element: HTMLElement, given: JsonGroup, options: Present
   const take = async (path: Path, input?: JsonGroup, form?: HTMLFormElement): Promise<void> => {
     if (options.act === undefined) return;
     const key = pathText(path);
-    const isComposer = form !== undefined && path.at(-1) === '$say' && partName(nodeAt(tree, path.slice(0, -1)) ?? null) === 'talk';
+    const isComposer = form !== undefined && path.at(-1) === '$say' && partName(nodeAt(tree, path.slice(0, -1)) ?? null) === 'conversation';
     pending.add(key);
     redraw();
     try {

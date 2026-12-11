@@ -48,9 +48,9 @@
 [data-kind="scene"] input[type="checkbox"] { width: auto; }
 [data-kind="scene"] :is([data-kind="off"], label > span, [data-kind="empty"]) { color: var(--quiet); }
 [data-kind="empty"] { margin: 0 0 8px; }
-[data-kind="scene"] [data-kind="talk"] form fieldset { display: flex; align-items: end; }
-[data-kind="talk"] form label { flex: 1; }
-[data-kind="talk"] [data-kind="line"] { background: var(--page); border-radius: 6px; padding: 6px 10px; }
+[data-kind="scene"] [data-kind="conversation"] form fieldset { display: flex; align-items: end; }
+[data-kind="conversation"] form label { flex: 1; }
+[data-kind="conversation"] [data-kind="line"] { background: var(--page); border-radius: 6px; padding: 6px 10px; }
 [data-kind="action"] label, [data-kind="field"] { display: inline-flex; flex-direction: column; gap: .15rem; }
 [data-kind="action"] label > span, [data-kind="field"] > span { font-size: .85em; }
 [data-kind="off"], [data-kind="refusal"], [data-kind="issue"], [data-kind="reason"] { display: block; font-size: .85em; }
@@ -114,7 +114,7 @@
   grid-auto-flow: row;
   max-width: 100%;
 }
-[data-kind="talk"] h3 { margin: 0 0 .5rem; }
+[data-kind="conversation"] h3 { margin: 0 0 .5rem; }
 
-[data-kind="talk"] textarea[data-composer] { field-sizing: content; min-height: 2em; max-height: 7em; overflow-y: auto; }
-[data-kind="talk"] [data-kind="text"] { white-space: pre-wrap; }
+[data-kind="conversation"] textarea[data-composer] { field-sizing: content; min-height: 2em; max-height: 7em; overflow-y: auto; }
+[data-kind="conversation"] [data-kind="text"] { white-space: pre-wrap; }

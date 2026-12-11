@@ -22,7 +22,7 @@ type Holds = 'string' | 'boolean' | 'action' | 'node' | 'records' | 'approvals' 
 const WORDS = { title: ['string', false], description: ['string', false] } as const;
 /** Each part's own members: what each holds, and whether the part always has it. */
 const RULES: { readonly [part: string]: { readonly [member: string]: readonly [Holds, boolean] } } = {
-  talk: { id: ['string', false], ...WORDS, lines: ['records', true], open: ['boolean', false], multiline: ['boolean', false], say: ['action', false], approvals: ['approvals', false], error: ['string', false] },
+  conversation: { id: ['string', false], ...WORDS, lines: ['records', true], open: ['boolean', false], multiline: ['boolean', false], say: ['action', false], approvals: ['approvals', false], error: ['string', false] },
   approval: { id: ['string', true], ...WORDS, summary: ['string', true] },
   field: { ...WORDS, value: ['data', true], set: ['action', true] },
   image: { title: ['string', false], description: ['string', true], src: ['string', false] },

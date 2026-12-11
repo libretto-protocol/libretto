@@ -17,7 +17,7 @@ This document defines:
 - a data model (section 3) and its one required encoding, JSON (section 4);
 - versions and differences (section 5);
 - the requests: read, act and check (section 6);
-- the parts that mean the same in every app: a talk, an approval, a field, an image, a link, a sidebar and data (section 7).
+- the parts that mean the same in every app: a conversation, an approval, a field, an image, a link, a sidebar and data (section 7).
 
 It does not define how an app is written, how a face draws a tree, how a seat proves who it is, or how a request travels. A binding defines how a request is written, and so which transports can carry it (section 8).
 
@@ -48,7 +48,7 @@ A tree is made of nodes. A node is one of:
 
 **Every node has one form, whatever it says.** A group with a title is written as a group without one is, but for its title, and so is every other node: a node's words never change its form, and never change a path (3.7, 3.8).
 
-The top of a tree is a group. A scene that is only a talk holds the talk among its members.
+The top of a tree is a group. A scene that is only a conversation holds the conversation among its members.
 
 **State** is every node that is not an action. **Data** is JSON that is not read into nodes: an action's fields, the members that section 7 defines for a named part where it says they hold data, and what a `data` part holds (7.7).
 
@@ -127,7 +127,7 @@ The list is the one the Model Context Protocol allows in the forms a server asks
 
 A named part is a node with a name. **The name says what the part is and adds no way of reading or acting.** Whatever a named part offers is state and actions inside it, so a reader that ignores the name loses nothing it could do.
 
-Section 7 defines seven names: `talk`, `approval`, `field`, `image`, `link`, `sidebar` and `data`. A name defined anywhere else MUST contain a `.` (`example.gauge`). `action`, `value`, `group` and `list` are never a part's name.
+Section 7 defines seven names: `conversation`, `approval`, `field`, `image`, `link`, `sidebar` and `data`. A name defined anywhere else MUST contain a `.` (`example.gauge`). `action`, `value`, `group` and `list` are never a part's name.
 
 A part's members are those that section 7 defines for it, each written as section 7 says, and MAY be the app's own besides. Each of the app's own members is a node, under a key that follows 3.3, as an approval's answers are.
 
@@ -147,8 +147,8 @@ A path names a node, or a field of one, by the steps from the top of the tree do
 - At a list, a number step is a position, the first item being 0. At a list of rows, a string step is the `id` of a row.
 - At a named part, a string step is one of the app's own members' keys.
 - **A string step that starts with `$` names a field the protocol defines**, and the rest of the step is the field's name: at a value `$value`, `$title`, `$description` and `$format`; at a group `$id`, `$title` and `$description`; at a list `$title` and `$description`; at an action one of its fields (3.5); at a named part one of the members section 7 defines for it.
-- A step at a field that holds data is the path's last step, but in a part's members that section 7 defines as a list of records with an `id`, a talk's `lines`, where a string step is a record's `id` and a `$` step one of its members.
-- A step at a member that section 7 says holds nodes, a sidebar's `$value` or a talk's `$approvals`, goes on as at that node or list of nodes.
+- A step at a field that holds data is the path's last step, but in a part's members that section 7 defines as a list of records with an `id`, a conversation's `lines`, where a string step is a record's `id` and a `$` step one of its members.
+- A step at a member that section 7 says holds nodes, a sidebar's `$value` or a conversation's `$approvals`, goes on as at that node or list of nodes.
 
 The empty path names the top. A path names nodes, not JSON members: a group's `members` and a list's `items` are never steps, and nothing in a step is escaped.
 
@@ -308,7 +308,7 @@ A writer is free in how it says a change. It MAY name an item of any list by its
 
 ### 5.4 An example
 
-A talk in which one line is being written, and then two things happen: someone else says a line, and the line being written is finished.
+A conversation in which one line is being written, and then two things happen: someone else says a line, and the line being written is finished.
 
 ```json
 [
@@ -494,7 +494,7 @@ Rules:
 
 ### 6.6 A read of one part
 
-A scene may be larger than a reader can take. A model's host caps what one answer may hold, and a long talk read whole passes it. So a read MAY ask for less than the scene, with two members.
+A scene may be larger than a reader can take. A model's host caps what one answer may hold, and a long conversation read whole passes it. So a read MAY ask for less than the scene, with two members.
 
 | Member | |
 | --- | --- |
@@ -513,7 +513,7 @@ The answer says beside the tree what was left out:
 ```json
 {
   "version": "v31",
-  "tree": { "$": "group", "members": { "desk": { "$": "talk", "lines": [ … ], "say": { "$": "action", … } } } },
+  "tree": { "$": "group", "members": { "desk": { "$": "conversation", "lines": [ … ], "say": { "$": "action", … } } } },
   "part": ["desk"],
   "cut": [{ "path": ["desk", "$lines"], "count": 240 }]
 }
@@ -602,7 +602,7 @@ addresses in links. A listed scene may still be absent or refused to the seat.
 Rules:
 
 - **The shape is the same for every seat.** It says what could exist, never what a seat may do: a server refuses what a seat may not do whatever the shape showed. So an app keeps out of a shape what is not for all to know.
-- Every tree a server gives at a scene's address fits that scene's shape, where it has one, but for what the shape could not know ahead: inside a named part or a row, a tree MAY hold members and actions the shape does not show, such as a talk's `say` that comes when the talk opens, or the actions of rows in a list that was empty when the shape was made. A template's shape applies across its concrete addresses.
+- Every tree a server gives at a scene's address fits that scene's shape, where it has one, but for what the shape could not know ahead: inside a named part or a row, a tree MAY hold members and actions the shape does not show, such as a conversation's `say` that comes when the conversation opens, or the actions of rows in a list that was empty when the shape was made. A template's shape applies across its concrete addresses.
 - **A shape MAY grow.** A server MAY add to it what it has since seen, and a reader that finds an action in a tree that the shape does not list takes it by its path as any other. Nothing a shape listed is taken out of it.
 - A reader uses the shape to know a scene before reading it: to make a typed client, an API's document, or a list of tools.
 
@@ -610,21 +610,21 @@ Rules:
 
 Each is written with the members below, in the order of its table, which puts `id`, `title` and `description` first where it has them, and then the app's own members in the app's order (4.1). A path names each of its members with `$` in front of its name (3.8). Where a member is said to hold a node or nodes, it holds them as section 4 writes them; every other member holds data. A named part MAY hold other members, the app's own, each a node (3.6).
 
-### 7.1 `talk`
+### 7.1 `conversation`
 
-A conversation: lines said, and the actions by which a seat takes part.
+Lines said, and the actions by which a seat takes part.
 
 | Member | |
 | --- | --- |
-| `id` | Optional. The talk's own, where a scene holds several or puts another in its place: a face keeps what a person was typing for the talk with that `id`, and starts afresh for another. |
-| `title` | Optional. The talk's words as a face shows them, as a heading: "Desk", or a thread's subject. |
-| `description` | Optional. What the talk is for, as one sentence in the app's words. |
+| `id` | Optional. The conversation's own, where a scene holds several or puts another in its place: a face keeps what a person was typing for the conversation with that `id`, and starts afresh for another. |
+| `title` | Optional. The conversation's words as a face shows them, as a heading: "Desk", or a thread's subject. |
+| `description` | Optional. What the conversation is for, as one sentence in the app's words. |
 | `lines` | A list of lines (below), each with its `id`: data, a step at it naming a line by its `id`. Always there. |
-| `open` | `false` once the talk has ended: no line can be said in it and none is coming. Absent or `true` otherwise. |
+| `open` | `false` once the conversation has ended: no line can be said in it and none is coming. Absent or `true` otherwise. |
 | `multiline` | Optional boolean. When true, Enter starts a paragraph and a Send control submits the composer. Ordinary chat sends on Enter. |
 | `say` | An action, a node, that says a line. Its `input` requires a string named `line` and MAY declare additional arguments. Absent where this seat cannot speak here at all. |
 | `approvals` | A list of `approval` parts waiting for this seat's answer, each a node. |
-| `error` | Why the talk has stopped, as a sentence, where it stopped on a failure that left no line. Absent otherwise. |
+| `error` | Why the conversation has stopped, as a sentence, where it stopped on a failure that left no line. Absent otherwise. |
 
 A line:
 
@@ -645,10 +645,10 @@ Rules:
 - A line keeps one `id` from its first word to its end.
 - A line's `status` changes at most once, from `writing` to one of the other three. `said`: it was finished. `failed`: it could not be finished. `cut`: it was stopped on purpose. A `failed` or `cut` line keeps the words it had. Once its `status` is no longer `writing`, a line's `text` does not change.
 - The list's order is the order to read the lines in. A line may be put in front of one that is still being written (5.4).
-- **`open` and `say` say different things.** `say` with `off` is "not now", for example not this seat's turn. `open` being `false` is "never again". A seat that waits for its turn stops waiting when the talk is no longer open.
-- A talk says nothing of its own about being busy. Whether more is coming is said for the scene (6.4), and a line that is `writing` shows it.
-- A talk promises nothing about how long a line stays. A server takes a line out with `remove` (5.2).
-- A talk MAY say whose turn it is, and who is next, as members of its own. Version 0 gives them no fixed form.
+- **`open` and `say` say different things.** `say` with `off` is "not now", for example not this seat's turn. `open` being `false` is "never again". A seat that waits for its turn stops waiting when the conversation is no longer open.
+- A conversation says nothing of its own about being busy. Whether more is coming is said for the scene (6.4), and a line that is `writing` shows it.
+- A conversation promises nothing about how long a line stays. A server takes a line out with `remove` (5.2).
+- A conversation MAY say whose turn it is, and who is next, as members of its own. Version 0 gives them no fixed form.
 
 A seat that wants only finished lines waits for `said`. One that reacts sooner, to show the words as they come, can.
 
@@ -709,7 +709,7 @@ A region that keeps its content in view while the rest of the scene scrolls.
 | `current` | Optional string. The ID of the current row in `value`. A face marks the matching row, independently of keyboard focus. With no match or no current ID, it marks none. Selection leaves the row’s actions and links available according to their usual rules. |
 
 A face that draws regions lays out a list of sidebar items in order, across a top or bottom bar or down a left or right sidebar. Default presenters center the sidebar content horizontally within its region.
-A single node, such as a talk, occupies the region itself. Paths into the content pass through `$value` (3.8).
+A single node, such as a conversation, occupies the region itself. Paths into the content pass through `$value` (3.8).
 
 When a group has several sidebars, the face places them in group order, each in the space left by the preceding sidebars.
 For example, a mail scene can give the folder sidebar first, the thread sidebar second and the conversation third.
@@ -718,7 +718,7 @@ For example, a mail scene can give the folder sidebar first, the thread sidebar 
 { "$": "group", "members": {
   "folders": { "$": "sidebar", "value": { "$": "list", "items": [{ "$": "link", "title": "Inbox", "to": "/inbox" }] } },
   "threads": { "$": "sidebar", "beside": true, "narrow": true, "value": { "$": "list", "items": [{ "$": "link", "title": "Friday rehearsal", "to": "/threads/1" }] } },
-  "conversation": { "$": "talk", "lines": [] }
+  "conversation": { "$": "conversation", "lines": [] }
 } }
 ```
 

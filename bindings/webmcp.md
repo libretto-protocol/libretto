@@ -42,7 +42,7 @@ WebMCP's hints differ from the Model Context Protocol's. The draft names four: `
 
 | | Hints |
 | --- | --- |
-| `read`, `open` | `readOnlyHint`, and `untrustedContentHint`: a scene holds what other people wrote in it, a talk's lines above all, and an agent is told that it is not the page's own word. |
+| `read`, `open` | `readOnlyHint`, and `untrustedContentHint`: a scene holds what other people wrote in it, a conversation's lines above all, and an agent is told that it is not the page's own word. |
 | an action whose `effect` is `read` | `readOnlyHint`, and `untrustedContentHint` |
 | an action whose `effect` is `destroy` | `consequentialHint`, and `untrustedContentHint` |
 | any other action | `untrustedContentHint` |
