@@ -295,7 +295,7 @@ export const webPresenter: Presenter = {
       const issue = issueOf(at, at.path, name);
       fields.append(h('label', { 'data-key': name },
         h('span', {}, typeof schema.title === 'string' ? schema.title : name),
-        composer && name === 'line' && schema.type === 'string'
+        composer && name === 'text' && schema.type === 'string'
           ? h('textarea', { name, required, rows: '1', 'data-composer': parent.multiline === true ? 'multiline' : 'chat' }, typeof schema.default === 'string' ? schema.default : '')
           : controlOf(name, schema, required),
         issue === undefined ? undefined : h('small', kindAttribute('issue'), issue)));
@@ -340,21 +340,21 @@ export const webPresenter: Presenter = {
     const conversation = node as JsonGroup;
     const section = h('section', kindAttribute('conversation'));
     section.append(h('h3', {}, typeof conversation.title === 'string' ? conversation.title : linkLabel(at.key ?? 'conversation')));
-    const lines = h('ol', kindAttribute('lines'));
-    for (const line of isList(conversation.lines) ? conversation.lines : []) {
-      if (!isObject(line)) continue;
-      const status = typeof line.status === 'string' ? line.status : 'said';
-      lines.append(h('li', {
-        'data-key': typeof line.id === 'string' ? line.id : undefined,
-        'data-kind': 'line', 'data-status': status, 'data-own': line.own === true, 'data-ai': line.ai === true,
+    const messages = h('ol', kindAttribute('messages'));
+    for (const message of isList(conversation.messages) ? conversation.messages : []) {
+      if (!isObject(message)) continue;
+      const status = typeof message.status === 'string' ? message.status : 'said';
+      messages.append(h('li', {
+        'data-key': typeof message.id === 'string' ? message.id : undefined,
+        'data-kind': 'message', 'data-status': status, 'data-own': message.own === true, 'data-ai': message.ai === true,
       },
-      typeof line.speaker === 'string' ? h('span', kindAttribute('speaker'), line.speaker) : undefined,
-      typeof line.only === 'string' ? h('small', kindAttribute('only'), line.only) : undefined,
-      h('span', kindAttribute('text'), typeof line.text === 'string' ? line.text : ''),
-      typeof line.reason === 'string' ? h('small', kindAttribute('reason'), line.reason) : undefined));
+      typeof message.speaker === 'string' ? h('span', kindAttribute('speaker'), message.speaker) : undefined,
+      typeof message.only === 'string' ? h('small', kindAttribute('only'), message.only) : undefined,
+      h('span', kindAttribute('text'), typeof message.text === 'string' ? message.text : ''),
+      typeof message.reason === 'string' ? h('small', kindAttribute('reason'), message.reason) : undefined));
     }
-    if (lines.childElementCount === 0) section.append(h('p', kindAttribute('empty'), 'Nothing has been said yet.'));
-    section.append(lines);
+    if (messages.childElementCount === 0) section.append(h('p', kindAttribute('empty'), 'Nothing has been said yet.'));
+    section.append(messages);
     if (typeof conversation.error === 'string') section.append(h('p', kindAttribute('error'), conversation.error));
     if (conversation.open === false) section.append(h('p', kindAttribute('ended'), 'The conversation has ended.'));
     // Its approvals are named in its own list by their `id`; its `say` is its own member, named with `$` (spec 3.8).
@@ -368,7 +368,7 @@ export const webPresenter: Presenter = {
     }
     const say = get(conversation, 'say');
     if (say !== undefined) section.append(at.draw(say, '$say', 'say'));
-    const rest = keysOf(conversation).filter(key => !['id', 'title', 'description', 'lines', 'open', 'say', 'approvals', 'error', 'multiline'].includes(key));
+    const rest = keysOf(conversation).filter(key => !['id', 'title', 'description', 'messages', 'open', 'say', 'approvals', 'error', 'multiline'].includes(key));
     for (const key of rest) section.append(h('div', { 'data-key': key }, h('span', {}, wordsOf(get(conversation, key)).title ?? key), at.draw(get(conversation, key) as Json, key, key)));
     return section;
   },

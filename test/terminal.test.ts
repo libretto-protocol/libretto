@@ -83,31 +83,31 @@ test('what changed is each section whose text changed, the commands only where t
   assert.doesNotMatch(text, /not now/);
 });
 
-test('a conversation shows its said lines by who said them, and leaves out a line still being written', () => {
+test('a conversation shows its said messages by who said them, and leaves out a message still being written', () => {
   const desk: JsonGroup = {
     $: 'conversation',
-    lines: [
-      { id: 'l1', speaker: 'A. Reader', text: 'When does it ship?', status: 'said', own: true },
-      { id: 'l2', speaker: 'Desk', text: 'Tomorrow.', status: 'said', ai: true },
-      { id: 'l3', speaker: 'Desk', text: 'It was', status: 'failed', reason: 'The model stopped.', ai: true },
-      { id: 'l4', speaker: 'Host', text: 'Just you', status: 'said', only: 'A. Reader' },
-      { id: 'l5', text: 'The shop closes soon.', status: 'said' },
-      { id: 'l6', speaker: 'Desk', text: 'Half a', status: 'writing' },
+    messages: [
+      { id: 'm1', speaker: 'A. Reader', text: 'When does it ship?', status: 'said', own: true },
+      { id: 'm2', speaker: 'Desk', text: 'Tomorrow.', status: 'said', ai: true },
+      { id: 'm3', speaker: 'Desk', text: 'It was', status: 'failed', reason: 'The model stopped.', ai: true },
+      { id: 'm4', speaker: 'Host', text: 'Just you', status: 'said', only: 'A. Reader' },
+      { id: 'm5', text: 'The shop closes soon.', status: 'said' },
+      { id: 'm6', speaker: 'Desk', text: 'Half a', status: 'writing' },
     ] as Json[],
-    say: { $: 'action', description: 'Says a line.', off: 'The desk is answering.' },
+    say: { $: 'action', description: 'Says a message.', off: 'The desk is answering.' },
   };
   assert.deepEqual(conversationLines(desk), [
-    { id: 'l1', text: 'You> When does it ship?' },
-    { id: 'l2', text: 'Desk [AI]> Tomorrow.' },
-    { id: 'l3', text: 'Desk [AI]> It was (it failed: The model stopped.)' },
-    { id: 'l4', text: 'Host> (to A. Reader) Just you' },
-    { id: 'l5', text: 'Notice> The shop closes soon.' },
+    { id: 'm1', text: 'You> When does it ship?' },
+    { id: 'm2', text: 'Desk [AI]> Tomorrow.' },
+    { id: 'm3', text: 'Desk [AI]> It was (it failed: The model stopped.)' },
+    { id: 'm4', text: 'Host> (to A. Reader) Just you' },
+    { id: 'm5', text: 'Notice> The shop closes soon.' },
   ]);
   const text = conversationText('desk', desk);
   assert.match(text, /^desk \(a conversation\)\n/);
   assert.match(text, /You cannot speak now: The desk is answering\. :back goes back\.$/);
   assert.doesNotMatch(text, /Half a/);
-  assert.match(conversationText('desk', { $: 'conversation', lines: [], open: false }), /Nothing has been said yet\.\n\nThe conversation has ended\./);
+  assert.match(conversationText('desk', { $: 'conversation', messages: [], open: false }), /Nothing has been said yet\.\n\nThe conversation has ended\./);
 });
 
 test('a question for the person is asked as lines read by its schema, and is answered, turned down or set aside', async () => {

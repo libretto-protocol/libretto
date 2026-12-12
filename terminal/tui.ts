@@ -85,19 +85,19 @@ export const tuiPresenter: TuiPresenter = {
       // Its approvals by their `id`, then the app's own members; its `say` is the composer (spec 7.1, 3.8).
       if (isList(node.approvals)) at.visit(extras, node.approvals, [...path, '$approvals'], 'approvals', 0);
       for (const key of keysOf(node)) {
-        if (!['id', 'title', 'description', 'lines', 'open', 'say', 'approvals', 'error', 'multiline'].includes(key)) at.visit(extras, get(node, key)!, [...path, key], key, 0);
+        if (!['id', 'title', 'description', 'messages', 'open', 'say', 'approvals', 'error', 'multiline'].includes(key)) at.visit(extras, get(node, key)!, [...path, key], key, 0);
       }
       const composer: Control = { path: [...path, '$say'], node: isObject(node.say) ? node.say : {}, label: 'Message', indent: '', fields: [] };
       const pane = at.paneFor(path);
       if (isObject(node.say)) {
         const fields = at.fieldsFor(node.say, composer.path);
-        const body = fields.find(field => field.name === 'line');
+        const body = fields.find(field => field.name === 'text');
         if (body && pane.body !== body) {
           pane.body = body;
           pane.draft = body.text;
           pane.cursor = Array.from(body.text).length;
         }
-        if (node.multiline === true || fields.some(field => field.name !== 'line')) {
+        if (node.multiline === true || fields.some(field => field.name !== 'text')) {
           const label = typeof node.say.title === 'string' ? node.say.title : 'Send';
           extras.push({ text: '[ ' + label + ' ]', control: { ...composer, label, fields: fields.filter(field => field !== body) } });
         }
@@ -518,7 +518,7 @@ export class Tui<Context> {
       if (index >= 0 && this.selected && id(this.selected) === id(control)) {
         const field = control.fields[index]!;
         const conversation = this.active;
-        if (conversation && field.name === 'line') {
+        if (conversation && field.name === 'text') {
           this.selected = conversation.composer;
           this.column = -1;
         } else if (conversation && id(conversation.composer) === id(control)) {

@@ -4,7 +4,7 @@ import { action, conversation, type App, type AppMap, type JsonGroup, type Mappe
 const ADD: MappedAction = { title: 'Add', description: 'Adds an item.', input: { type: 'object', properties: { name: { type: 'string', minLength: 1 } }, required: ['name'] }, output: { type: 'object', properties: { id: { type: 'string' } } } };
 const REMOVE: MappedAction = { description: 'Removes it.', effect: 'destroy' };
 const RENAME: MappedAction = { description: 'Renames it.', input: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] } };
-const SAY: MappedAction = { description: 'Says a line.', input: { type: 'object', properties: { line: { type: 'string' } }, required: ['line'] } };
+const SAY: MappedAction = { description: 'Says a message.', input: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] } };
 
 export const MAP: AppMap = {
   title: 'Items',
@@ -19,8 +19,8 @@ export const MAP: AppMap = {
   },
 };
 
-export function items(): { state: { items: Array<{ id: string; name: string }>; lines: Array<{ id: string; text: string; own?: true; speaker?: string }> }; app: App<string> } {
-  const state = { items: [{ id: 'a', name: 'Apple' }, { id: 'b', name: 'Bread' }], lines: [] as Array<{ id: string; text: string; own?: true; speaker?: string }> };
+export function items(): { state: { items: Array<{ id: string; name: string }>; messages: Array<{ id: string; text: string; own?: true; speaker?: string }> }; app: App<string> } {
+  const state = { items: [{ id: 'a', name: 'Apple' }, { id: 'b', name: 'Bread' }], messages: [] as Array<{ id: string; text: string; own?: true; speaker?: string }> };
   let next = 1;
   const app: App<string> = address => {
     if (address === '/') return { moved: '/items' };
@@ -36,10 +36,10 @@ export function items(): { state: { items: Array<{ id: string; name: string }>; 
           close: action({ description: 'Closes the list.', off: 'The list is open for good.' }, () => {}),
           open: action({ description: 'Opens a new list.' }, (): Outcome => ({ moved: '/items/new' })),
           desk: conversation({
-            lines: state.lines.map(line => ({ id: line.id, text: line.text, status: 'said', ...(line.own ? { own: true } : {}), ...(line.speaker === undefined ? {} : { speaker: line.speaker }) })),
+            messages: state.messages.map(message => ({ id: message.id, text: message.text, status: 'said', ...(message.own ? { own: true } : {}), ...(message.speaker === undefined ? {} : { speaker: message.speaker }) })),
             say: action(SAY, (input: JsonGroup) => {
-              state.lines.push({ id: `l${state.lines.length + 1}`, text: input.line as string, own: true });
-              state.lines.push({ id: `l${state.lines.length + 1}`, text: 'Noted.', speaker: 'Desk' });
+              state.messages.push({ id: `m${state.messages.length + 1}`, text: input.text as string, own: true });
+              state.messages.push({ id: `m${state.messages.length + 1}`, text: 'Noted.', speaker: 'Desk' });
             }),
           }),
         },

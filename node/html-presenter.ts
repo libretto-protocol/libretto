@@ -122,7 +122,7 @@ export function htmlPage(address: string, scene: Whole, href: (address: string) 
       return Object.hasOwn(saved, name) ? saved[name] : undefined;
     }
     const controls = args.map(({ name, schema, required }) => '<label><span>' + escapeHTML(stringOf(schema.title) ?? name) + '</span>' +
-      control(name, schema, required, initial(name, schema), feedback?.fields, composer && parent.multiline === true && name === 'line') +
+      control(name, schema, required, initial(name, schema), feedback?.fields, composer && parent.multiline === true && name === 'text') +
       note('issue', stringOf(feedback?.refusal.issues && Object.hasOwn(feedback.refusal.issues, name) ? feedback.refusal.issues[name] : undefined)) + '</label>').join('');
     return '<form method="post"' + attr('action', href(address)) + ' data-kind="action"' + attr('title', stringOf(action.description)) + '>' +
       '<input type="hidden" name="action"' + attr('value', named) + '><input type="hidden" name="at"' + attr('value', scene.version) + '>' +
@@ -240,16 +240,16 @@ export const htmlPresenter: HTMLPresenter = {
 
   conversation: (node, at) => {
     const conversation = node as JsonGroup;
-    const lines = isList(conversation.lines) ? conversation.lines.filter(isObject) : [];
-    return '<section data-kind="conversation"><h3>' + escapeHTML(stringOf(conversation.title) ?? linkLabel(at.key)) + '</h3>' + (lines.length ? '' : '<p data-kind="empty">Nothing has been said yet.</p>') +
-      '<ol data-kind="lines">' + lines.map(line => '<li data-kind="line"' + attr('data-status', stringOf(line.status)) + (line.own ? ' data-own' : '') +
-        '><span data-kind="speaker">' + escapeHTML(stringOf(line.speaker) ?? '') + '</span>' + note('only', stringOf(line.only)) +
-        '<span data-kind="text">' + escapeHTML(stringOf(line.text) ?? '') + '</span>' + note('reason', stringOf(line.reason)) + '</li>').join('') +
+    const messages = isList(conversation.messages) ? conversation.messages.filter(isObject) : [];
+    return '<section data-kind="conversation"><h3>' + escapeHTML(stringOf(conversation.title) ?? linkLabel(at.key)) + '</h3>' + (messages.length ? '' : '<p data-kind="empty">Nothing has been said yet.</p>') +
+      '<ol data-kind="messages">' + messages.map(message => '<li data-kind="message"' + attr('data-status', stringOf(message.status)) + (message.own ? ' data-own' : '') +
+        '><span data-kind="speaker">' + escapeHTML(stringOf(message.speaker) ?? '') + '</span>' + note('only', stringOf(message.only)) +
+        '<span data-kind="text">' + escapeHTML(stringOf(message.text) ?? '') + '</span>' + note('reason', stringOf(message.reason)) + '</li>').join('') +
       '</ol>' + note('error', stringOf(conversation.error)) + (conversation.open === false ? note('ended', 'The conversation has ended.') : '') +
       // Its approvals by their `id`, its own `say` named with `$`, then the app's own members (spec 3.8).
       (isList(conversation.approvals) ? conversation.approvals.map((approval, i) => at.draw(approval, [...at.path, '$approvals', isObject(approval) && typeof approval.id === 'string' ? approval.id : i])).join('') : '') +
       (conversation.say === undefined ? '' : at.draw(conversation.say, [...at.path, '$say'], 'say')) +
-      keysOf(conversation).filter(k => !['id', 'title', 'description', 'lines', 'open', 'error', 'multiline', 'say', 'approvals'].includes(k)).map(k => at.draw(get(conversation, k)!, [...at.path, k])).join('') + '</section>';
+      keysOf(conversation).filter(k => !['id', 'title', 'description', 'messages', 'open', 'error', 'multiline', 'say', 'approvals'].includes(k)).map(k => at.draw(get(conversation, k)!, [...at.path, k])).join('') + '</section>';
   },
 
   group: (node, at) => {

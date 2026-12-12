@@ -27,7 +27,7 @@ test('each way a tree does not fit is said in one sentence that names the path',
     [{ go: { $: 'action', input: { type: 'string' } } }, /^At \["go","input"\]: .* its `type` must be "object"\./],
     [{ go: { $: 'action', title: 5 } }, /^At \["go","title"\]: An action's `title` is a string\./],
     [{ go: { $: 'action', off: '' } }, /^At \["go","off"\]: An action's `off` is a sentence, never an empty string\./],
-    [{ $: 'conversation', lines: [] }, /^At the top: The top of a tree must be a group\./],
+    [{ $: 'conversation', messages: [] }, /^At the top: The top of a tree must be a group\./],
   ];
   for (const [tree, sentence] of rows) {
     const failures = check(tree);

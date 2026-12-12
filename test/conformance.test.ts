@@ -10,7 +10,7 @@ test('the suite finds nothing in the library\'s own server, through text, with a
     acts: [
       { address: '/orders/42', path: ['add'], input: { name: 'Strainer', quantity: 2 } },
       { address: '/orders/42', path: ['items', 'b7', 'remove'] },
-      { address: '/orders/42', path: ['desk', 'say'], input: { line: 'When does it ship?' } },
+      { address: '/orders/42', path: ['desk', 'say'], input: { text: 'When does it ship?' } },
       { address: '/orders', path: ['start'] },
     ],
   }), []);

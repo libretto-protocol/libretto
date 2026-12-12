@@ -31,6 +31,7 @@ Nor does it say who may fill a seat, who pays for a model that fills one, or whi
 - **Scene:** what the server shows one seat at one address.
 - **Tree:** a scene's state and actions at one moment (section 3).
 - **Version:** an opaque string that names one state of a scene as one seat sees it (section 5).
+- **Message:** one entry of a conversation: words said in it, by whom, and whether they are still being written, were finished, failed or were cut (7.1). A binding of messages (section 8) means by the word what it carries, a request or an answer, and never an entry of a conversation.
 
 ## 3. The data model
 
@@ -147,7 +148,7 @@ A path names a node, or a field of one, by the steps from the top of the tree do
 - At a list, a number step is a position, the first item being 0. At a list of rows, a string step is the `id` of a row.
 - At a named part, a string step is one of the app's own members' keys.
 - **A string step that starts with `$` names a field the protocol defines**, and the rest of the step is the field's name: at a value `$value`, `$title`, `$description` and `$format`; at a group `$id`, `$title` and `$description`; at a list `$title` and `$description`; at an action one of its fields (3.5); at a named part one of the members section 7 defines for it.
-- A step at a field that holds data is the path's last step, but in a part's members that section 7 defines as a list of records with an `id`, a conversation's `lines`, where a string step is a record's `id` and a `$` step one of its members.
+- A step at a field that holds data is the path's last step, but in a part's members that section 7 defines as a list of records with an `id`, a conversation's `messages`, where a string step is a record's `id` and a `$` step one of its members.
 - A step at a member that section 7 says holds nodes, a sidebar's `$value` or a conversation's `$approvals`, goes on as at that node or list of nodes.
 
 The empty path names the top. A path names nodes, not JSON members: a group's `members` and a list's `items` are never steps, and nothing in a step is escaped.
@@ -157,7 +158,7 @@ The empty path names the top. A path names nodes, not JSON members: a group's `m
 ["items", "b7", "remove"]
 ["order", "total", "$value"]
 ["desk", "$say"]
-["desk", "$lines", "l9", "$text"]
+["desk", "$messages", "m9", "$text"]
 ```
 
 A number step may be used at any list, a list of rows included. A string step may be used at a list only where it is a list of rows.
@@ -284,7 +285,7 @@ A node in a `set` or an `insert` is written as section 4 says. A `set` at a fiel
 
 **`insert`.** `P` names a list, or a part's member that section 7 defines as a list. The nodes go in, in the order given, in front of `before` or at the end. Items are added to a list with this, never with `set`.
 
-**`append`.** `P` names a field that holds a string: a value's `$value`, or a part's member such as a line's `$text`. The text is itself a string by section 3.1, so a writer that cuts a growing text never cuts through a surrogate pair. A string changes any other way by `set`.
+**`append`.** `P` names a field that holds a string: a value's `$value`, or a part's member such as a message's `$text`. The text is itself a string by section 3.1, so a writer that cuts a growing text never cuts through a surrogate pair. A string changes any other way by `set`.
 
 **`move`.** `P` names a key of a group, or a row or a position of a list.
 
@@ -308,17 +309,17 @@ A writer is free in how it says a change. It MAY name an item of any list by its
 
 ### 5.4 An example
 
-A conversation in which one line is being written, and then two things happen: someone else says a line, and the line being written is finished.
+A conversation in which one message is being written, and then two things happen: someone else says a message, and the message being written is finished.
 
 ```json
 [
   {
-    "path": ["debate", "$lines"],
-    "insert": [{ "id": "l3", "speaker": "Host", "text": "One minute left.", "status": "said" }],
-    "before": "l2"
+    "path": ["debate", "$messages"],
+    "insert": [{ "id": "m3", "speaker": "Host", "text": "One minute left.", "status": "said" }],
+    "before": "m2"
   },
-  { "path": ["debate", "$lines", "l2", "$text"], "append": " places." },
-  { "path": ["debate", "$lines", "l2", "$status"], "set": "said" },
+  { "path": ["debate", "$messages", "m2", "$text"], "append": " places." },
+  { "path": ["debate", "$messages", "m2", "$status"], "set": "said" },
   { "path": ["debate", "$say", "$off"], "remove": true }
 ]
 ```
@@ -513,9 +514,9 @@ The answer says beside the tree what was left out:
 ```json
 {
   "version": "v31",
-  "tree": { "$": "group", "members": { "desk": { "$": "conversation", "lines": [ … ], "say": { "$": "action", … } } } },
+  "tree": { "$": "group", "members": { "desk": { "$": "conversation", "messages": [ … ], "say": { "$": "action", … } } } },
   "part": ["desk"],
-  "cut": [{ "path": ["desk", "$lines"], "count": 240 }]
+  "cut": [{ "path": ["desk", "$messages"], "count": 240 }]
 }
 ```
 
@@ -612,45 +613,45 @@ Each is written with the members below, in the order of its table, which puts `i
 
 ### 7.1 `conversation`
 
-Lines said, and the actions by which a seat takes part.
+Messages said, and the actions by which a seat takes part.
 
 | Member | |
 | --- | --- |
 | `id` | Optional. The conversation's own, where a scene holds several or puts another in its place: a face keeps what a person was typing for the conversation with that `id`, and starts afresh for another. |
 | `title` | Optional. The conversation's words as a face shows them, as a heading: "Desk", or a thread's subject. |
 | `description` | Optional. What the conversation is for, as one sentence in the app's words. |
-| `lines` | A list of lines (below), each with its `id`: data, a step at it naming a line by its `id`. Always there. |
-| `open` | `false` once the conversation has ended: no line can be said in it and none is coming. Absent or `true` otherwise. |
+| `messages` | A list of messages (below), each with its `id`: data, a step at it naming a message by its `id`. Always there. |
+| `open` | `false` once the conversation has ended: no message can be said in it and none is coming. Absent or `true` otherwise. |
 | `multiline` | Optional boolean. When true, Enter starts a paragraph and a Send control submits the composer. Ordinary chat sends on Enter. |
-| `say` | An action, a node, that says a line. Its `input` requires a string named `line` and MAY declare additional arguments. Absent where this seat cannot speak here at all. |
+| `say` | An action, a node, that says a message. Its `input` requires a string named `text`, the message's words, and MAY declare additional arguments. Absent where this seat cannot speak here at all. |
 | `approvals` | A list of `approval` parts waiting for this seat's answer, each a node. |
-| `error` | Why the conversation has stopped, as a sentence, where it stopped on a failure that left no line. Absent otherwise. |
+| `error` | Why the conversation has stopped, as a sentence, where it stopped on a failure that left no message. Absent otherwise. |
 
-A line:
+A message:
 
 | Member | |
 | --- | --- |
-| `id` | The line's own. |
+| `id` | The message's own. |
 | `text` | Its words. |
 | `status` | `writing`, `said`, `failed` or `cut`. |
-| `speaker` | Who says it, as a name. Absent on a line that no one says, such as an announcement. |
-| `reason` | On a `failed` or `cut` line, why, as a sentence. |
-| `own` | `true` on a line this seat said. |
-| `only` | On a line that is not for everyone, who it is for, in words. A seat that answers such a line knows from this that it was spoken to apart. |
-| `ai` | `true` on a line a model said. |
+| `speaker` | Who says it, as a name. Absent on a message that no one says, such as an announcement. |
+| `reason` | On a `failed` or `cut` message, why, as a sentence. |
+| `own` | `true` on a message this seat said. |
+| `only` | On a message that is not for everyone, who it is for, in words. A seat that answers such a message knows from this that it was spoken to apart. |
+| `ai` | `true` on a message a model said. |
 
 Rules:
 
-- **A reply is a line from its first word.** While it is `writing`, its `text` usually grows, by `append` changes (5.2). A server MAY also set it whole, as when the finished words stand over what was shown while they came.
-- A line keeps one `id` from its first word to its end.
-- A line's `status` changes at most once, from `writing` to one of the other three. `said`: it was finished. `failed`: it could not be finished. `cut`: it was stopped on purpose. A `failed` or `cut` line keeps the words it had. Once its `status` is no longer `writing`, a line's `text` does not change.
-- The list's order is the order to read the lines in. A line may be put in front of one that is still being written (5.4).
+- **A reply is a message from its first word.** While it is `writing`, its `text` usually grows, by `append` changes (5.2). A server MAY also set it whole, as when the finished words stand over what was shown while they came.
+- A message keeps one `id` from its first word to its end.
+- A message's `status` changes at most once, from `writing` to one of the other three. `said`: it was finished. `failed`: it could not be finished. `cut`: it was stopped on purpose. A `failed` or `cut` message keeps the words it had. Once its `status` is no longer `writing`, a message's `text` does not change.
+- The list's order is the order to read the messages in. A message may be put in front of one that is still being written (5.4).
 - **`open` and `say` say different things.** `say` with `off` is "not now", for example not this seat's turn. `open` being `false` is "never again". A seat that waits for its turn stops waiting when the conversation is no longer open.
-- A conversation says nothing of its own about being busy. Whether more is coming is said for the scene (6.4), and a line that is `writing` shows it.
-- A conversation promises nothing about how long a line stays. A server takes a line out with `remove` (5.2).
+- A conversation says nothing of its own about being busy. Whether more is coming is said for the scene (6.4), and a message that is `writing` shows it.
+- A conversation promises nothing about how long a message stays. A server takes a message out with `remove` (5.2).
 - A conversation MAY say whose turn it is, and who is next, as members of its own. Version 0 gives them no fixed form.
 
-A seat that wants only finished lines waits for `said`. One that reacts sooner, to show the words as they come, can.
+A seat that wants only finished messages waits for `said`. One that reacts sooner, to show the words as they come, can.
 
 ### 7.2 `approval`
 
@@ -718,7 +719,7 @@ For example, a mail scene can give the folder sidebar first, the thread sidebar 
 { "$": "group", "members": {
   "folders": { "$": "sidebar", "value": { "$": "list", "items": [{ "$": "link", "title": "Inbox", "to": "/inbox" }] } },
   "threads": { "$": "sidebar", "beside": true, "narrow": true, "value": { "$": "list", "items": [{ "$": "link", "title": "Friday rehearsal", "to": "/threads/1" }] } },
-  "conversation": { "$": "conversation", "lines": [] }
+  "conversation": { "$": "conversation", "messages": [] }
 } }
 ```
 

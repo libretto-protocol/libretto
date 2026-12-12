@@ -250,7 +250,7 @@ export function skeletonOf(tree: BuiltGroup): Map<string, Kind> {
   return found;
 }
 
-/** The paths that hold a path, nearest first: `desk.lines[].own` is held by `desk.lines[]`, `desk.lines` and `desk`. */
+/** The paths that hold a path, nearest first: `desk.messages[].own` is held by `desk.messages[]`, `desk.messages` and `desk`. */
 function holders(key: string): string[] {
   const found: string[] = [];
   let rest = key;

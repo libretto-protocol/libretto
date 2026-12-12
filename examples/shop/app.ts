@@ -18,8 +18,8 @@ const
 
     SAY = {
         type: 'object',
-        properties: {line: {type: 'string', minLength: 1, maxLength: 200}},
-        required: ['line'],
+        properties: {text: {type: 'string', minLength: 1, maxLength: 200}},
+        required: ['text'],
     },
 
     money = cents => (cents / 100).toFixed(2) + ' EUR',
@@ -37,7 +37,7 @@ const
                 {id: 'a1', name: 'Tea, 250 g', quantity: 2},
                 {id: 'b7', name: 'Teapot', quantity: 1},
             ],
-            lines: [],
+            messages: [],
             replying: false,
             next: 1,
         }],
@@ -46,7 +46,7 @@ const
             customer: 8,
             status: 'paid',
             items: [{id: 'a1', name: 'Strainer', quantity: 1}],
-            lines: [],
+            messages: [],
             replying: false,
             next: 1,
         }],
@@ -74,22 +74,22 @@ const
     reply = (order, changed) => {
         const
             words = answerOf(order).split(' '),
-            line = {
-                id: 'l' + order.next++, speaker: 'Desk', ai: true,
+            message = {
+                id: 'm' + order.next++, speaker: 'Desk', ai: true,
                 text: words.shift(), status: 'writing',
             },
             timer = setInterval(() => {
                 if (words.length > 0)
-                    line.text += ' ' + words.shift()
+                    message.text += ' ' + words.shift()
                 else {
-                    line.status = 'said'
+                    message.status = 'said'
                     order.replying = false
                     clearInterval(timer)
                 }
                 void changed()
             }, 300)
 
-        order.lines.push(line)
+        order.messages.push(message)
         order.replying = true
     }
 
@@ -108,20 +108,20 @@ export const
 
             const desk = conversation({
                 title: 'Desk',
-                lines: order.lines.map(line => ({
-                    id: line.id,
-                    speaker: line.speaker,
-                    text: line.text,
-                    status: line.status,
-                    ...(line.by === seat ? {own: true} : {}),
-                    ...(line.ai ? {ai: true} : {}),
+                messages: order.messages.map(message => ({
+                    id: message.id,
+                    speaker: message.speaker,
+                    text: message.text,
+                    status: message.status,
+                    ...(message.by === seat ? {own: true} : {}),
+                    ...(message.ai ? {ai: true} : {}),
                 })),
-                say: action(({line}, {changed}) => {
-                    order.lines.push({
-                        id: 'l' + order.next++,
+                say: action(({text}, {changed}) => {
+                    order.messages.push({
+                        id: 'm' + order.next++,
                         speaker: seat === 'clerk'
                             ? 'Clerk' : customers.get(order.customer),
-                        text: line, status: 'said', by: seat,
+                        text, status: 'said', by: seat,
                     })
                     reply(order, changed)
                 }, {

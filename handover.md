@@ -2,12 +2,18 @@
 
 12 December 2026, tenth handover. The website structure and showcase pass is done; the repository is being cleaned up
 before the next revisions. Read this file first, then `ROADMAP.md`. Earlier handovers are in git
-(`git log -- handover.md`).
+(`git log -- handover.md`). Section 1's note on the branch `messages` is the one thing added since.
 
 ## 1. Start here
 
-- **Where:** `/home/gwn/proj/vili/libretto`, on `main`. Commit there unless a piece of work has a reason for a
+- **Where:** `/home/gwn/proj/libretto/libretto`, on `main`. Commit there unless a piece of work has a reason for a
   branch of its own. Never push.
+- **The branch `messages`** (12 December 2026, decision 50), in the worktree `/home/gwn/proj/libretto/messages`: a
+  conversation's `lines` is `messages` (path step `$messages`) and `say` takes its words as `text`, in the spec, the
+  library, the examples, the site and the tests. It is not merged into `main`: Vili builds against `main` and reads
+  and writes `lines`, so the branch is merged together with Vili's side, at the author's word (section 3). Its first
+  commit also lets the mail example load again (a clash with the builder `conversation`, broken on `main` since
+  `ba7bccf`).
 - **Node 26:** `source ~/.nvm/nvm.sh && nvm use 26`. Dependencies are installed (`pnpm install`).
 - **Checks:** there are six TypeScript projects. `tsconfig.json`, `node/tsconfig.json`, `site/tsconfig.json`,
   `web/tsconfig.json` and `react/tsconfig.json` pass; `test/tsconfig.json` fails, because the tests still use the API
@@ -56,7 +62,7 @@ These come from the author's own instructions, which a fresh agent does not see 
 - **Verify before claiming;** say plainly what was not verified. Stop every server you start, by its process ID; never
   `pkill` a pattern that can match the author's processes or your own shell.
 - **Commit after each piece of work.** Never commit the author's own uncommitted files or experiments.
-- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 49). A decision the author makes that
+- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 50, on the branch `messages`). A decision the author makes that
   reverses or settles one goes there.
 
 ## 3. Vili
@@ -81,6 +87,11 @@ what is on `main` is what Vili builds against.
   `libretto/mcp` and `libretto/stdio` (now `libretto(protocol)` then `app.serve('stdio', 'mcp', {context, asking, …})`),
   and `packages/core/test/seat-session.test.ts` imports `libretto/conformance`, which was deleted. Whether
   conformance comes back is open, with the tests.
+- **What Vili must change when `messages` is merged** (decision 50): a conversation's `lines` is `messages`, a path
+  step `$lines` is `$messages`, and `say`'s argument `line` is `text`. Vili builds conversations with
+  `protocolConversation({lines, …})` in `packages/core/src/seat-scene.ts` and fills the composer's `line` in
+  `packages/ui/src/kit-scene.ts`; the list is in the branch's report,
+  `/home/gwn/proj/vili/coordination/report-libretto-messages.md`.
 - **Talking to Vili:** an earlier session messaged Vili's agent session directly. This session cannot. Where Vili's
   needs matter to a decision, ask the author, who relays. Do not change anything under `../vili`.
 
@@ -212,7 +223,7 @@ fetchHandler(handlers, {context, limit})   // @viliai/libretto/fetch: (Request) 
 - **TUI** (`terminal/tui.ts`, `node/tui.ts`, `libretto <target> engage tui`): action fields sit beside their button. Tab visits each control, arrows or `hjkl` navigate, Enter edits or activates, and `H` opens help. Scenes with sidebars put H Help in the bottom-left corner of the sidebar layout and show status below the address. Each action keeps its values for the session. Destructive actions ask for confirmation. A scene with no watch is followed with held reads; typing survives changes to other parts of the scene. Conversations render in scene order. A conversation at the end of a region fills its remaining rows regardless of focus. Its transcript scrolls above the composer. Tab reaches conversation actions and composer fields directly. Left and Right move along a horizontal bar. Ctrl+T and Ctrl+R cycle panes in either direction, including while editing. Digits select panes outside editing, and Ctrl+digit selects them where the terminal forwards the chord. Esc leaves typing. Scrolling up holds the reading position as replies arrive.
 - **CLI** (`terminal/`, `@viliai/libretto/terminal`; `node/terminal.ts`; `libretto <target> engage cli`):
   each action printed where the tree has it as the `/` command that takes it; a list's row actions once under it,
-  after a blank line, as `For any row, by its number or id:`; links with their command; each conversation with its `:t` command. `:t desk.value` opens the shop's desk, accepts plain messages and prints each completed line once. `:back` returns to the same scene. The session
+  after a blank line, as `For any row, by its number or id:`; links with their command; each conversation with its `:t` command. `:t desk.value` opens the shop's desk, accepts plain messages and prints each completed message once. `:back` returns to the same scene. The session
   watches its scene, prints the page whole, then only the blocks that changed; `:open`, `:back`, `:redraw`, `:help`,
   `:quit`; drawn by the `cliPresenter` it is given (`TerminalLook`), and the TUI by `tuiPresenter`; `mountTerminal` takes one with its `mode` (decision 40).
 

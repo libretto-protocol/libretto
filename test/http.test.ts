@@ -131,8 +131,8 @@ test('a request whose headers or body are not the binding\'s is refused as inval
   const binding = http(serve(app));
   const refusals: Array<[HttpRequest, string]> = [
     [get('/', { prefer: 'wait=soon' }), 'The preference "wait" is a number of seconds.'],
-    [get('/', { 'libretto-part': 'note' }), 'The header Libretto-Part is a path written as JSON, such as ["desk", "lines"].'],
-    [get('/', { 'libretto-part': '["a", 1]' }), 'The header Libretto-Part is a path written as JSON, such as ["desk", "lines"].'],
+    [get('/', { 'libretto-part': 'note' }), 'The header Libretto-Part is a path written as JSON, such as ["desk", "messages"].'],
+    [get('/', { 'libretto-part': '["a", 1]' }), 'The header Libretto-Part is a path written as JSON, such as ["desk", "messages"].'],
     [get('/', { 'libretto-last': '0' }), 'The header Libretto-Last is a whole number above zero.'],
     [get('orders'), 'A request names a scene by its address, which starts with "/".'],
     [{ method: 'POST', target: '/', headers: {}, body: '{not json' }, 'The body is not JSON.'],

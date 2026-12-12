@@ -25,4 +25,4 @@ export function conversationsIn(node: Json, path: Path = []): Conversation[] {
   return conversations;
 }
 
-export const linesOf = (conversation: JsonGroup): JsonGroup[] => isList(conversation.lines) ? conversation.lines.filter(isObject) : [];
+export const messagesOf = (conversation: JsonGroup): JsonGroup[] => isList(conversation.messages) ? conversation.messages.filter(isObject) : [];

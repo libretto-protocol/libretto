@@ -27,22 +27,22 @@ const
     },
 
     Desk = ({desk, run, pending}) => {
-        const [line, setLine] = useState('')
+        const [text, setText] = useState('')
         return <section className="receipt-desk">
             <h3>Desk</h3>
-            <ol aria-live="polite">{desk.lines.map(message =>
+            <ol aria-live="polite">{desk.messages.map(message =>
                 <li key={message.id}>
                     <strong>{message.speaker}</strong> {message.text}
                 </li>,
             )}</ol>
             <form onSubmit={async event => {
                 event.preventDefault()
-                if (await run(() => desk.say({line}))) setLine('')
+                if (await run(() => desk.say({text}))) setText('')
             }}>
-                <label>Message <input value={line}
-                    onChange={event => setLine(event.target.value)}
+                <label>Message <input value={text}
+                    onChange={event => setText(event.target.value)}
                     disabled={pending || !!desk.say.off} required
-                    maxLength={desk.say.input.properties.line.maxLength} />
+                    maxLength={desk.say.input.properties.text.maxLength} />
                 </label>
                 <button disabled={pending || !!desk.say.off}>Say</button>
             </form>
