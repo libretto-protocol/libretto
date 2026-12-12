@@ -33,7 +33,7 @@ const
                 ? <select value={value} onChange={change}>
                     {schema.enum.map(one => <option key={one}>{one}</option>)}
                 </select>
-                : name === 'line'
+                : name === 'text'
                 ? <textarea rows="6" value={value} onChange={change} />
                 : <input value={value} onChange={change} />}
         </label>
@@ -49,10 +49,10 @@ const
 
         return <article className="mail-conversation">
             <h2>{conversation.title}</h2>
-            {conversation.lines.map(line =>
-                <section key={line.id} data-own={line.own || undefined}>
-                    <strong>{line.speaker}</strong>
-                    <p>{line.text}</p>
+            {conversation.messages.map(message =>
+                <section key={message.id} data-own={message.own || undefined}>
+                    <strong>{message.speaker}</strong>
+                    <p>{message.text}</p>
                 </section>,
             )}
             <form onSubmit={async event => {

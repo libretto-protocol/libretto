@@ -15,12 +15,12 @@
  */
 import { get, isObject, keysOf, kindOf, markOf, membersOf, partName } from '../src/json.ts';
 import { at } from '../src/path.ts';
-import { linesOf, conversationsIn, type Conversation } from '../src/conversations.ts';
+import { messagesOf, conversationsIn, type Conversation } from '../src/conversations.ts';
 import { linkLabel, wordsOf } from '../src/presenter.ts';
 import type { Protocol } from '../src/scenes.ts';
 import { wholeAnswers } from '../src/whole.ts';
 import type { ActAnswer, Json, JsonGroup, Path, ReadAnswer } from '../src/types.ts';
-import { ask, helpText, conversationControls, conversationLine, conversationName, typedOf, type CliPresenter, type CliRenderer, type Style, type TerminalPresented } from './text.ts';
+import { ask, helpText, conversationControls, conversationMessage, conversationName, typedOf, type CliPresenter, type CliRenderer, type Style, type TerminalPresented } from './text.ts';
 
 export type SessionEdges = {
   /** Prints text, one or more lines. */
@@ -157,10 +157,10 @@ export class Session<Context> {
   private printReplies(): void {
     if (!this.focused) return;
     const fresh: string[] = [];
-    for (const line of linesOf(this.focused.node)) {
-      if (line.status === 'writing' || this.reported.has(line.id!)) continue;
-      this.reported.add(line.id!);
-      fresh.push(conversationLine(line, this.style));
+    for (const message of messagesOf(this.focused.node)) {
+      if (message.status === 'writing' || this.reported.has(message.id!)) continue;
+      this.reported.add(message.id!);
+      fresh.push(conversationMessage(message, this.style));
     }
     if (fresh.length) this.edges.say(fresh.join('\n'));
   }
@@ -257,12 +257,12 @@ export class Session<Context> {
         return this.edges.say(isObject(say) && typeof say.off === 'string' ? say.off : 'This conversation is read-only.');
       }
       const properties = isObject(say.input) && isObject(say.input.properties) ? say.input.properties : {};
-      if (Object.keys(properties).some(name => name !== 'line')) {
+      if (Object.keys(properties).some(name => name !== 'text')) {
         const parsed = ask('/say ' + line, { say });
         if ('problem' in parsed) return this.edges.say(parsed.problem);
         if ('act' in parsed) return this.act([...this.focused.path, '$say'], parsed.input, say.effect === 'destroy');
       }
-      return this.act([...this.focused.path, '$say'], { line }, say.effect === 'destroy');
+      return this.act([...this.focused.path, '$say'], { text: line }, say.effect === 'destroy');
     }
     if ('say' in asked) return this.edges.say(this.style('refusal', 'A line here starts with / for a command or : for the terminal. :help lists them.'));
     if ('open' in asked) return this.open(asked.open);

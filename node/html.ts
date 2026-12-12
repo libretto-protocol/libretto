@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { isObject } from '../src/json.ts';
-import { linesOf } from '../src/conversations.ts';
+import { messagesOf } from '../src/conversations.ts';
 import { readFile } from 'node:fs/promises';
 import { addressSteps, routesOf, splitAddress } from '../src/addresses.ts';
 import { actionAt, at } from '../src/path.ts';
@@ -121,7 +121,7 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
       const until = Date.now() + 2400;
       for (;;) {
         const conversation = at(current.tree, path);
-        if (!isObject(conversation) || conversation.$ !== 'conversation' || !linesOf(conversation).some(line => line.status === 'writing')) return show(current);
+        if (!isObject(conversation) || conversation.$ !== 'conversation' || !messagesOf(conversation).some(message => message.status === 'writing')) return show(current);
         if (Date.now() >= until) {
           const [status, headers, body] = document(200, 'Waiting for a reply', '<p>The reply is being written…</p><a href="' + escapeHTML(href(address)!) + '">Open scene</a>');
           return withCookie([status, { ...headers, refresh: '1' }, body]);

@@ -50,18 +50,18 @@
 [data-kind="empty"] { margin: 0 0 8px; }
 [data-kind="scene"] [data-kind="conversation"] form fieldset { display: flex; align-items: end; }
 [data-kind="conversation"] form label { flex: 1; }
-[data-kind="conversation"] [data-kind="line"] { background: var(--page); border-radius: 6px; padding: 6px 10px; }
+[data-kind="conversation"] [data-kind="message"] { background: var(--page); border-radius: 6px; padding: 6px 10px; }
 [data-kind="action"] label, [data-kind="field"] { display: inline-flex; flex-direction: column; gap: .15rem; }
 [data-kind="action"] label > span, [data-kind="field"] > span { font-size: .85em; }
 [data-kind="off"], [data-kind="refusal"], [data-kind="issue"], [data-kind="reason"] { display: block; font-size: .85em; }
 [data-kind="refusal"], [data-kind="issue"] { color: var(--red, #b3261e); }
-[data-kind="lines"] { list-style: none; padding: 0; margin: 0; }
-[data-kind="line"] { margin: .25rem 0; }
-[data-kind="line"][data-own] { text-align: right; }
+[data-kind="messages"] { list-style: none; padding: 0; margin: 0; }
+[data-kind="message"] { margin: .25rem 0; }
+[data-kind="message"][data-own] { text-align: right; }
 [data-kind="speaker"] { font-weight: 600; margin-right: .5rem; }
 [data-kind="only"] { color: var(--quiet); margin-right: .5rem; }
-[data-kind="line"][data-status="writing"] [data-kind="text"]::after { content: " …"; color: var(--quiet); }
-[data-kind="line"]:is([data-status="failed"], [data-status="cut"]) [data-kind="text"] { color: var(--quiet); text-decoration: line-through; }
+[data-kind="message"][data-status="writing"] [data-kind="text"]::after { content: " …"; color: var(--quiet); }
+[data-kind="message"]:is([data-status="failed"], [data-status="cut"]) [data-kind="text"] { color: var(--quiet); text-decoration: line-through; }
 [data-kind="image"] img { max-width: 100%; }
 [data-kind="ended"], [data-kind="error"] { color: var(--quiet); font-style: italic; }
 [data-kind="scene"]:has(> [data-kind="sidebar-layout"]) { max-width: none; }

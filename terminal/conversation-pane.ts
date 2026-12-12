@@ -1,6 +1,6 @@
 import { same } from '../src/json.ts';
 import type { JsonGroup } from '../src/types.ts';
-import { linesOf, type Conversation } from '../src/conversations.ts';
+import { messagesOf, type Conversation } from '../src/conversations.ts';
 import type { TuiKey } from './tui.ts';
 
 import { clean, editLine } from './edit-line.ts';
@@ -29,7 +29,7 @@ export class ConversationPane {
   cursor = 0;
   private anchor: Fragment | undefined;
   private fragments: Fragment[] = [];
-  private source: JsonGroup['lines'] | undefined;
+  private source: JsonGroup['messages'] | undefined;
   private width = 0;
   private top = 0;
   private height = 1;
@@ -46,19 +46,19 @@ export class ConversationPane {
   }
 
   private reflow(node: JsonGroup, width: number): void {
-    if (node.lines === this.source && width === this.width) return;
-    this.source = node.lines;
+    if (node.messages === this.source && width === this.width) return;
+    this.source = node.messages;
     this.width = width;
     const fragments: Fragment[] = [];
-    const lines = linesOf(node);
-    for (const [i, line] of lines.entries()) {
-      const id = String(line.id ?? i);
-      const speaker = line.own ? 'You' : typeof line.speaker === 'string' ? line.speaker : 'Notice';
-      const suffix = line.status === 'writing' ? ' …' : line.status === 'cut' || line.status === 'failed'
-        ? ' (' + line.status + (line.reason ? ': ' + line.reason : '') + ')' : '';
-      const name = speaker + (line.ai ? ' [AI]' : '') + (line.only ? ' (to ' + line.only + ')' : '');
-      const label = line.own ? '< ' + name : name + ' >';
-      const body = (typeof line.text === 'string' ? line.text : '') + suffix;
+    const messages = messagesOf(node);
+    for (const [i, message] of messages.entries()) {
+      const id = String(message.id ?? i);
+      const speaker = message.own ? 'You' : typeof message.speaker === 'string' ? message.speaker : 'Notice';
+      const suffix = message.status === 'writing' ? ' …' : message.status === 'cut' || message.status === 'failed'
+        ? ' (' + message.status + (message.reason ? ': ' + message.reason : '') + ')' : '';
+      const name = speaker + (message.ai ? ' [AI]' : '') + (message.only ? ' (to ' + message.only + ')' : '');
+      const label = message.own ? '< ' + name : name + ' >';
+      const body = (typeof message.text === 'string' ? message.text : '') + suffix;
       const paragraphs = [label, ...body.split('\n')];
       if (i) fragments.push({ id, column: -1, text: '' });
       let column = 0;
@@ -72,7 +72,7 @@ export class ConversationPane {
             if (space > 0) end = start + space + 1;
           }
           const text = chars.slice(start, end).join('').trimEnd();
-          const pad = line.own ? ' '.repeat(width - Array.from(text).length) : '';
+          const pad = message.own ? ' '.repeat(width - Array.from(text).length) : '';
           fragments.push({ id, column: column + start, text: pad + text });
           start = end;
         }
@@ -80,10 +80,10 @@ export class ConversationPane {
       }
     }
     if (this.anchor) {
-      const before = new Map(this.previous.map(line => [line.id, line]));
-      if (lines.some(line => !before.has(line.id) || !same(before.get(line.id)!, line))) this.unread = true;
+      const before = new Map(this.previous.map(message => [message.id, message]));
+      if (messages.some(message => !before.has(message.id) || !same(before.get(message.id)!, message))) this.unread = true;
     }
-    this.previous = lines;
+    this.previous = messages;
     this.fragments = fragments;
   }
 

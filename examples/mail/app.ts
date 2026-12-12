@@ -40,27 +40,27 @@ const
     input = (properties, required) => ({
         type: 'object', properties, required, additionalProperties: false,
     }),
-    append = (thread, to, subject, line) => {
+    append = (thread, to, subject, text) => {
         messages.push(message(crypto.randomUUID(), thread, me, to, subject,
-            line, new Date().toISOString()))
+            text, new Date().toISOString()))
     },
     compose = draft => conversation({
         id: draft.id ?? 'new',
         title: draft.id ? 'Edit draft' : 'New mail',
         multiline: true,
-        lines: [],
-        say: action(({to = '', subject = '', line, delivery = 'Send'},
+        messages: [],
+        say: action(({to = '', subject = '', text, delivery = 'Send'},
             {go}) => {
             const id = draft.id ?? crypto.randomUUID().slice(0, 8)
             if (delivery === 'Save draft' || !to.trim() ||
-                !subject.trim() || !line.trim()) {
-                drafts.set(id, {id, to, subject, line,
+                !subject.trim() || !text.trim()) {
+                drafts.set(id, {id, to, subject, text,
                     ...(delivery === 'Send' ? {notice: 'Draft saved.' +
                         ' Sending needs To, Subject and Body.'} : {})})
                 go(home, {folder: 'drafts', thread: id})
                 return
             }
-            append(id, to, subject, line)
+            append(id, to, subject, text)
             drafts.delete(id)
             go(home, {folder: 'sent', thread: id})
         }, {
@@ -68,10 +68,10 @@ const
             input: input({
                 to: string('To', draft.to),
                 subject: string('Subject', draft.subject),
-                line: string('Body', draft.line),
+                text: string('Body', draft.text),
                 delivery: {type: 'string', title: 'Delivery',
                     enum: ['Send', 'Save draft'], default: 'Send'},
-            }, ['line']),
+            }, ['text']),
         }),
         ...(draft.notice ? {error: draft.notice} : {}),
     }),
@@ -83,14 +83,14 @@ const
 
         return conversation({
             id: thread, title: first.subject, multiline: true,
-            lines: mail.map(each => ({
+            messages: mail.map(each => ({
                 id: each.id, speaker: each.sender, own: each.sender === me,
                 text: each.body, status: 'said',
             })),
-            say: action(({line}) => append(thread, to, first.subject, line), {
+            say: action(({text}) => append(thread, to, first.subject, text), {
                 title: 'Reply',
-                input: input({line: {type: 'string', title: 'Body',
-                    minLength: 1}}, ['line']),
+                input: input({text: {type: 'string', title: 'Body',
+                    minLength: 1}}, ['text']),
             }),
             archive: action((_, {go}) => {
                 archived.add(thread)
@@ -136,7 +136,7 @@ export const
     }),
 
     composer = scene('compose', () =>
-        mailbox('inbox', undefined, compose({to: '', subject: '', line: ''}),
+        mailbox('inbox', undefined, compose({to: '', subject: '', text: ''}),
             true), {address: '/compose'})
 
 export default [home, composer]

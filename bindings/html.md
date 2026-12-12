@@ -36,11 +36,11 @@ An HTTP-only session cookie with `SameSite=Lax` identifies the browser at this m
 
 ## Conversations
 
-A conversation's `say` form includes every declared argument. When the conversation sets `multiline: true`, its `arg.line` control is a textarea. Enter adds a paragraph and the submit button sends the form.
+A conversation's `say` form includes every declared argument. When the conversation sets `multiline: true`, its `arg.text` control is a textarea. Enter adds a paragraph and the submit button sends the form.
 
 A conversation appears in scene order. A `sidebar` reserves an edge for its content (spec 7.6). Server-rendered pages use the default web presenter's layout and sizing with JavaScript disabled.
 
-Submitting a conversation's `say` form clears its message and redirects to a GET with the conversation path in the `conversation` query parameter. While a line there is being written, the handler briefly waits for it to finish. A longer reply gets a waiting page that refreshes the GET until the full reply is available. The page also links directly back to the scene.
+Submitting a conversation's `say` form clears what was typed and redirects to a GET with the conversation path in the `conversation` query parameter. While a message there is being written, the handler briefly waits for it to finish. A longer reply gets a waiting page that refreshes the GET until the full reply is available. The page also links directly back to the scene.
 
 ## Presenters
 

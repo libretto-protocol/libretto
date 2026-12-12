@@ -82,7 +82,7 @@ export const data = (json: Json, words: { readonly title?: string; readonly desc
 };
 
 /** The parts this version defines (spec section 7), each with the members it always has. */
-export const conversation = (members: BuiltObject & { readonly lines: readonly Built[]; readonly title?: string; readonly description?: string }): Named => new Named('conversation', members);
+export const conversation = (members: BuiltObject & { readonly messages: readonly Built[]; readonly title?: string; readonly description?: string }): Named => new Named('conversation', members);
 export const approval = (members: BuiltObject & { readonly id: string; readonly summary: string; readonly title?: string; readonly description?: string }): Named => new Named('approval', members);
 export const field = (members: BuiltObject & { readonly value: Built; readonly set: Action; readonly title?: string; readonly description?: string }): Named => {
   for (const word of ['title', 'description'] as const) {

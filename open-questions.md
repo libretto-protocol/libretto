@@ -207,6 +207,18 @@ Decided on 5 December 2026, in one discussion, to be built in this order:
     old word is gone, with no alias and no reader of it: `talk` is now a name no part has. The decisions above and the
     lists below keep the old word as they were written.
 
+50. **A conversation's entries are messages** (12 December 2026). A conversation's `lines` is named `messages`
+    (spec 2, 3.8, 5.4, 7.1), and a path step `$lines` is `$messages`, so that one thing has one word across Vili's
+    specification, Vili's code and this format; "line" is kept for a line of text alone. "Line" also meant a line of
+    text and was defined nowhere, and what it added beside "message", that an entry may still be being written, or
+    may have failed or been cut, its `status` already says. A message keeps its members and statuses. The argument
+    of `say` that holds the words, `line`, is named `text`, the member of a message those words become: with
+    `multiline` it holds paragraphs, so it was no line of text either. Decided as decisions 48 and 49 were. The
+    library follows: the builder `conversation` takes `messages`, the presenters mark them `data-kind="message"`
+    in a list `data-kind="messages"`, and the examples' ids are `m1`, `m2`. The old names are gone, with no alias
+    and no reader of them. Spec 2 defines the word, and says that a binding of messages means by it what it
+    carries, never an entry. Decisions 15, 23, 31 and 49 keep the old word as they were written.
+
 ## 2. Adopted on the author's instruction
 
 Each was a choice of the draft's writer, adopted under decision 11. Any of them can be reopened.

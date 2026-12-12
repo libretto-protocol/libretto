@@ -196,7 +196,7 @@ const oneLine = (p: TerminalPresented): string[] | undefined => {
   return one === undefined ? undefined : [wrap(one, '    ').replace(/ /g, ' ')];
 };
 
-/** A conversation on the page: its title and the command that opens it. The session prints its lines once it is opened. */
+/** A conversation on the page: its title and the command that opens it. The session prints its messages once it is opened. */
 const conversationSummary: CliRenderer = p => [p.style('heading', isObject(p.node) && typeof p.node.title === 'string' ? p.node.title : linkLabel(p.key)) + ' (conversation) · :t ' + conversationName(p.path)];
 
 /**
@@ -515,35 +515,35 @@ export function helpText(tree: JsonGroup | undefined, style: Style = plain): str
   return [`${style('heading', 'This terminal')}\n${own.join('\n')}`, ...(page.length === 0 ? [] : [`${style('heading', 'This page')}\n${page.join('\n')}`])].join('\n\n');
 }
 
-/** A conversation in a terminal: its said lines by who said them, its questions, and the command that says a line. */
+/** A conversation in a terminal: its said messages by who said them, its questions, and the command that says a message. */
 
-const lineText = (value: Json | undefined): string => typeof value === 'string' ? value : value === undefined || value === null ? '' : String(value);
+const saidText = (value: Json | undefined): string => typeof value === 'string' ? value : value === undefined || value === null ? '' : String(value);
 
-/** Who said a line, as the terminal shows it. */
-function speakerOf(line: JsonGroup): string {
-  if (get(line, 'own') === true) return 'You';
-  const speaker = get(line, 'speaker');
-  return `${typeof speaker === 'string' ? speaker : 'Notice'}${get(line, 'ai') === true ? ' [AI]' : ''}`;
+/** Who said a message, as the terminal shows it. */
+function speakerOf(message: JsonGroup): string {
+  if (get(message, 'own') === true) return 'You';
+  const speaker = get(message, 'speaker');
+  return `${typeof speaker === 'string' ? speaker : 'Notice'}${get(message, 'ai') === true ? ' [AI]' : ''}`;
 }
 
-/** The conversation's lines that are said, each as a person reads it; a line still being written is left out until it is said. */
-export function conversationLine(line: JsonGroup, style: Style): string {
-  const status = get(line, 'status');
-  const reason = get(line, 'reason');
-  const only = get(line, 'only');
+/** A said message of the conversation as a person reads it; a message still being written is left out until it is said. */
+export function conversationMessage(message: JsonGroup, style: Style): string {
+  const status = get(message, 'status');
+  const reason = get(message, 'reason');
+  const only = get(message, 'only');
   const after = status === 'failed' || status === 'cut' ? ` ${style('dim', `(${status === 'failed' ? 'it failed' : 'cut off'}${typeof reason === 'string' ? `: ${reason}` : ''})`)}` : '';
   const apart = typeof only === 'string' ? `${style('dim', `(to ${only})`)} ` : '';
-  return wrap(`  ${style('speaker', `${speakerOf(line)}>`)} ${apart}${lineText(get(line, 'text'))}${after}`, '      ');
+  return wrap(`  ${style('speaker', `${speakerOf(message)}>`)} ${apart}${saidText(get(message, 'text'))}${after}`, '      ');
 }
 
 export const conversationCliRenderer: CliRenderer = p => {
   const node = isObject(p.node) ? p.node : {};
   const out = [p.style('heading', p.key)];
-  const lines = ((get(node, 'lines') as Json[] | undefined) ?? []).filter(isObject);
-  const said = lines.filter(line => get(line, 'status') !== 'writing');
+  const messages = ((get(node, 'messages') as Json[] | undefined) ?? []).filter(isObject);
+  const said = messages.filter(message => get(message, 'status') !== 'writing');
   if (said.length === 0) out.push(`  ${p.style('dim', 'Nothing has been said yet.')}`);
-  for (const line of said) out.push(conversationLine(line, p.style));
-  if (lines.length > said.length) out.push(`  ${p.style('dim', 'A line is being written.')}`);
+  for (const message of said) out.push(conversationMessage(message, p.style));
+  if (messages.length > said.length) out.push(`  ${p.style('dim', 'A message is being written.')}`);
   return [...out, ...conversationControls(p)];
 };
 
@@ -555,7 +555,7 @@ export const conversationControls: CliRenderer = p => {
   const say = get(node, 'say');
   if (get(node, 'open') === false) out.push(`  ${p.style('dim', 'The conversation has ended.')}`);
   else if (isAction(say)) out.push(...p.draw('say', say, [...p.path, '$say']).map(line => `  ${line}`));
-  for (const name of keysOf(node).filter(each => ['id', 'lines', 'say', 'approvals', 'open', 'error', 'title', 'description', 'multiline'].indexOf(each) < 0)) out.push(...p.draw(name, get(node, name), [...p.path, name]).map(line => `  ${line}`));
+  for (const name of keysOf(node).filter(each => ['id', 'messages', 'say', 'approvals', 'open', 'error', 'title', 'description', 'multiline'].indexOf(each) < 0)) out.push(...p.draw(name, get(node, name), [...p.path, name]).map(line => `  ${line}`));
   const error = get(node, 'error');
   if (typeof error === 'string') out.push(`  ${p.style('refusal', error)}`);
   return out;
