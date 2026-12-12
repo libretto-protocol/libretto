@@ -19,8 +19,9 @@ that is done leaves it; the history says when.
 - **Value types in shapes:** a number and a string are the same kind to the skeleton.
 - **Asking before an action that cannot be undone** in the web presenter, as the terminal does.
 - **Live updates in browsers** (Vili needs none): a page over HTTP now follows its scenes with held reads. A
-  WebSocket or an event stream beside `POST` would carry a watch's notices with no read sent again. The showcase's
-  presenter page and `react/refresh.ts` still call `changed()` on a timer, which held reads make unneeded.
+  WebSocket or an event stream beside `POST` would carry a watch's notices with no read sent again. Five places
+  still read again beside the held reads, which make them unneeded: `web/terminal.ts` (`refreshInterval`),
+  `web/mount.ts` (on focus), `site/webmcp-preview.ts`, `site/presenter.html` and `react/refresh.ts`.
 - **An integer type for TypeScript inputs:** `number` lets `1.5` pass.
 - **The generator on TypeScript 7's own API,** once one exists.
 - **The benchmark:** does a model do better with a scene's state, actions and reasons for an action being off, than
