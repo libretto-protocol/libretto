@@ -10,6 +10,10 @@ decided. The short of it:
 - Everything in English, and nothing about the author in any file.
 - The spec must stay current with what travels: Vili uses the protocol.
 
+# Issue tracking
+
+When asked to work on an issue, see issues/
+
 ## The author's rules
 
 These come from the author's own instructions, which a fresh agent does not see elsewhere. Follow them.
