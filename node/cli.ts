@@ -54,6 +54,7 @@ Targets
     rest       HTTP: each scene a resource, each action one
                under it
     html       pages with links and native action forms
+    spa        a browser-rendered page with messages
     mcp        the Model Context Protocol, for a model's host
   Objects, protocol and terminal use a messages endpoint.
 
@@ -129,6 +130,7 @@ Every binding and transport
   messages     reach, serve            reach, serve
   rest         serve                   -
   html         serve                   -
+  spa          serve                   -
   mcp          serve                   serve
 
   reach: the first target; serve: a target after serve.
@@ -176,7 +178,7 @@ if (words[0] === 'types') {
 
 // ---- Reading the words ---------------------------------------------------------------------------------------------
 
-const BINDINGS = ['messages', 'rest', 'mcp', 'html'] as const;
+const BINDINGS = ['messages', 'rest', 'mcp', 'html', 'spa'] as const;
 type BindingName = typeof BINDINGS[number];
 type Target = { readonly kind: 'module'; readonly path: string } | { readonly kind: 'binding'; readonly binding: BindingName; readonly transport: Transport };
 
@@ -338,7 +340,7 @@ for (const each of served) {
   if (each.kind === 'module') fail(`${where(each)} is an app module: an app is served at a binding and a transport.`);
   if (each.kind !== 'binding') continue;
   if (each.transport.kind === 'stdio' && each.transport.command.length > 0) fail(`An app is served on stdio:// alone, this process's own: not on ${where(each)}.`);
-  if ((each.binding === 'rest' || each.binding === 'html') && each.transport.kind === 'stdio') fail(each.binding + ' needs HTTP.');
+  if ((each.binding === 'rest' || each.binding === 'html' || each.binding === 'spa') && each.transport.kind === 'stdio') fail(each.binding + ' needs HTTP.');
 }
 if (served.filter(each => each.kind === 'binding' && each.transport.kind === 'stdio').length > 1) fail('This process has one input and output, so one target on stdio://.');
 
@@ -642,7 +644,7 @@ const mcpOptions = {
 };
 
 /** A binding by its name. */
-const bindingOf = (name: BindingName) => name === 'html' ? html({ presenter: htmlPresenter, ...(scenes === undefined ? {} : { scenes }) }) : name === 'rest' ? rest({ swagger: options.swagger }) : name === 'mcp' ? mcp(mcpOptions) : messages();
+const bindingOf = (name: Exclude<BindingName, 'spa'>) => name === 'html' ? html({ presenter: htmlPresenter, ...(scenes === undefined ? {} : { scenes }) }) : name === 'rest' ? rest({ swagger: options.swagger }) : name === 'mcp' ? mcp(mcpOptions) : messages();
 
 /** An HTTP URL's place and path: where it listens, and under which path. */
 function placeOf(transport: Exclude<Transport, { kind: 'stdio' }>) {
@@ -661,6 +663,8 @@ if (served.length > 0) {
   const groups = new Map<string, { place: ReturnType<typeof placeOf>; targets: Array<{ binding: BindingName; path: string }> }>();
   // Stopped, the servers close, and a socket's file goes with its server.
   const servers: Server[] = [];
+  const spaPage = served.some(each => each.kind === 'binding' && each.binding === 'spa')
+    ? await mcpPage(fileURLToPath(new URL('../web/spa-client.js', import.meta.url))) : undefined;
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.once(signal, () => {
       for (const server of servers) { server.close(); server.closeAllConnections(); }
@@ -679,7 +683,22 @@ if (served.length > 0) {
   for (const { place, targets } of groups.values()) {
     // The longest path is asked first: MCP's, under the scenes', is not taken for an action.
     targets.sort((one, other) => other.path.length - one.path.length);
-    const handlersOf = (): HTTPHandler<unknown>[] => targets.map(each => app.handler(bindingOf(each.binding) as never, http({ path: each.path })) as HTTPHandler<unknown>);
+    const handlersOf = (): HTTPHandler<unknown>[] => targets.map(each => {
+      if (each.binding !== 'spa') return app.handler(bindingOf(each.binding) as never, http({ path: each.path })) as HTTPHandler<unknown>;
+      const messagesPath = each.path + '/.libretto/messages';
+      const handle = app.handler(messages(), http({ path: messagesPath })) as HTTPHandler<unknown>;
+      return async (context, request) => {
+        const path = request.path.split('?')[0];
+        if (path === each.path || path === (each.path || '') + '/') {
+          if (request.method !== 'GET') return [405, { allow: 'GET' }, ''];
+          return [200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }, spaPage!];
+        }
+        if (path !== messagesPath) return undefined;
+        const origin = request.headers?.origin;
+        if (typeof origin !== 'string' || origin !== 'http://' + request.headers?.host) return [403, {}, ''];
+        return handle(context, request);
+      };
+    });
     let handlers = handlersOf();
     swaps.push(() => { handlers = handlersOf(); });
     const server = httpServerOf(() => handlers, contextOf, limit);
@@ -705,7 +724,7 @@ if (served.length > 0) {
   if (onStdio !== undefined) told.push(`${onStdio.binding.padEnd(9)} stdio://`);
   process.stderr.write(`Serving ${where(reached)}${served.some(each => each.kind === 'binding' && each.binding === 'mcp') ? ` (mcp as ${mcpOptions.name} ${mcpOptions.version})` : ''}:\n${told.map(line => `  ${line}`).join('\n')}\n${options.watch ? 'Watching its files.\n' : ''}`);
   if (onStdio !== undefined) {
-    const binding = bindingOf(onStdio.binding) as MessageBinding<unknown>;
+    const binding = bindingOf(onStdio.binding as Exclude<BindingName, 'spa'>) as MessageBinding<unknown>;
     let handle = app.handler(binding);
     swaps.push(() => { handle = app.handler(binding); });
     await serveStdio((message, peer) => handle(context, message, peer), { unreadable: unreadableOf(binding) }).closed;
