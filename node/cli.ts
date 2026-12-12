@@ -82,6 +82,7 @@ Engage
   terminal           alias for cli
   rest               HTTP shell and local Swagger UI for a module
                      or a REST mount (HTTP or Unix socket)
+  spa                opens a browser-rendered page locally
   html               opens a module on a temporary local server
                      or an existing HTML URL in the browser
   mcp                opens MCP Inspector for a local module,
@@ -253,6 +254,7 @@ const action = take();
 let mode: 'rest' | 'objects' | 'protocol' | 'messages' | 'terminal' | 'tui' | 'cli' | undefined;
 const served: Target[] = [];
 let previewHTML = false;
+let previewSPA = false;
 
 /** Use the desktop URL handler and keep the printed URL available on headless machines. */
 async function openHTML(url: string): Promise<boolean> {
@@ -317,6 +319,10 @@ if (action === undefined || action === 'engage') {
     }
     served.push({ kind: 'binding', binding: 'html', transport: transportOf(0) });
     previewHTML = true;
+  } else if (given === 'spa') {
+    if (options.headers.length || options.name !== undefined || options.version !== undefined || options.swagger || options.scenes !== undefined) fail('SPA takes its own context options.');
+    served.push({ kind: 'binding', binding: 'spa', transport: transportOf(0) });
+    previewSPA = true;
   } else {
     if (options.scenes !== undefined) fail('--scenes applies when serving HTML.');
     if (given === 'mcp') process.exit(await inspectMcp(inspectorArgs(reached)).catch(error => fail(sentenceOf(error))));
@@ -710,6 +716,7 @@ if (served.length > 0) {
     const listening = server.address();
     const origin = listening && typeof listening !== 'string'
       ? place.origin.replace(/:\d+$/, ':' + listening.port) : place.origin;
+    if (previewSPA) void openHTML(origin + '/');
     if (previewHTML) {
       const entry = first();
       if (entry) void openHTML(origin + entry.address);
