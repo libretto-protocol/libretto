@@ -48,8 +48,11 @@ export function serveStdio(handle: (message: Json, peer: Peer) => Promise<Json |
   const lines = createInterface({ input, crlfDelay: Infinity });
   let ended = (): void => {};
   const closed = new Promise<void>(resolve => { ended = resolve; });
+  let last = (): void => {};
+  const ending = new Promise<void>(resolve => { last = resolve; });
   const peer: Peer = {
     send: write,
+    ending,
     closed,
     request: (method, params) => new Promise<Json>((resolve, reject) => {
       const id = `libretto-${++sent}`;
@@ -105,6 +108,7 @@ export function serveStdio(handle: (message: Json, peer: Peer) => Promise<Json |
     void taken.finally(() => pending.delete(taken));
   });
   lines.on('close', () => {
+    last();
     // No answer can come any more to a request of the server's own.
     for (const waiter of waiting.values()) waiter.reject(new Error('The client went before it answered.'));
     waiting.clear();

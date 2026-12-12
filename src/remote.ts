@@ -4,8 +4,9 @@
  *
  * A connection carries one message and gives back its answer. One that stays open (stdio) also brings what the server
  * sends unasked, so a watch is the server's, and tells what others change. One that does not (HTTP) cannot be sent
- * anything, so a watch is kept on this side (watched.ts): its scene is read again after each action taken through this
- * app, and on `changed()`.
+ * anything, and a server may offer no watch over one that does (it answers `watch` with `error`): there a watch is
+ * kept on this side (watched.ts). Its scene is followed with held reads (follow.ts), read again after each action
+ * taken through this app, and read again on `changed()`.
  */
 import type { HTTPClientOptions } from './bindings.ts';
 import { isObject } from './json.ts';
@@ -56,8 +57,11 @@ export async function remoteOf<Context>(connection: Connection<Context>): Promis
   const check: Protocol<Context>['check'] = (context, request) => ask(context, { check: request as unknown as JsonGroup }) as unknown as Promise<CheckAnswer>;
   const act: Protocol<Context>['act'] = (context, request) => ask(context, { act: request as unknown as JsonGroup }) as unknown as Promise<ActAnswer>;
 
-  // Where the server cannot send what changed, the watches are kept here (watched.ts).
+  // Where the server cannot send what changed, the watches are kept here and follow their scenes (watched.ts).
   if (connection.listen === undefined) return completed({ scenes, shape, read, act, check, close: connection.close });
+  // Where it can, but answers a watch with `error`, it offers none: from then on the watches are kept here too.
+  const kept = completed({ scenes, shape, read, act, check });
+  let unwatched = false;
   connection.listen(notice => {
     const watch = byName.get(JSON.stringify(notice.watch));
     if (watch === undefined) return;
@@ -79,9 +83,10 @@ export async function remoteOf<Context>(connection: Connection<Context>): Promis
     shape,
     read,
     check,
-    act,
+    act: (context, request) => unwatched ? kept.act(context, request) : act(context, request),
 
     async watch(context, request, watcher) {
+      if (unwatched) return kept.watch(context, request, watcher);
       const watch: Watch = { context, address: request.address, watcher, told: undefined };
       watches.add(watch);
       const id = `watch-${++watched}`;
@@ -89,10 +94,11 @@ export async function remoteOf<Context>(connection: Connection<Context>): Promis
       watch.named = named;
       byName.set(named, watch);
       const answer = await connection.call({ value: context }, { id, watch: { address: request.address } });
-      if (typeof answer.error === 'string') {
+      if ('error' in answer) {
         watches.delete(watch);
         byName.delete(named);
-        throw new Error(answer.error);
+        unwatched = true;
+        return kept.watch(context, request, watcher);
       }
       const { id: _id, ...first } = answer;
       if (watch.told === undefined) tell(watch, first as unknown as ReadAnswer);
@@ -109,9 +115,13 @@ export async function remoteOf<Context>(connection: Connection<Context>): Promis
       };
     },
 
-    changed: reread,
+    changed: async () => {
+      await reread();
+      await kept.changed();
+    },
 
     async close() {
+      await kept.close();
       watches.clear();
       byName.clear();
       await connection.close();

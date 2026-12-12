@@ -90,7 +90,9 @@ Each message is one line of JSON text, in UTF-8, on the server's input; each ans
 
 The server answers messages as they come, not one after another, so that a held read does not keep the next request waiting. Answers may therefore come in another order than their requests, and a reader matches them by `id`. A line that is not JSON is answered `{"error": "…"}`, with no `id`.
 
-The connection is the process: it ends when the input ends, and every watch ends with it. A reader starts the server as a program and holds its input and output; no other reader can reach it.
+The connection is the process: it ends when the input ends, and every watch ends with it. A reader starts the server as a program and holds its input and output; no other reader can reach it. When the input ends, the server answers what it was asked and then ends, but a read it holds (`wait`, `settled`) it answers at once, as the scene stands (spec 6.1 lets it answer sooner): nobody is left to follow the scene, and the process ends without waiting out the time.
+
+A server that offers no watch answers `watch` with `error` (section 2). A reader then follows a scene as over HTTP: it reads it again with `since` and `wait`, and sends that read again each time it is answered.
 
 ### 5.2 HTTP
 

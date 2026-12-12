@@ -17,7 +17,9 @@
  *     {"id": 7, "stopped": true}
  *
  * A watch needs an `id`, which names it, and a transport that keeps a connection, such as stdio, to send what changes;
- * its watches end with the connection.
+ * its watches end with the connection. A read held over such a connection (`wait`, `settled`) is answered at once, as
+ * the scene stands, when the other side sends its last message: nobody is left to follow it (spec 6.1 lets a server
+ * answer sooner), and the connection ends without one waiting out its time.
  *
  * A message that is none of these is answered with `error`, a sentence.
  */
@@ -88,7 +90,16 @@ export function messagesHandler<Context>(protocol: Protocol<Context>): MessageHa
     if (typeof request.address !== 'string') return said({ error: `"${kind}" names its scene by "address", such as "/".` });
     const wrong = wrongKind(request);
     if (wrong !== undefined) return said({ error: wrong });
-    if (kind === 'read') return said(await protocol.read(context, request as ReadRequest));
+    if (kind === 'read') {
+      const asked = request as ReadRequest;
+      if (peer === undefined || (asked.wait === undefined && asked.settled !== true)) return said(await protocol.read(context, asked));
+      const held = protocol.read(context, asked);
+      held.catch(() => {}); // Where the other side has gone first, what the held read comes to is nobody's.
+      const answer = await Promise.race([held, peer.ending.then(() => undefined)]);
+      if (answer !== undefined) return said(answer);
+      const { wait: _wait, settled: _settled, ...now } = asked;
+      return said(await protocol.read(context, now));
+    }
     if (kind === 'watch') {
       if (peer === undefined) return said({ error: 'A watch needs a transport that keeps a connection, such as stdio.' });
       if (!('id' in id)) return said({ error: 'A watch needs an "id", which names it.' });
