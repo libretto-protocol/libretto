@@ -191,38 +191,38 @@ test('an act or a check at an address that has moved is refused as gone and says
   assert.deepEqual(await server.check('ada', { address: '/old', path: ['add'] }), { ok: false, ...refusal });
 });
 
-/** An app with one scene at `/`: a note, and a conversation whose lines are the ids given. */
-function desk(): { state: { note: string; lines: string[] }; app: App<string> } {
-  const state = { note: 'start', lines: ['l1', 'l2', 'l3'] };
+/** An app with one scene at `/`: a note, and a conversation whose messages are the ids given. */
+function desk(): { state: { note: string; messages: string[] }; app: App<string> } {
+  const state = { note: 'start', messages: ['m1', 'm2', 'm3'] };
   const app: App<string> = () => ({
-    tree: { note: state.note, desk: conversation({ lines: state.lines.map(id => ({ id, text: `line ${id}`, status: 'said' })) }) },
+    tree: { note: state.note, desk: conversation({ messages: state.messages.map(id => ({ id, text: `message ${id}`, status: 'said' })) }) },
   });
   return { state, app };
 }
-const line = (id: string): JsonGroup => ({ id, text: `line ${id}`, status: 'said' });
+const message = (id: string): JsonGroup => ({ id, text: `message ${id}`, status: 'said' });
 
 test('a read of a view from a version is answered that view\'s changes, and nothing from outside it', async () => {
   const { state, app } = desk();
   const seat = serve(app).seat('ada');
-  const asked = { address: '/', part: ['desk', 'lines'], last: 2 };
+  const asked = { address: '/', part: ['desk', 'messages'], last: 2 };
   const first = await seat.read(asked) as Whole;
-  assert.deepEqual(first, { version: first.version, tree: { desk: { $: 'conversation', lines: [line('l2'), line('l3')] } }, part: ['desk', 'lines'], cut: [{ path: ['desk', 'lines'], count: 3 }] });
+  assert.deepEqual(first, { version: first.version, tree: { desk: { $: 'conversation', messages: [message('m2'), message('m3')] } }, part: ['desk', 'messages'], cut: [{ path: ['desk', 'messages'], count: 3 }] });
 
   // The scene changes outside the view only: no changes, at the scene's new version.
   state.note = 'changed';
   const outside = await seat.read({ ...asked, since: first.version }) as Difference;
   assert.notEqual(outside.version, first.version);
-  assert.deepEqual(outside, { version: outside.version, since: first.version, changes: [], part: ['desk', 'lines'], cut: [{ path: ['desk', 'lines'], count: 3 }] });
+  assert.deepEqual(outside, { version: outside.version, since: first.version, changes: [], part: ['desk', 'messages'], cut: [{ path: ['desk', 'messages'], count: 3 }] });
 
-  // A line is said: the changes take the view that was read to the view now, and the count is the scene's.
-  state.lines.push('l4');
+  // A message is said: the changes take the view that was read to the view now, and the count is the scene's.
+  state.messages.push('m4');
   const next = await seat.read({ ...asked, since: first.version }) as Difference;
-  assert.deepEqual(next.cut, [{ path: ['desk', 'lines'], count: 4 }]);
+  assert.deepEqual(next.cut, [{ path: ['desk', 'messages'], count: 4 }]);
   assert.ok(next.changes.length > 0);
-  for (const change of next.changes) assert.deepEqual(change.path.slice(0, 2), ['desk', 'lines']);
+  for (const change of next.changes) assert.deepEqual(change.path.slice(0, 2), ['desk', 'messages']);
   const applied = apply(first.tree, next.changes);
   assert.ok(applied.ok);
-  assert.deepEqual(applied.value, { desk: { $: 'conversation', lines: [line('l3'), line('l4')] } });
+  assert.deepEqual(applied.value, { desk: { $: 'conversation', messages: [message('m3'), message('m4')] } });
 
   // A part that is not there is refused, and so is a request that is not a view's.
   assert.deepEqual(await seat.read({ address: '/', part: ['shelf'] }), { sentence: 'Nothing is at ["shelf"] now.', code: 'gone' });
@@ -246,13 +246,13 @@ test('a read that waits on a view is held while only the rest of the scene chang
   await flush();
   assert.equal(answer, undefined);
 
-  state.lines.push('l4');
+  state.messages.push('m4');
   server.changed();
   await held;
   assert.ok(answer !== undefined && 'changes' in answer, 'answered a difference, not the whole view');
   const applied = apply(first.tree, (answer as unknown as Difference).changes);
   assert.ok(applied.ok);
-  assert.deepEqual(applied.value, { desk: { $: 'conversation', lines: [line('l3'), line('l4')] } });
+  assert.deepEqual(applied.value, { desk: { $: 'conversation', messages: [message('m3'), message('m4')] } });
 });
 
 test('an act sent again with its key is answered as it was and done once, and a refusal before doing anything is not kept', async () => {

@@ -40,7 +40,7 @@ test('a session prints the page whole, then only what changed, and says what a l
   await flush();
 });
 
-test('in a conversation a line is said, the line typed is not printed twice, and :back and :open move between scenes', async () => {
+test('in a conversation a message is said, the line typed is not printed twice, and :back and :open move between scenes', async () => {
   const { said, session: one, server } = session();
   await one.start();
   said.length = 0;
