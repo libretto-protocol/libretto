@@ -2,7 +2,7 @@ import { get, isList, isObject, itemsOf, jsonValueKey, keysOf, markOf, membersOf
 import { NODE_MEMBERS, fieldsOf as ownMembersOf } from '../src/apply.ts';
 import { argumentsOf, currentSidebarRow, mainConversation, sidebarControl, linkLabel, valueOf as heldBy, wordsOf } from '../src/presenter.ts';
 import type { Json, JsonGroup, Path } from '../src/types.ts';
-import type { SessionApp } from './session.ts';
+import { following, type SessionApp } from './session.ts';
 import type { Conversation } from '../src/conversations.ts';
 import { clean, editLine } from './edit-line.ts';
 import { ConversationPane, type Line, type Span, type Tone } from './conversation-pane.ts';
@@ -363,7 +363,7 @@ export class Tui<Context> {
         this.rows = []; this.edit = undefined; this.confirming = false; this.selected = undefined; this.message = answer.sentence;
       }
       this.redraw();
-    });
+    }, error => { if (generation === this.generation) this.report(following(address, error)); });
     if (generation !== this.generation) { stop(); return; }
     this.stop = stop;
     watching = true;

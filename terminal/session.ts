@@ -40,6 +40,10 @@ export type TerminalLook = {
   readonly scenes?: { readonly [address: string]: CliRenderer };
 };
 
+/** What a person is told when a scene being followed cannot be read. */
+export const following = (address: string, error: unknown): string =>
+  `${address} could not be read: ${(error instanceof Error ? error.message : String(error)).replace(/\.$/, '')}. It is read again each second.`;
+
 /** What a session needs of an app: to watch a scene, and to act in it. */
 export type SessionApp<Context> = Pick<Protocol<Context>, 'watch' | 'act' | 'read'>;
 
@@ -225,7 +229,10 @@ export class Session<Context> {
       this.tree = answer.tree;
       if (first) this.draw();
       else this.refresh();
-    }));
+    }), error => {
+      // Told once for a run of failed reads: the scene is read again each second until one succeeds.
+      if (this.running && this.address === address) this.edges.say(this.style('refusal', following(address, error)));
+    });
     if (!this.running || this.address !== address) return stop();
     this.stop = stop;
     watching = true;

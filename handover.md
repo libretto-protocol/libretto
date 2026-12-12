@@ -1,6 +1,6 @@
 # Handover: Libretto, scenes, bindings, presenters and the command
 
-6 December 2026, tenth handover. The website structure and showcase pass is done; the repository is being cleaned up
+12 December 2026, tenth handover. The website structure and showcase pass is done; the repository is being cleaned up
 before the next revisions. Read this file first, then `ROADMAP.md`. Earlier handovers are in git
 (`git log -- handover.md`).
 
@@ -66,6 +66,14 @@ much, but it uses Libretto's protocol: its own server implements read, act and c
 (`wait`, `settled`) and `stale`. It links to the `../libretto` folder (`"libretto": "link:../../../libretto"`), so
 what is on `main` is what Vili builds against.
 
+- **The branch `follow`** (12 December 2026), in the worktree `/home/gwn/proj/libretto/follow`, cut from `main`:
+  a watch kept on this side follows its scene with held reads, so Vili's `vili drive` (which serves its protocol
+  through `app.serve('stdio', 'messages')` and has no watch of its own) tells what changes after an act, such as a
+  guide's reply. Not merged: that is the author's word. The report is
+  `/home/gwn/proj/vili/coordination/report-libretto-follow.md`.
+- **What Vili's protocol should do for it:** honour `read`'s `signal` (`packages/core/src/seat-session.ts`). The
+  drive's own watch follows Vili's protocol with a held read out, and until Vili gives that read up when it is
+  withdrawn, `vili drive` stays up for the rest of the read's 30 seconds after its input ends.
 - **What Vili asked for, and got:** `difference` and `view` as subpaths; `libretto(protocol)` over a protocol it
   implements; the web presenter as a component that draws a given tree and takes differences. It needs neither live
   updates over HTTP nor WebSockets.
@@ -115,8 +123,21 @@ fetchHandler(handlers, {context, limit})   // @viliai/libretto/fetch: (Request) 
 - **Types:** `http({path})` is a mount (for `handler`); with `port` or `socket` it listens and needs `context`.
   `serve('stdio', 'rest')` is a type error. Scenes are not generic, so an app's `Context` is `any`.
 - **A protocol of one's own:** any object with `read`, `act` and `check`; `watch`, `changed`, `scenes`, `shape` and
-  `close` may be left out. Without `watch`, watches are kept on this side: read again after each act taken through the
-  app and on `changed()` (the HTTP client uses the same code). Every binding passes requests through untouched.
+  `close` may be left out. Without `watch`, watches are kept on this side (`src/watched.ts`): each watched scene is
+  followed with held reads, `since` and `wait: 30`, sent again as each is answered and at most once a second where
+  the server holds none (`src/follow.ts`), and read again after each act taken through the app and on `changed()`.
+  The HTTP client, and a stdio server that answers `watch` with `error`, use the same code (`src/remote.ts`). Every
+  binding passes requests through untouched; over stdio, a read held for a change (`wait` without `settled`) is
+  answered at once when the input ends, and a read with `settled` is held as ever.
+- **Withdrawing a read:** `read(context, request, signal?)` takes an `AbortSignal`. Once it aborts, a held read is
+  given up, its time no longer kept, and rejects with the signal's reason. The scenes' protocol honours it, the
+  remote one stops waiting (over HTTP it ends the request), and a protocol of one's own should: the following
+  withdraws its read when it stops, and the stdio server the read it answers early, so neither leaves a read held to
+  its end. `watch(context, request, watcher, failed?)`: where the watch is kept by following, `failed` is told when
+  a read fails or the watcher throws, once until a read succeeds; the terminal and the TUI say it.
+- **`close()` stops the following.** A watch kept on this side (a `libretto(protocol)` with no `watch`, or
+  `libretto(url)`, objects included) keeps a held read out for as long as it lasts, so a program that embeds one
+  stops its watches or calls `close()` when it is done, or its process stays up.
 - **A remote app is a whole app:** objects, handlers and `serve` work on it, so it can be served on again. Only
   `messages()` reaches an app; `http+unix://` URLs work under Node through Node's own HTTP client.
 - **The library's own HTTP server** (`node/http-server.ts`), used by `serve` and the command: 413 over the body limit
@@ -188,7 +209,7 @@ fetchHandler(handlers, {context, limit})   // @viliai/libretto/fetch: (Request) 
   element in place and listens on it alone (`data-act`, `data-set`, `data-to`). `mount(element, app, context,
   {presenter, scenes, webmcp})` follows the hash and rereads on focus; with `webmcp: true` it offers the scene to an
   agent as tools (bindings/webmcp.md). `web/libretto.css` keys on `data-kind`.
-- **TUI** (`terminal/tui.ts`, `node/tui.ts`, `libretto <target> engage tui`): action fields sit beside their button. Tab visits each control, arrows or `hjkl` navigate, Enter edits or activates, and `H` opens help. Scenes with sidebars put H Help in the bottom-left corner of the sidebar layout and show status below the address. Each action keeps its values for the session. Destructive actions ask for confirmation. HTTP scenes refresh every second; typing survives changes to other parts of the scene. Conversations render in scene order. A conversation at the end of a region fills its remaining rows regardless of focus. Its transcript scrolls above the composer. Tab reaches conversation actions and composer fields directly. Left and Right move along a horizontal bar. Ctrl+T and Ctrl+R cycle panes in either direction, including while editing. Digits select panes outside editing, and Ctrl+digit selects them where the terminal forwards the chord. Esc leaves typing. Scrolling up holds the reading position as replies arrive.
+- **TUI** (`terminal/tui.ts`, `node/tui.ts`, `libretto <target> engage tui`): action fields sit beside their button. Tab visits each control, arrows or `hjkl` navigate, Enter edits or activates, and `H` opens help. Scenes with sidebars put H Help in the bottom-left corner of the sidebar layout and show status below the address. Each action keeps its values for the session. Destructive actions ask for confirmation. A scene with no watch is followed with held reads; typing survives changes to other parts of the scene. Conversations render in scene order. A conversation at the end of a region fills its remaining rows regardless of focus. Its transcript scrolls above the composer. Tab reaches conversation actions and composer fields directly. Left and Right move along a horizontal bar. Ctrl+T and Ctrl+R cycle panes in either direction, including while editing. Digits select panes outside editing, and Ctrl+digit selects them where the terminal forwards the chord. Esc leaves typing. Scrolling up holds the reading position as replies arrive.
 - **CLI** (`terminal/`, `@viliai/libretto/terminal`; `node/terminal.ts`; `libretto <target> engage cli`):
   each action printed where the tree has it as the `/` command that takes it; a list's row actions once under it,
   after a blank line, as `For any row, by its number or id:`; links with their command; each conversation with its `:t` command. `:t desk.value` opens the shop's desk, accepts plain messages and prints each completed line once. `:back` returns to the same scene. The session

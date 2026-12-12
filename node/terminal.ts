@@ -11,7 +11,7 @@ import type { Style } from '../terminal/text.ts';
 import { ansiStyle } from '../terminal/ansi.ts';
 
 /** Runs the terminal on this process's input and output, at `address`, until `:quit` or the input's end. */
-export async function runTerminal<Context>(app: SessionApp<Context>, context: Context, address: string | undefined, look: TerminalLook, refresh?: () => Promise<void>): Promise<void> {
+export async function runTerminal<Context>(app: SessionApp<Context>, context: Context, address: string | undefined, look: TerminalLook): Promise<void> {
   const screen = process.stdout.isTTY === true && process.stdin.isTTY === true;
   const style: Style = screen && process.env.NO_COLOR === undefined ? ansiStyle : (_kind, text) => text;
 
@@ -57,13 +57,6 @@ export async function runTerminal<Context>(app: SessionApp<Context>, context: Co
   if (address === undefined) say('Use :open with a concrete scene address.');
   else await session.start();
   handling = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  async function poll(): Promise<void> {
-    try { if (session.inConversation) await refresh?.(); }
-    catch (error) { if (session.running) say(String(error)); }
-    if (session.running) timer = setTimeout(poll, 1000);
-  }
-  if (refresh) timer = setTimeout(poll, 1000);
   if (screen) prompt();
   try {
     for (;;) {
@@ -81,7 +74,6 @@ export async function runTerminal<Context>(app: SessionApp<Context>, context: Co
       if (screen) prompt();
     }
   } finally {
-    clearTimeout(timer);
     session.close();
     lines.close();
   }

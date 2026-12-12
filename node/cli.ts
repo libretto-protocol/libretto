@@ -567,9 +567,11 @@ async function engageMessages(): Promise<void> {
   const lines = createInterface({ input: process.stdin, output: process.stdout, prompt: 'm> ' });
   prompted = lines;
   let closed = (): void => {};
+  const ended = new Promise<void>(resolve => { closed = resolve; });
   const peer: Peer = {
     send: message => say(shown(message)),
-    closed: new Promise<void>(resolve => { closed = resolve; }),
+    ending: ended,
+    closed: ended,
     request: async () => { throw new Error('Nothing is asked of this terminal.'); },
     capabilities: undefined,
   };
@@ -611,10 +613,9 @@ if (mode === 'rest') {
   const sessionApp: Pick<Libretto<unknown>, 'watch' | 'act' | 'read'> = {
     watch: (...args) => app.watch(...args), act: (...args) => app.act(...args), read: (...args) => app.read(...args),
   };
-  const refresh = reached.kind === 'binding' && reached.transport.kind !== 'stdio' ? app.changed : undefined;
   if (mode === 'tui') {
-    await runTui(sessionApp, context, first()?.address, tuiPresenter, reload => swaps.push(reload), refresh, options.collapsed).catch(error => fail(sentenceOf(error)));
-  } else await runTerminal(sessionApp, context, first()?.address, { presenter: cliPresenter }, refresh);
+    await runTui(sessionApp, context, first()?.address, tuiPresenter, reload => swaps.push(reload), options.collapsed).catch(error => fail(sentenceOf(error)));
+  } else await runTerminal(sessionApp, context, first()?.address, { presenter: cliPresenter });
   await end();
 } else if (mode !== undefined) {
   const target = where(reached);

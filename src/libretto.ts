@@ -13,6 +13,10 @@
  *
  * `libretto(scenes, { types })` gives the scenes the types their code says (`libretto types`).
  *
+ * A watch kept on this side, of a protocol with no `watch` of its own or of a server over HTTP, follows its scene with
+ * a held read always out (watched.ts). `close()` stops the following: a program that watches such an app, objects
+ * included, closes it when it is done, or its process stays up.
+ *
  * Under Node, the app also has `serve`, which listens on a transport of its own (node/index.ts).
  */
 import { httpHandlerOf, messageHandlerOf, socketOf, type HTTPClientOptions, type HTTPMount, type MessageBinding, type Rest } from './bindings.ts';

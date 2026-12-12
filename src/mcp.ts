@@ -90,6 +90,8 @@ export type Peer = {
   readonly capabilities: JsonGroup | undefined;
   /** Sends a message unasked, such as a watched scene that changed. */
   readonly send: (message: Json) => void;
+  /** Resolves once the other side has sent its last message, before what it asked is all answered. */
+  readonly ending: Promise<void>;
   /** Resolves once the connection has ended. */
   readonly closed: Promise<void>;
 };

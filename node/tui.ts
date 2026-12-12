@@ -5,7 +5,7 @@ import { Tui, type CollapseMode, type SessionApp, type TuiPresenter } from '../t
 
 /** Attach a TUI session to the process's terminal and restore it on every exit path. */
 export async function runTui<Context>(app: SessionApp<Context>, context: Context, address: string | undefined, presenter: TuiPresenter,
-  onReload: (reload: () => void) => void, refresh?: () => Promise<void>, collapsed?: CollapseMode): Promise<void> {
+  onReload: (reload: () => void) => void, collapsed?: CollapseMode): Promise<void> {
   const { stdin, stdout } = process;
   if (!stdin.isTTY || !stdout.isTTY) throw new Error('The TUI needs an interactive terminal. Use engage cli for piped input.');
   const raw = stdin.isRaw;
@@ -19,7 +19,6 @@ export async function runTui<Context>(app: SessionApp<Context>, context: Context
   const styles = { heading: '\x1b[1m', label: '\x1b[90m', link: '\x1b[94m', button: '\x1b[36m', disabled: '\x1b[2m', focus: on, current, 'current-focus': current + '\x1b[4m' };
   const paint = (line: Line) => styledRuns(line).map(({ text, tone }) =>
     tone && (color || tone === 'focus' || tone === 'current' || tone === 'current-focus') ? styles[tone] + text + '\x1b[0m' : text).join('');
-  let timer: ReturnType<typeof setTimeout> | undefined;
   let finished!: () => void;
   const done = new Promise<void>(resolve => { finished = resolve; });
   const draw = () => {
@@ -85,16 +84,10 @@ export async function runTui<Context>(app: SessionApp<Context>, context: Context
     stdout.on('resize', draw);
     process.once('SIGTERM', stop).once('SIGINT', stop);
     onReload(() => { if (tui.running && tui.address) void tui.open(tui.address).catch(error => tui.report(String(error))); });
-    const poll = async () => {
-      try { await refresh?.(); } catch (error) { tui.report(String(error)); }
-      if (tui.running) timer = setTimeout(poll, 1000);
-    };
     const opened = address ? tui.open(address) : tui.key({ name: 'o', text: 'o' });
     await Promise.race([opened, done]);
-    if (tui.running && refresh) timer = setTimeout(poll, 1000);
     await done;
   } finally {
-    clearTimeout(timer);
     tui.close(); stdin.off('keypress', press).off('end', stop).pause(); stdout.off('resize', draw);
     process.off('SIGTERM', stop).off('SIGINT', stop).off('exit', restore);
     restore();

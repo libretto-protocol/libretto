@@ -48,8 +48,11 @@ export function serveStdio(handle: (message: Json, peer: Peer) => Promise<Json |
   const lines = createInterface({ input, crlfDelay: Infinity });
   let ended = (): void => {};
   const closed = new Promise<void>(resolve => { ended = resolve; });
+  let last = (): void => {};
+  const ending = new Promise<void>(resolve => { last = resolve; });
   const peer: Peer = {
     send: write,
+    ending,
     closed,
     request: (method, params) => new Promise<Json>((resolve, reject) => {
       const id = `libretto-${++sent}`;
@@ -105,6 +108,7 @@ export function serveStdio(handle: (message: Json, peer: Peer) => Promise<Json |
     void taken.finally(() => pending.delete(taken));
   });
   lines.on('close', () => {
+    last();
     // No answer can come any more to a request of the server's own.
     for (const waiter of waiting.values()) waiter.reject(new Error('The client went before it answered.'));
     waiting.clear();
@@ -153,10 +157,21 @@ export function stdioConnection(command: readonly string[]): Connection<unknown>
   });
   child.stdin.on('error', () => { /* the program went: its exit says so */ });
   return {
-    call: (_context, message) => new Promise<JsonGroup>((resolve, reject) => {
+    call: (_context, message, signal) => new Promise<JsonGroup>((resolve, reject) => {
       if (gone !== undefined) return reject(gone);
+      if (signal?.aborted) return reject(signal.reason);
       const id = typeof message.id === 'string' ? message.id : `m-${++sent}`;
-      waiting.set(id, { resolve, reject });
+      // A call withdrawn is no longer waited for; its answer, when it comes, is dropped.
+      const withdrawn = (): void => {
+        waiting.delete(id);
+        reject(signal?.reason);
+      };
+      const settle = <T,>(then: (value: T) => void) => (value: T): void => {
+        signal?.removeEventListener('abort', withdrawn);
+        then(value);
+      };
+      signal?.addEventListener('abort', withdrawn);
+      waiting.set(id, { resolve: settle(resolve), reject: settle(reject) });
       child.stdin.write(`${JSON.stringify({ ...message, id })}\n`);
     }),
     listen: taker => { notice = taker; },
