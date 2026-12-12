@@ -75,7 +75,7 @@ const
         }),
         ...(draft.notice ? {error: draft.notice} : {}),
     }),
-    conversation = thread => {
+    threadOf = thread => {
         const
             mail = messages.filter(each => each.thread === thread),
             first = mail[0],
@@ -126,7 +126,7 @@ export const
         if (!listed.some(([each]) => each === id))
             return mailbox(folder)
         return mailbox(folder, id, folder === 'drafts'
-            ? compose(drafts.get(id)) : conversation(id))
+            ? compose(drafts.get(id)) : threadOf(id))
     }, {
         params: {
             folder: {type: 'string', enum: Object.keys(folders)},
