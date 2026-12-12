@@ -2,7 +2,7 @@
 
 Working draft, version 0. 6 December 2026.
 
-Nothing here is stable. The choices behind this draft, and what it leaves for a later version, are listed in [open-questions.md](open-questions.md).
+Nothing here is stable. The choices behind this draft are listed in [decisions.md](decisions.md).
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as RFC 2119 defines them.
 

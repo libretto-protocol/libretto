@@ -54,7 +54,7 @@ The draft's own sentence for each hint was not read whole (section 6); this mapp
 
 ## 5. The person at the page
 
-The page asks the person before an agent's call takes an action whose `effect` is `destroy`. It does not yet ask before the person's own, as the terminal does (ROADMAP.md, Waiting). Where the person says no, the call is answered with a refusal, code `declined`. This is the face's choice, not the protocol's: a page with no person at it would not ask.
+The page asks the person before an agent's call takes an action whose `effect` is `destroy`. It does not yet ask before the person's own, as the terminal does. Where the person says no, the call is answered with a refusal, code `declined`. This is the face's choice, not the protocol's: a page with no person at it would not ask.
 
 ## 6. What was read, and what was tried
 

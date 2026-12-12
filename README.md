@@ -9,8 +9,8 @@ The design comes from Vili, a platform of apps, in whose engine it was worked ou
 **Status: working draft, version 0.** Nothing is stable. A reference library, version 0.1.0, implements it, with three example apps: a counter, a shop and a mail client.
 
 - [spec.md](spec.md): the data model, its JSON encoding, differences, the requests, and the parts that mean the same in every app.
-- [open-questions.md](open-questions.md): what is decided, what was adopted, and what is left for a later version.
-- [ROADMAP.md](ROADMAP.md): the work still to do, in order, and what waits.
+- [decisions.md](decisions.md): what is decided, and what was adopted.
+- [docs/code.md](docs/code.md): what is built, and how it stands with Vili.
 
 - [bindings/messages.md](bindings/messages.md): the requests as JSON messages, over HTTP or a connection such as stdio.
 - [bindings/http.md](bindings/http.md): REST, a scene's address as the resource, with an OpenAPI document.

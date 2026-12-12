@@ -1,27 +1,16 @@
-# Handover: Libretto, scenes, bindings, presenters and the command
+# The code
 
-12 December 2026, tenth handover. The website structure and showcase pass is done; the repository is being cleaned up
-before the next revisions. Read this file first, then `ROADMAP.md`. Earlier handovers are in git
-(`git log -- handover.md`). Section 1's note on the branch `messages` is the one thing added since.
+What this is: what is built in Libretto's library, its command, its showcase and its examples, how it stands with
+Vili, and how the spec and the bindings keep up with it. Open work is not here: it is the issues in
+`/home/gwn/proj/libretto/issues`.
 
-## 1. Start here
+## Checks and the showcase
 
-- **Where:** `/home/gwn/proj/libretto/libretto`, on `main`. Commit there unless a piece of work has a reason for a
-  branch of its own. Never push.
-- **The branch `messages`** (12 December 2026, decision 50), in the worktree `/home/gwn/proj/libretto/messages`: a
-  conversation's `lines` is `messages` (path step `$messages`) and `say` takes its words as `text`, in the spec, the
-  library, the examples, the site and the tests. It is not merged into `main`: Vili builds against `main` and reads
-  and writes `lines`, so the branch is merged together with Vili's side, at the author's word (section 3). Its first
-  commit also lets the mail example load again (a clash with the builder `conversation`, broken on `main` since
-  `ba7bccf`).
 - **Node 26:** `source ~/.nvm/nvm.sh && nvm use 26`. Dependencies are installed (`pnpm install`).
 - **Checks:** there are six TypeScript projects. `tsconfig.json`, `node/tsconfig.json`, `site/tsconfig.json`,
   `web/tsconfig.json` and `react/tsconfig.json` pass; `test/tsconfig.json` fails, because the tests still use the API
-  that was deleted. That is expected: do not fix it (section 2, tests). `pnpm typecheck` joins them with `&&` and so
+  that was deleted. That is expected: do not fix it (`AGENTS.md`, tests). `pnpm typecheck` joins them with `&&` and so
   stops at the test project: check the other five one by one, `npx tsc -p <project>`.
-- **How the author works:** one step at a time. Do one step, show it (the code that matters, what you tried and what it
-  gave), commit it, and wait. Where the author weighs a decision, bring a pick, a runner-up and a short trade-off, and
-  do not decide for them. Build when asked, or when the author has said to go ahead on that topic.
 - **The showcase** (`node node/site.ts`): Counter, Simple Shop and Email Client share live state across the Humans,
   SysAdmins, Programs and Models doors. The header is Libretto · Showcase · SDK · Spec. Humans shows the generated
   web app, server-rendered HTML and a custom React app (Counter and Shop). SysAdmins has the TUI and CLI. Programs
@@ -36,79 +25,44 @@ before the next revisions. Read this file first, then `ROADMAP.md`. Earlier hand
   `node node/cli.ts examples/mail/app.ts engage tui` for the terminal, or
   `node examples/server.js examples/mail/app.ts` for its server-rendered HTML at `/html`.
 - **Website copy:** the homepage, the SDK page, the showcase and the README describe the library as it is (checked
-  8 December 2026). The author has the site updated directly, with no review of the copy first.
+  8 December 2026).
 
-## 2. The author's rules
-
-These come from the author's own instructions, which a fresh agent does not see elsewhere. Follow them.
-
-- **Language:** everything in English: replies, code, comments, commit messages, docs. Nothing about the author (no
-  name, no personal detail) in any file.
-- **Tests wait entirely.** Do not write, update, run or delete any test until the author says so: they are designed at
-  the very end of this round. Do not remind the author of them. When tests are taken up, no test is committed without the author's explicit yes in chat, given on a case
-  that answers, specifically and briefly: what (each test by file and name, and how many); why (what it guards, the
-  bug it would catch); fold (which existing tests cover it, and why it cannot be a case in one of them); level (why
-  the cheapest level that catches it); cost (setup, I/O, timers, processes, said qualitatively); coupling (through the
-  public interface, what it mocks); determinism (no sleeps, real clocks, randomness, order dependence); strength (what
-  assertion fails, specific enough not to pass by accident); overlap with tooling (types, linter); net count (added
-  against removed); weakening (why any changed or removed assertion is intended); scope (the narrowest command that
-  runs it). A weak answer means fixing the test or dropping it, not padding the answer.
-- **API:** minimal and elegant; no hidden defaults: what draws or carries something is always named. Backward
-  compatibility is not a concern: make it as clean as it can be.
-- **Examples:** JavaScript (a typed `.ts` twin only where types are the point), no comments beyond a header, within 80
-  columns, in the author's `const` chains (see `examples/counter/app.ts`). Every server takes `PORT` with a default,
-  prints where it listens, and fails visibly. No argument parsing.
-- **The command's help** (`libretto help`) is wrapped at 66 columns, short, and documents everything.
-- **Verify before claiming;** say plainly what was not verified. Stop every server you start, by its process ID; never
-  `pkill` a pattern that can match the author's processes or your own shell.
-- **Commit after each piece of work.** Never commit the author's own uncommitted files or experiments.
-- **Decisions** are recorded in `open-questions.md`, numbered (the latest is 50, on the branch `messages`). A decision the author makes that
-  reverses or settles one goes there.
-
-## 3. Vili
+## Vili
 
 Vili is the other project in `/home/gwn/proj/vili/vili`, the reason Libretto exists. It does not use Libretto's tools
 much, but it uses Libretto's protocol: its own server implements read, act and check, with seats, `since`, held reads
 (`wait`, `settled`) and `stale`. It links to the `../libretto` folder (`"libretto": "link:../../../libretto"`), so
 what is on `main` is what Vili builds against.
 
-- **The branch `follow`** (12 December 2026), in the worktree `/home/gwn/proj/libretto/follow`, cut from `main`:
-  a watch kept on this side follows its scene with held reads, so Vili's `vili drive` (which serves its protocol
-  through `app.serve('stdio', 'messages')` and has no watch of its own) tells what changes after an act, such as a
-  guide's reply. Not merged: that is the author's word. The report is
+- **Following:** a watch kept on this side follows its scene with held reads, so Vili's `vili drive` (which serves
+  its protocol through `app.serve('stdio', 'messages')` and has no watch of its own) tells what changes after an act,
+  such as a guide's reply. It is in `main`; its report is
   `/home/gwn/proj/vili/coordination/report-libretto-follow.md`.
-- **What Vili's protocol should do for it:** honour `read`'s `signal` (`packages/core/src/seat-session.ts`). The
-  drive's own watch follows Vili's protocol with a held read out, and until Vili gives that read up when it is
-  withdrawn, `vili drive` stays up for the rest of the read's 30 seconds after its input ends.
+- **Vili's read and its `signal`:** the drive's own watch follows Vili's protocol with a held read out. Where Vili does
+  not give that read up when it is withdrawn (`packages/core/src/seat-session.ts`; vili#1463), `vili drive` can stay
+  up for the rest of the read's 30 seconds after its input ends.
 - **What Vili asked for, and got:** `difference` and `view` as subpaths; `libretto(protocol)` over a protocol it
   implements; the web presenter as a component that draws a given tree and takes differences. It needs neither live
   updates over HTTP nor WebSockets.
-- **What broke in Vili when `main` moved,** and is Vili's to move over: `packages/cli/src/agent-door.ts` imports
-  `libretto/mcp` and `libretto/stdio` (now `libretto(protocol)` then `app.serve('stdio', 'mcp', {context, asking, …})`),
-  and `packages/core/test/seat-session.test.ts` imports `libretto/conformance`, which was deleted. Whether
-  conformance comes back is open, with the tests.
-- **What Vili must change when `messages` is merged** (decision 50): a conversation's `lines` is `messages`, a path
-  step `$lines` is `$messages`, and `say`'s argument `line` is `text`. Vili builds conversations with
-  `protocolConversation({lines, …})` in `packages/core/src/seat-scene.ts` and fills the composer's `line` in
-  `packages/ui/src/kit-scene.ts`; the list is in the branch's report,
-  `/home/gwn/proj/vili/coordination/report-libretto-messages.md`.
+- **Messages** (decision 50): a conversation's `lines` is `messages`, a path step `$lines` is `$messages`, and `say`'s
+  argument `line` is `text`, in `main` here and in Vili's code.
 - **Talking to Vili:** an earlier session messaged Vili's agent session directly. This session cannot. Where Vili's
   needs matter to a decision, ask the author, who relays. Do not change anything under `../vili`.
 
-## 4. Address parameters
+## Address parameters
 
 The shop has a list of orders at `/`, orders at `/orders/{number}` and customers at `/customers/{number}`.
 A scene handler takes `(context, params)` and can return `refused(sentence, 'gone' | 'forbidden')`, or `busy(tree)` while work it knows of is under way (decision 38).
 `scene()` takes `address`, the parameter schemas in `params`, and optional representative `shapeParams`.
 The library takes string parameters and safe decimal integers. Query matching and multi-segment parameters are out
-of this step. The decisions are in `open-questions.md` (24).
+of this step. The decisions are in `decisions.md` (24).
 
 `link(scene, {params})`, `objects.order(context, {number: 42})` and the command's `app.order({number: 42})`
 all form a concrete address. `scenes` and `shape` publish templates and parameter schemas. HTTP chooses a scene by
 its longest matching prefix and gives literals priority at equal depth. OpenAPI includes both the scene's parameters
 and any row ID in an action's path.
 
-## 5. What is built
+## What is built
 
 ### The way in
 
@@ -247,7 +201,7 @@ whose default export is the context or a function of each request), `--header`, 
 The showcase runs the apps and presenters from here, and its code panels and code modal show these files: each
 door's command is its client file's header. An edit here is an edit to the website.
 
-## 6. The spec and the bindings
+## The spec and the bindings
 
 `spec.md` and `bindings/*.md` were brought up to date with the library on 5 December 2026: watch (6.8), scenes and
 shape (6.9) as optional requests, the bindings as they are (`messages.md` new, `http.md` rewritten for `resources`,
@@ -255,22 +209,6 @@ shape (6.9) as optional requests, the bindings as they are (`messages.md` new, `
 any change to what travels (a request, an answer, a binding's form) goes into the spec in the same piece of work.
 Spec 6.9 and the messages and HTTP binding documents describe address templates.
 
-`open-questions.md` decisions 17 to 22 describe the direction of the abandoned branch `serve-and-mount`, kept as
+`decisions.md` decisions 17 to 22 describe the direction of the abandoned branch `serve-and-mount`, kept as
 `git show 7a35bab`. The README and the SDK page were brought up to
 date with the library on 8 December 2026.
-
-## 7. Things learned the hard way
-
-- **`terminal/text.ts` uses non-breaking spaces** inside commands, so that a command is never broken when a line is
-  wrapped; an edit that matches that code must keep them.
-- **The terminal session splits a page into blocks at empty lines** to print only what changed: a presenter that wants
-  a blank-looking line inside one block writes a single space. A block is named by its first line's key, or by its
-  command where it starts with `/`.
-- **Testing a terminal:** pipe lines in for a script; for a real terminal use `script -qfc "<command>" /dev/null` and
-  feed it keys with pauses.
-- **Testing the web presenter:** start the example server in the background, open it in a browser, and stop it by its
-  process ID afterwards.
-- **curl's `--retry` repeats a request answered 500,** which looks like a hang or a repeated answer.
-- **A Unix socket's path** must be short (about 108 bytes on Linux): use a relative path from a short folder.
-- **The showcase uses esbuild** to bundle the React entry points. pnpm may report its build script as skipped.
-  Do not approve build scripts without the author.
