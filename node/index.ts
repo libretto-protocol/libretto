@@ -178,7 +178,8 @@ function servingOf<Context>(protocol: Protocol<Context>): Libretto<Context> {
 /** A POST over a Unix socket, its URL written as `http+unix://` (`socketOf`). */
 const postOnSocket: Post = (url, init) => new Promise((resolve, reject) => {
   const { socket, path } = socketOf(url) as { socket: string; path: string };
-  const sent = httpRequest({ socketPath: socket, path, method: init.method, headers: init.headers }, response => {
+  const withdraw = init.signal === undefined ? {} : { signal: init.signal as AbortSignal };
+  const sent = httpRequest({ socketPath: socket, path, method: init.method, headers: init.headers, ...withdraw }, response => {
     void Array.fromAsync(response.setEncoding('utf8')).then(parts => {
       const text = parts.join('');
       resolve({ status: response.statusCode ?? 0, text: async () => text });

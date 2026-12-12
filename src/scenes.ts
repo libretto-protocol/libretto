@@ -19,7 +19,7 @@ import { actionAt, link, toJson } from './build.ts';
 import { Action, Named, NodeWith, Raw, type Built, type BuiltGroup } from './built.ts';
 import { check } from './check.ts';
 import { fits } from './arguments.ts';
-import type { ActAnswer, ActRequest, Change, CheckAnswer, CheckRequest, Issues, Json, JsonGroup, Path, ReadAnswer, ReadRequest, ViewOf, Whole } from './types.ts';
+import type { ActAnswer, ActRequest, Change, CheckAnswer, CheckRequest, Issues, Json, JsonGroup, Path, ReadAnswer, ReadRequest, Signal, ViewOf, Whole } from './types.ts';
 import { asksView, view, viewProblem, viewed } from './view.ts';
 import { versionOf } from './version.ts';
 import { difference } from './difference.ts';
@@ -219,15 +219,21 @@ export type Watcher = (answer: ReadAnswer) => void;
  * would be refused, which does nothing; a watch of a scene; and the scenes there are.
  */
 export interface Protocol<Context> {
-  read(context: Context, request: ReadRequest): Promise<ReadAnswer>;
+  /**
+   * Reads a scene (spec 6.1). A read held with `wait` or `settled` is withdrawn when `signal` aborts: it is given up,
+   * its time no longer kept, and rejects with the signal's reason. A protocol of one's own should honour it, or a
+   * reader that stops following leaves a read held to its end.
+   */
+  read(context: Context, request: ReadRequest, signal?: Signal): Promise<ReadAnswer>;
   act(context: Context, request: ActRequest): Promise<ActAnswer>;
   check(context: Context, request: CheckRequest): Promise<CheckAnswer>;
   /**
    * Watches a scene, as one context: `watcher` is given the scene at once, before this resolves, and again each time
    * its version moves, until the watch is stopped with what this resolves to. A scene is read again after every action
-   * taken through the protocol, before the act answers, and on `changed()`.
+   * taken through the protocol, before the act answers, and on `changed()`. Where the watch is kept by following the
+   * scene with held reads (watched.ts), `failed` is told when a read of it fails, once until one succeeds again.
    */
-  watch(context: Context, request: { readonly address: string }, watcher: Watcher): Promise<() => void>;
+  watch(context: Context, request: { readonly address: string }, watcher: Watcher, failed?: (error: unknown) => void): Promise<() => void>;
   /** Reads every watched scene again, for a change from outside the protocol: a timer, another process, a database. */
   changed(): Promise<void>;
   readonly scenes: readonly SceneOf[];
@@ -403,8 +409,9 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
 
     // A read that holds the version now is told what changed since, nothing where nothing did (spec 6.1); any other is
     // answered whole. With `wait`, such a read is held until what it reads changes, its view where it asked for one
-    // (6.6), or the time is up; with `settled`, while the scene is busy (6.4). Either is held at most HOLD seconds.
-    async read(context, request) {
+    // (6.6), or the time is up; with `settled`, while the scene is busy (6.4). Either is held at most HOLD seconds, and
+    // until `signal` withdraws it.
+    async read(context, request, signal) {
       const { since } = request;
       const problem = viewProblem(request);
       if (problem !== undefined) return { sentence: problem, code: 'invalid' };
@@ -417,7 +424,7 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
       const seconds = timers.setTimeout === undefined ? 0 : Math.min(request.wait ?? (settled ? HOLD : 0), HOLD);
       // With `settled`, a scene that is not busy is answered at once, whether or not anything changed (6.1).
       if (seconds > 0 && (settled || (request.settled !== true && base !== undefined))) {
-        answer = await new Promise<ReadAnswer>(resolve => {
+        answer = await new Promise<ReadAnswer>((resolve, reject) => {
           let latest = first;
           const watcher = (given: ReadAnswer): void => {
             latest = viewing(given, of);
@@ -427,11 +434,21 @@ export function protocolOf<Context>(scenes: readonly Scene<Context>[]): Protocol
           };
           const watch: Watch = { context, address: request.address, told: versionIn(first), watcher, ...(settled ? { settled: true } : {}) };
           const timer = timers.setTimeout!(() => done(), seconds * 1000);
-          const done = (): void => {
+          const end = (): void => {
             timers.clearTimeout?.(timer);
             watches.delete(watch);
+            signal?.removeEventListener('abort', withdrawn);
+          };
+          const done = (): void => {
+            end();
             resolve(latest);
           };
+          const withdrawn = (): void => {
+            end();
+            reject(signal?.reason);
+          };
+          if (signal?.aborted) return withdrawn();
+          signal?.addEventListener('abort', withdrawn);
           watches.add(watch);
         });
       }

@@ -157,10 +157,21 @@ export function stdioConnection(command: readonly string[]): Connection<unknown>
   });
   child.stdin.on('error', () => { /* the program went: its exit says so */ });
   return {
-    call: (_context, message) => new Promise<JsonGroup>((resolve, reject) => {
+    call: (_context, message, signal) => new Promise<JsonGroup>((resolve, reject) => {
       if (gone !== undefined) return reject(gone);
+      if (signal?.aborted) return reject(signal.reason);
       const id = typeof message.id === 'string' ? message.id : `m-${++sent}`;
-      waiting.set(id, { resolve, reject });
+      // A call withdrawn is no longer waited for; its answer, when it comes, is dropped.
+      const withdrawn = (): void => {
+        waiting.delete(id);
+        reject(signal?.reason);
+      };
+      const settle = <T,>(then: (value: T) => void) => (value: T): void => {
+        signal?.removeEventListener('abort', withdrawn);
+        then(value);
+      };
+      signal?.addEventListener('abort', withdrawn);
+      waiting.set(id, { resolve: settle(resolve), reject: settle(reject) });
       child.stdin.write(`${JSON.stringify({ ...message, id })}\n`);
     }),
     listen: taker => { notice = taker; },

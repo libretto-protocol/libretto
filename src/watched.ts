@@ -5,15 +5,16 @@
  * - **No `watch`:** the watches are kept here. A watched scene is read at once, and from then on followed with held
  *   reads (follow.ts), so that what changes later shows as it comes: a reply written after the act that asked for it,
  *   another seat's act. It is also read again after every action taken through this protocol and on `changed()`; a
- *   watcher is told when its version moves. A protocol that can tell what changes by itself gives its own `watch`,
- *   and `changed` with it.
+ *   watcher is told when its version moves, and the watch's `failed` when a read fails. Stopping the watch, or
+ *   `close()`, stops the following and withdraws the read it has out with `read`'s `signal`, which the protocol
+ *   should honour. A protocol that can tell what changes by itself gives its own `watch`, and `changed` with it.
  * - **No `scenes`:** none are listed. Objects then open scenes by address (`$open`) only.
  * - **No `shape`:** no scene's shape is known ahead.
  * - **No `close`:** closing stops the watches kept here, and nothing else.
  */
 import { follow } from './follow.ts';
 import type { Protocol, Watcher } from './scenes.ts';
-import type { ReadAnswer, Whole } from './types.ts';
+import type { ReadAnswer, ReadRequest, Signal, Whole } from './types.ts';
 
 /** A protocol as someone implements it: the three requests, and whatever else it has. */
 export type ProtocolOf<Context> = Pick<Protocol<Context>, 'read' | 'act' | 'check'> & Partial<Omit<Protocol<Context>, 'read' | 'act' | 'check'>>;
@@ -66,7 +67,7 @@ export function completed<Context>(given: ProtocolOf<Context>): Protocol<Context
       if (answer.taken) await reread();
       return answer;
     },
-    async watch(context, request, watcher) {
+    async watch(context, request, watcher, failed) {
       const answer = await given.read(context, { address: request.address });
       // A scene that is not there is told once, and not watched.
       if (versionIn(answer) === undefined) {
@@ -76,7 +77,8 @@ export function completed<Context>(given: ProtocolOf<Context>): Protocol<Context
       const watch: Watch = { context, address: request.address, watcher, told: versionIn(answer), ...('tree' in answer ? { held: answer } : {}) };
       watches.add(watch);
       watcher(answer);
-      watch.stop = follow(given.read, context, request.address, () => watch.held, next => tell(watch, next));
+      const read = (_: Context, asked: ReadRequest, signal?: Signal): Promise<ReadAnswer> => given.read(context, asked, signal);
+      watch.stop = follow(read, context, request.address, () => watch.held, next => tell(watch, next), failed);
       return () => {
         watches.delete(watch);
         watch.stop?.();

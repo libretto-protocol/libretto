@@ -64,6 +64,16 @@ export type Cut = { readonly path: Path; readonly count: number };
 export type Viewed = { readonly part?: Path; readonly cut?: readonly Cut[] };
 
 export type ReadRequest = { readonly address: string; readonly since?: string; readonly wait?: number; readonly settled?: boolean } & ViewOf;
+/**
+ * What withdraws a read, an `AbortSignal` as every engine with timers has: once it aborts, a read still held is given
+ * up and rejects with its `reason`. A read that is answered at once may ignore it.
+ */
+export type Signal = {
+  readonly aborted: boolean;
+  readonly reason?: unknown;
+  addEventListener(type: 'abort', listener: () => void): void;
+  removeEventListener(type: 'abort', listener: () => void): void;
+};
 /** `key`: made by the seat for this one act, so that the act sent again is answered and not done twice (spec 6.2). */
 export type ActRequest = { readonly address: string; readonly path: Path; readonly input?: Json; readonly at?: string; readonly key?: string } & ViewOf;
 export type CheckRequest = { readonly address: string; readonly path: Path; readonly input?: Json };
