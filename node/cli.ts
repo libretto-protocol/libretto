@@ -83,8 +83,8 @@ Engage
   rest               HTTP shell and local Swagger UI for a module
                      or a REST mount (HTTP or Unix socket)
   spa                opens a browser-rendered page locally
-  html               opens a module on a temporary local server
-                     or an existing HTML URL in the browser
+  html               opens a local HTML server for an app or
+                     opens an existing HTML URL
   mcp                opens MCP Inspector for a local module,
                      HTTP endpoint or stdio program. The first
                      launch downloads Inspector through npm.
@@ -308,7 +308,7 @@ if (action === undefined || action === 'engage') {
   if (given === 'html') {
     if (options.headers.length) fail('A browser supplies its own request headers.');
     if (options.name !== undefined || options.version !== undefined || options.swagger) fail('HTML takes its own presenter and context options.');
-    if (reached.kind === 'binding') {
+    if (reached.kind === 'binding' && reached.transport.kind !== 'stdio') {
       if (reached.transport.kind !== 'http' || reached.binding === 'rest' || reached.binding === 'mcp') {
         fail('Give the browser an app module or an HTTP(S) HTML endpoint.');
       }
@@ -720,6 +720,7 @@ if (served.length > 0) {
     if (previewHTML) {
       const entry = first();
       if (entry) void openHTML(origin + entry.address);
+      else if (app.scenes.length === 0) void openHTML(origin + '/');
       else process.stderr.write('Open a concrete scene address under ' + origin + '. Scenes:\n' + sceneLines() + '\n');
     }
     for (const each of targets) {
