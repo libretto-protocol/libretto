@@ -5,8 +5,10 @@ that is done leaves it; the history says when.
 
 ## Next, in this order
 
-1. **The showcase:** live source editing follows the working clients.
-2. **Tests,** designed last, which end this round: none are written, run or changed before then. Whether
+1. **Merge the branch `messages`** (decision 50: a conversation's `lines` is `messages`, `say` takes `text`)
+   together with Vili's side of the rename, at the author's word. Not before: Vili builds against `main`.
+2. **The showcase:** live source editing follows the working clients.
+3. **Tests,** designed last, which end this round: none are written, run or changed before then. Whether
    `conformance` comes back is decided with them (a test of Vili's imports it).
 
 ## Waiting
