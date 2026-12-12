@@ -22,7 +22,7 @@ In Node, use `await app.serve(8793, 'html', {context, presenter: htmlPresenter})
 
 ## Pages and forms
 
-A `GET` to a listed scene's concrete address reads the scene and returns UTF-8 HTML. Address parameters use the same decoding and route precedence as the protocol. A moved scene returns a `303` to its new local address. `htmlPresenter` uses the web presenter's stylesheet, served at `/.libretto/presenter.css` below the mount.
+A `GET` to a concrete scene address reads the scene and returns UTF-8 HTML, even when the app does not list its scenes. Address parameters use the same decoding and route precedence as the protocol. A moved scene returns a `303` to its new local address. `htmlPresenter` uses the web presenter's stylesheet, served at `/.libretto/presenter.css` below the mount.
 
 Each action posts `application/x-www-form-urlencoded` to the current scene's address. The hidden `action` field carries the action path as a JSON array of strings, including row IDs. The hidden `at` field carries the rendered scene's version. Each argument has its own control named `arg.` followed by the argument name. This keeps names such as `action` available to applications.
 
@@ -57,7 +57,7 @@ const presenter = {
 app.handler(html({presenter}), http({path: '/html'}))
 ```
 
-A whole scene can be drawn its own way under its name in `scenes`. It receives the concrete `address`, the current `tree`, `render(path?)` and `escape(text)`. Return an HTML fragment, synchronously or asynchronously. Calling `render()` draws the scene with the presenter. Calling `render(['increment'])` embeds that action's form with its controls, version and validation feedback. Use `escape` for scene text interpolated into custom markup.
+A listed scene can be drawn its own way under its name in `scenes`. When the app does not list the scene, the presenter draws it. It receives the concrete `address`, the current `tree`, `render(path?)` and `escape(text)`. Return an HTML fragment, synchronously or asynchronously. Calling `render()` draws the scene with the presenter. Calling `render(['increment'])` embeds that action's form with its controls, version and validation feedback. Use `escape` for scene text interpolated into custom markup.
 
 ```js
 const scenes = {

@@ -83,12 +83,11 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
     if (local === cssPath && req.method === 'GET') return [200, { 'content-type': 'text/css; charset=utf-8' }, await readFile(styles, 'utf8')];
     const steps = addressSteps(local);
     const found = steps && routes.match(steps, true);
-    if (!found) return undefined;
-    if (!found.params) return problem(404, 'There is no scene here.');
+    if (!steps || steps.some(step => !step || step === '.' || step === '..' || /[\\/\x00-\x1f\x7f]/.test(step))) return undefined;
     // The scene's address is the path with the request's query, all but `conversation`.
     const asked = new URLSearchParams(req.path.slice(full.length));
     asked.delete('conversation');
-    const address = found.address + (asked.size > 0 ? '?' + asked.toString() : '');
+    const address = '/' + steps.map(encodeURIComponent).join('/') + (asked.size > 0 ? '?' + asked.toString() : '');
     if (req.method !== 'GET' && req.method !== 'POST') return [405, { allow: 'GET, POST' }, ''];
     if (req.method === 'POST') {
       if (!sameOrigin(req)) return problem(403, 'Submit the form from its own origin.');
@@ -106,9 +105,10 @@ export function htmlHandler<Context>(protocol: Protocol<Context>, options: HTMLO
       ? [response[0], { ...response[1], 'set-cookie': cookie }, response[2]] : response;
     const show = async (whole: Whole, sent?: Submission): Promise<HTTPResponse> => {
       const page = htmlPage(address, whole, href, sent, (path, schema) => recalled(forms, address, path, schema), options.presenter);
-      const own = options.scenes && Object.hasOwn(options.scenes, found.scene.name) ? options.scenes[found.scene.name] : undefined;
+      const name = found?.scene.name;
+      const own = name && options.scenes && Object.hasOwn(options.scenes, name) ? options.scenes[name] : undefined;
       const content = own ? await own(page) : page.render();
-      return withCookie(document(sent ? statusOf(sent.refusal) : 200, found.scene.name,
+      return withCookie(document(sent ? statusOf(sent.refusal) : 200, name ?? 'Libretto',
         (sent ? '<p data-kind="refusal">' + escapeHTML(sent.refusal.sentence) + '</p>' : '') + content));
     };
     if (req.method === 'GET') {
