@@ -664,10 +664,10 @@ A question put to this seat, waiting for its answer.
 | `title` | Optional. Its words as a face shows them, over its question. |
 | `description` | Optional. More on what it asks, as one sentence in the app's words. |
 | `summary` | What it asks, as a sentence. |
-| `parts` | Optional. Each proposed change the approval asks about, in order: data, a list of objects, each with `op` (the operation's name), optional `description` (what it does, as one sentence), optional `input` (its arguments, JSON), and optional `outcome` (`executed`, `failed`, `left-out` or `not-run`, or an object with `status` and optional `result` or `reason`). |
+| `parts` | Optional. Each proposed change the approval asks about, in order: data, a list of objects, each with `op` (the operation's name), optional `description` (what it does, as one sentence), optional `input` (its arguments, JSON), and optional `outcome` (`executed`, `failed`, `uncertain`, `left-out` or `not-run`, or an object with `status` and optional `result` or `reason`). |
 | `changed` | Optional. Fields a part would change that moved while the approval waited: data, an object from each field's name to its value now. |
 
-A face shows each item of `parts` and any `changed` values above the approval's answers. Its answers are the actions it holds, the app's own members (3.6), for example `yes`, `no`, `reply` and `withdraw`.
+A face shows each item of `parts` and any `changed` values above the approval's answers. Its answers are the actions it holds, the app's own members (3.6), for example `yes`, `no`, `reply`, `withdraw` and `reconcile`.
 
 ### 7.3 `field`
 
