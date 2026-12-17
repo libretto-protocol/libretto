@@ -1,6 +1,6 @@
 # Libretto: a scene as state and actions
 
-Working draft, version 0. 6 December 2026.
+Working draft, version 0. 17 December 2026.
 
 Nothing here is stable. The choices behind this draft are listed in [decisions.md](decisions.md).
 
@@ -626,6 +626,7 @@ Messages said, and the actions by which a seat takes part.
 | `say` | An action, a node, that says a message. Its `input` requires a string named `text`, the message's words, and MAY declare additional arguments. Absent where this seat cannot speak here at all. |
 | `approvals` | A list of `approval` parts waiting for this seat's answer, each a node. |
 | `error` | Why the conversation has stopped, as a sentence, where it stopped on a failure that left no message. Absent otherwise. |
+| `floor` | Optional. Who is asked to speak while a turn is open: data, an object with optional `speakers` (a list of names, in turn order), optional `serial` (`true` when they speak one at a time in that order), and optional `only` (where a message said on this turn is not for everyone, who it is for, in words). Absent when no turn is open. |
 
 A message:
 
@@ -649,7 +650,7 @@ Rules:
 - **`open` and `say` say different things.** `say` with `off` is "not now", for example not this seat's turn. `open` being `false` is "never again". A seat that waits for its turn stops waiting when the conversation is no longer open.
 - A conversation says nothing of its own about being busy. Whether more is coming is said for the scene (6.4), and a message that is `writing` shows it.
 - A conversation promises nothing about how long a message stays. A server takes a message out with `remove` (5.2).
-- A conversation MAY say whose turn it is, and who is next, as members of its own. Version 0 gives them no fixed form.
+- **The floor and the conversation's own controls.** `floor` tells a face and a seat who is asked to speak now, and whether what they say goes only to some seats. Any other controls and state of the conversation — such as `pass`, `skip`, `compact`, `retry`, `leave`, `readAloud`, `stopReading`, `unread`, or a `voice` group of live controls and actions — are the app's own members (3.6), each a node, which a face draws with the conversation.
 
 A seat that wants only finished messages waits for `said`. One that reacts sooner, to show the words as they come, can.
 
@@ -663,8 +664,10 @@ A question put to this seat, waiting for its answer.
 | `title` | Optional. Its words as a face shows them, over its question. |
 | `description` | Optional. More on what it asks, as one sentence in the app's words. |
 | `summary` | What it asks, as a sentence. |
+| `parts` | Optional. Each proposed change the approval asks about, in order: data, a list of objects, each with `op` (the operation's name), optional `description` (what it does, as one sentence), optional `input` (its arguments, JSON), and optional `outcome` (`executed`, `failed`, `left-out` or `not-run`, or an object with `status` and optional `result` or `reason`). |
+| `changed` | Optional. Fields a part would change that moved while the approval waited: data, an object from each field's name to its value now. |
 
-Its answers are the actions it holds, the app's own members (3.6), for example `yes` and `no`.
+A face shows each item of `parts` and any `changed` values above the approval's answers. Its answers are the actions it holds, the app's own members (3.6), for example `yes`, `no`, `reply` and `withdraw`.
 
 ### 7.3 `field`
 
