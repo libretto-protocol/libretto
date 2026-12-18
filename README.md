@@ -10,7 +10,7 @@ The design comes from Vili, a platform of apps, in whose engine it was worked ou
 
 - [spec.md](spec.md): the data model, its JSON encoding, differences, the requests, and the parts that mean the same in every app.
 - [decisions.md](decisions.md): what is decided, and what was adopted.
-- [docs/code.md](docs/code.md): what is built, and how it stands with Vili.
+- [code.md](code.md): what is built, and how it stands with Vili.
 
 - [bindings/messages.md](bindings/messages.md): the requests as JSON messages, over HTTP or a connection such as stdio.
 - [bindings/http.md](bindings/http.md): REST, a scene's address as the resource, with an OpenAPI document.
