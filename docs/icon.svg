@@ -1,16 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <style>
-    .forging { stroke: #2f5fd0; }
-    .flare { fill: #2f5fd0; }
-    .spark { fill: #c97d22; }
+    .stroke { stroke: #c97d22; }
+    .fill { fill: #c97d22; }
     @media (prefers-color-scheme: dark) {
-      .forging { stroke: #8db0f5; }
-      .flare { fill: #8db0f5; }
-      .spark { fill: #f2b26b; }
+      .stroke { stroke: #f2b26b; }
+      .fill { fill: #f2b26b; }
     }
   </style>
-  <circle class="forging" cx="32" cy="32" r="25.2" stroke-width="4.8"/>
-  <path class="flare" d="M30 49.1A4.5 4.5 0 0 1 23.9 53.3V56H40.1V53.3A4.5 4.5 0 0 1 34 49.1Z"/>
-  <path class="forging" d="M32 55V27.5M32 41C32 34.5 20.5 35 20.5 28.5M32 41C32 34.5 43.5 35 43.5 28.5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-  <path class="spark" d="M32 11.4C33.4 15.4 33.4 15.4 37.4 16.8C33.4 18.2 33.4 18.2 32 22.2C30.6 18.2 30.6 18.2 26.6 16.8C30.6 15.4 30.6 15.4 32 11.4Z"/>
+  <circle class="stroke" cx="32" cy="32" r="25.2" stroke-width="4.8"/>
+  <path class="fill" d="M30 49.1A4.5 4.5 0 0 1 23.9 53.3V56H40.1V53.3A4.5 4.5 0 0 1 34 49.1Z"/>
+  <path class="stroke" d="M32 55V27.5M32 41C32 34.5 20.5 35 20.5 28.5M32 41C32 34.5 43.5 35 43.5 28.5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="fill" d="M32 11.4C33.4 15.4 33.4 15.4 37.4 16.8C33.4 18.2 33.4 18.2 32 22.2C30.6 18.2 30.6 18.2 26.6 16.8C30.6 15.4 30.6 15.4 32 11.4Z"/>
 </svg>
