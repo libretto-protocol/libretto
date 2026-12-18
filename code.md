@@ -18,7 +18,8 @@ Vili, and how the spec and the bindings keep up with it. Open work is not here: 
   explorer, the MCP App (the page drawn when a model calls `show`, in a stand-in host frame written in
   `site/showcase-mcp-app.ts`), native WebMCP and a localhost-only link that starts the official npm MCP Inspector,
   owned by the showcase process; Inspector 2.18.0 draws the MCP App in its Apps tab. The code modal shows each app's `app.ts`, its `presenter.jsx` and `examples/server.js` on port 8080, with short
-  client targets. Keep that contract.
+  client targets. Keep that contract. Run `pnpm build:site` (`node node/build-site.ts`) to bundle the static site and
+  in-browser showcase into `docs/` for GitHub Pages.
 - **Composer and mail:** decisions 31 and 33 are implemented. The line-oriented CLI accepts named arguments in a
   focused conversation. Multiline conversations in the TUI and browser use Enter for paragraphs and have an explicit submit control.
   Mail marks the current folder and thread independently with `sidebar.current` (spec 7.6). Run

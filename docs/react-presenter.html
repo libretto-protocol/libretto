@@ -4,11 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Libretto React presenter</title>
-<link rel="stylesheet" href="/site/site.css">
-<link rel="stylesheet" href="./custom-client.css">
+<link rel="stylesheet" href="site.css">
 </head>
 <body class="preview">
 <main></main>
-<script type="module" src="./custom-client.js"></script>
+<script type="module">
+const requested = new URLSearchParams(location.search).get('app');
+const name = requested === 'order' || requested === 'mail' ? requested : 'counter';
+const link = document.createElement('link');
+link.rel = 'stylesheet';
+link.href = 'assets/custom-' + name + '.css';
+document.head.append(link);
+await import('./assets/custom-' + name + '.js');
+</script>
 </body>
 </html>

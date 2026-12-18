@@ -1,6 +1,7 @@
 import { libretto } from '../src/index.ts';
 import { mount, webPresenter } from '../web/index.ts';
 import { show } from './highlight.ts';
+import { showcaseHost } from './runtime.ts';
 
 type Tool = { name: string };
 type ModelContext = EventTarget & {
@@ -51,7 +52,10 @@ if (model) {
 } else status.textContent = 'WebMCP is unavailable in this browser. The scene remains interactive.';
 
 try {
-  const app = await libretto('/showcase/' + name + '/messages', { headers: { 'showcase-door': 'webmcp' } });
+  const host = showcaseHost();
+  const app = host
+    ? await host.connect(name, 'webmcp')
+    : await libretto('/showcase/' + name + '/messages', { headers: { 'showcase-door': 'webmcp' } });
   const mounted = await mount(document.querySelector('main')!, app, {}, { presenter: webPresenter, webmcp: true });
   const refresh = window.setInterval(() => {
     if (!document.hidden) void app.changed().catch(error => { status.textContent = String(error); });

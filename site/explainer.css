@@ -1,0 +1,82 @@
+/* The explainer: prose on the left, code on the right, section by section, as API documentation is laid out. */
+:root {
+  --page: #fbfbf9;
+  --ink: #1d1d1b;
+  --soft: #5d5d58;
+  --rule: #e4e3de;
+  --accent: #2f5fd0;
+  --code-bg: #15171c;
+  --code-ink: #dfe3ea;
+  --code-soft: #8b93a3;
+  --code-key: #9cc4ff;
+  --code-string: #b9e39b;
+  --code-mark: #f2b26b;
+  --code-rule: #262a33;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #121211;
+    --ink: #e9e9e6;
+    --soft: #a2a29b;
+    --rule: #2c2c28;
+    --accent: #8db0f5;
+    --code-bg: #0b0c0f;
+    --code-rule: #1f222a;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 18px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--accent); }
+code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+:not(pre) > code { font-size: max(16px, .9em); background: color-mix(in srgb, var(--rule) 60%, transparent); padding: .05em .35em; border-radius: 4px; }
+
+.row { border-bottom: 1px solid var(--rule); }
+/* The prose and the code side by side and centred, the prose the wider, three to two: the space left of the prose equals the space right of the code, and there is none where the screen has none to spare. */
+.row { display: grid; grid-template-columns: min(60%, 768px) min(40%, 512px); justify-content: center; }
+.prose { padding: 40px 44px; min-width: 0; }
+.side { background: var(--code-bg); color: var(--code-ink); padding: 40px 32px; min-width: 0; }
+.side .stick { position: sticky; top: 64px; display: grid; gap: 18px; }
+.prose h1 { font: 700 46px/1.15 system-ui, sans-serif; letter-spacing: -.02em; margin: 0 0 16px; }
+.prose h2 { font: 700 27px/1.25 system-ui, sans-serif; margin: 0 0 14px; letter-spacing: -.01em; }
+.prose h3 { font: 600 19px/1.3 system-ui, sans-serif; margin: 26px 0 8px; }
+.prose p, .prose li { margin: 0 0 14px; }
+.prose ul, .prose ol { padding-left: 22px; margin: 0 0 14px; }
+.lead { font-size: 23px; color: var(--soft); }
+.tagline { font: italic 30px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--accent); margin: -8px 0 22px; }
+.kicker { font: 600 16px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .1em; color: var(--accent); margin-bottom: 8px; }
+.claim { border-left: 3px solid var(--accent); padding: 4px 0 4px 16px; margin: 20px 0; font-size: 21px; }
+.note { font-size: 16px; color: var(--soft); }
+table.compare { width: 100%; border-collapse: collapse; font: 16px/1.45 system-ui, sans-serif; margin: 8px 0 16px; }
+table.compare th, table.compare td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+table.compare th { color: var(--soft); font-weight: 600; }
+.refs { font-size: 16px; }
+.refs li { margin-bottom: 8px; }
+
+.block { border: 1px solid var(--code-rule); border-radius: 8px; overflow: hidden; }
+.block .label { display: flex; justify-content: space-between; padding: 6px 12px; font: 12px system-ui, sans-serif; color: var(--code-soft); border-bottom: 1px solid var(--code-rule); }
+.block pre { margin: 0; padding: 14px 14px; font-size: 13px; line-height: 1.55; overflow-x: auto; white-space: pre; }
+.side p { font: 16px/1.5 system-ui, sans-serif; color: var(--code-soft); margin: 0; }
+.k { color: var(--code-key); }
+.s { color: var(--code-string); }
+.m { color: var(--code-mark); }
+.c { color: var(--code-soft); font-style: italic; }
+.kw { color: #c792ea; }
+.n { color: #f78c6c; }
+.fn { color: #82aaff; }
+
+.hero .prose { padding-bottom: 64px; }
+.cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; font: 17px system-ui, sans-serif; }
+.cta a { padding: 9px 16px; border-radius: 8px; border: 1px solid var(--accent); text-decoration: none; }
+.cta a.primary { background: var(--accent); color: var(--page); }
+
+@media (max-width: 980px) {
+  .row { grid-template-columns: minmax(0, 1fr); }
+  .prose { padding: 28px 16px; }
+  .side { padding: 20px 16px 28px; }
+  .side .stick { position: static; }
+  .prose h1 { font-size: 37px; }
+    }
+
+td code { white-space: normal; overflow-wrap: anywhere; }

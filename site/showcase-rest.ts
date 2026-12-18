@@ -1,4 +1,5 @@
 import { show } from './highlight.ts';
+import { showcaseFetch } from './runtime.ts';
 
 type Method = 'GET' | 'POST';
 type Parameter = { name: string; in: string; schema: { type: string } };
@@ -37,12 +38,12 @@ function exampleFor(path: string, parameter: Parameter): string {
   return '';
 }
 
-export function showRest(base: string, address: string): () => void {
+export function showRest(base: string, address: string, links?: { swagger?: string; openapi?: string }): () => void {
   const controller = new AbortController();
   const { signal } = controller;
   const documentUrl = base + '/.libretto/openapi.json';
-  element<HTMLAnchorElement>('swagger').href = base + '/.libretto/api';
-  element<HTMLAnchorElement>('openapi').href = documentUrl;
+  element<HTMLAnchorElement>('swagger').href = links?.swagger ?? base + '/.libretto/api';
+  element<HTMLAnchorElement>('openapi').href = links?.openapi ?? documentUrl;
   operation.replaceChildren();
   operation.disabled = send.disabled = true;
   parameters.replaceChildren();
@@ -51,7 +52,7 @@ export function showRest(base: string, address: string): () => void {
 
   async function load(): Promise<void> {
     try {
-      const response = await fetch(documentUrl, { signal });
+      const response = await showcaseFetch(documentUrl, { signal });
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const spec = await response.json() as Document;
       if (signal.aborted) return;
@@ -122,7 +123,7 @@ export function showRest(base: string, address: string): () => void {
         status.textContent = '';
         send.disabled = operation.disabled = true;
         try {
-          const response = await fetch(url, {
+          const response = await showcaseFetch(url, {
             method: endpoint.method, headers, ...(payload === undefined ? {} : { body: payload }), signal,
           });
           const text = responseBody(response, await response.text());

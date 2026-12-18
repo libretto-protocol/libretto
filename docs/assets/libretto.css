@@ -1,0 +1,120 @@
+/* The default web presenter, styled by the kinds in the scene. */
+[data-kind="scene"] {
+  color-scheme: light dark;
+  --paper: light-dark(#fff, #1e1e1c);
+  --page: light-dark(#f7f7f5, #141413);
+  --ink: light-dark(#1d1d1b, #ececea);
+  --quiet: light-dark(#6b6b66, #9a9a94);
+  --edge: light-dark(#e3e2de, #34342f);
+  --blue: light-dark(#2f5fd0, #7ea2f2);
+  --on-blue: light-dark(#fff, #0d1424);
+  --red: light-dark(#b3261e, #f2877e);
+  max-width: 760px; color: var(--ink); background: var(--page); padding: 16px 0 0;
+  font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+[data-kind="scene"] a { color: var(--blue); }
+[data-kind="scene"] :is(dt, th, legend, button)::first-letter { text-transform: uppercase; }
+[data-kind="group"] { margin: 0; min-width: 0; }
+[data-kind="group"] > div { display: flex; gap: .75rem; align-items: baseline; margin: .25rem 0; }
+[data-kind="group"] dt { min-width: 6rem; color: var(--quiet); }
+[data-kind="group"] dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+:is([data-kind="scene"], [data-kind="sidebar-layout"]) > dl { display: grid; gap: 14px; }
+:is([data-kind="scene"], [data-kind="sidebar-layout"]) > dl > div { display: block; margin: 0; }
+:is([data-kind="scene"], [data-kind="sidebar-layout"]) > dl > div:is([data-member="string"], [data-member="boolean"], [data-member="number"], [data-member="null"], [data-member="link"]) {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px;
+  background: var(--paper); border: 1px solid var(--edge); border-radius: 8px; padding: 8px 14px;
+}
+:is([data-kind="scene"], [data-kind="sidebar-layout"]) > dl > div > dt:has(+ dd > :is(dl, ul, table, section)) {
+  margin: 0 0 7px; font-size: 15px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em;
+}
+[data-kind="scene"] dd > :is(dl, ul, table, section, form), [data-kind="scene"] [data-kind="approval"] {
+  background: var(--paper); border: 1px solid var(--edge); border-radius: 8px;
+}
+[data-kind="scene"] dd > :is(dl, section, form), [data-kind="scene"] [data-kind="approval"] { padding: 12px 14px; }
+[data-kind="scene"] dd > ul { padding: 12px 14px 12px 32px; }
+[data-kind="rows"] { width: 100%; border-spacing: 0; border-collapse: separate; }
+[data-kind="rows"] :is(th, td) { padding: 8px 12px; text-align: left; vertical-align: baseline; }
+[data-kind="rows"] td { border-top: 1px solid var(--edge); }
+[data-kind="rows"] th { color: var(--quiet); font-size: 15px; font-weight: 600; }
+[data-kind="row-actions"] { text-align: right; }
+[data-kind="row-actions"] > * + * { margin-left: .5rem; }
+[data-kind="scene"] button { font: inherit; padding: 6px 14px; border: 1px solid var(--blue); border-radius: 6px; background: var(--blue); color: var(--on-blue); cursor: pointer; }
+[data-kind="scene"] fieldset > button { justify-self: start; }
+[data-kind="scene"] button:disabled { opacity: .45; cursor: default; }
+[data-kind="scene"] button[data-effect="destroy"] { color: var(--red); border-color: var(--red); background: transparent; }
+[data-kind="scene"] fieldset { display: grid; min-width: 0; padding: 0; margin: 0; border: 0; gap: 8px; }
+[data-kind="scene"] legend { padding: 0; font-weight: 650; }
+[data-kind="scene"] :is(input, select, textarea) { box-sizing: border-box; width: 100%; color: var(--ink); background: var(--page); border: 1px solid var(--edge); border-radius: 6px; padding: 6px 8px; font: inherit; }
+[data-kind="scene"] input[type="checkbox"] { width: auto; }
+[data-kind="scene"] :is([data-kind="off"], label > span, [data-kind="empty"]) { color: var(--quiet); }
+[data-kind="empty"] { margin: 0 0 8px; }
+[data-kind="scene"] [data-kind="conversation"] form fieldset { display: flex; align-items: end; }
+[data-kind="conversation"] form label { flex: 1; }
+[data-kind="conversation"] [data-kind="message"] { background: var(--page); border-radius: 6px; padding: 6px 10px; }
+[data-kind="action"] label, [data-kind="field"] { display: inline-flex; flex-direction: column; gap: .15rem; }
+[data-kind="action"] label > span, [data-kind="field"] > span { font-size: .85em; }
+[data-kind="off"], [data-kind="refusal"], [data-kind="issue"], [data-kind="reason"] { display: block; font-size: .85em; }
+[data-kind="refusal"], [data-kind="issue"] { color: var(--red, #b3261e); }
+[data-kind="messages"] { list-style: none; padding: 0; margin: 0; }
+[data-kind="message"] { margin: .25rem 0; }
+[data-kind="message"][data-own] { text-align: right; }
+[data-kind="speaker"] { font-weight: 600; margin-right: .5rem; }
+[data-kind="only"] { color: var(--quiet); margin-right: .5rem; }
+[data-kind="message"][data-status="writing"] [data-kind="text"]::after { content: " …"; color: var(--quiet); }
+[data-kind="message"]:is([data-status="failed"], [data-status="cut"]) [data-kind="text"] { color: var(--quiet); text-decoration: line-through; }
+[data-kind="image"] img { max-width: 100%; }
+[data-kind="ended"], [data-kind="error"] { color: var(--quiet); font-style: italic; }
+[data-kind="scene"]:has(> [data-kind="sidebar-layout"]) { max-width: none; }
+[data-kind="sidebar-layout"] {
+  display: flex; flex-direction: column; gap: .75rem;
+  max-height: 90vh; min-height: 0; min-width: 0;
+}
+[data-kind="sidebar-layout"][data-beside] { flex-direction: row; }
+[data-kind="sidebar-layout"] > * { min-height: 0; min-width: 0; overflow: auto; }
+[data-kind="sidebar-layout"] > :is(dl, [data-kind="sidebar-layout"]) { flex: 1 1 auto; align-content: start; }
+[data-kind="sidebar-region"] { max-height: 45vh; }
+[data-kind="sidebar-layout"][data-beside] > [data-kind="sidebar-region"] { flex: 2 1 0; max-height: none; }
+[data-kind="sidebar-layout"][data-beside] > :is(dl, [data-kind="sidebar-layout"]) { flex: 3 1 0; }
+[data-kind="sidebar-layout"][data-beside][data-narrow] > [data-kind="sidebar-region"] { flex: 1 1 0; }
+[data-kind="sidebar-layout"][data-beside][data-narrow] > :is(dl, [data-kind="sidebar-layout"]) { flex: 4 1 0; }
+/* Where the scene itself is narrow, as on a phone, a sidebar beside it goes above or below it instead. */
+[data-kind="scene"] { container-type: inline-size; }
+@container (max-width: 480px) {
+  [data-kind="sidebar-layout"][data-beside] { flex-direction: column; max-height: none; }
+  [data-kind="sidebar-layout"][data-beside] > :is(dl, [data-kind="sidebar-layout"], [data-kind="sidebar-region"]),
+  [data-kind="sidebar-layout"][data-beside][data-narrow] > :is(dl, [data-kind="sidebar-layout"], [data-kind="sidebar-region"]) {
+    flex: none; overflow: visible;
+  }
+  [data-kind="sidebar-layout"][data-beside] > [data-kind="sidebar-region"] { max-height: 45vh; overflow: auto; }
+}
+[data-kind="sidebar"] { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; }
+[data-kind="sidebar"] > * { min-width: 0; max-width: 100%; }
+[data-kind="sidebar"] > ul { display: flex; justify-content: center; flex-wrap: wrap; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+[data-kind="sidebar"] > ul > li { flex: none; }
+[data-kind="sidebar"][data-beside] > ul { flex-direction: column; flex-wrap: nowrap; align-items: center; }
+[data-kind="sidebar"] > ul > li[aria-current="true"] {
+  box-shadow: inset 3px 0 var(--ink);
+}
+[data-kind="sidebar"] > ul > li[aria-current="true"] > [data-kind="action"] button {
+  color: var(--ink); background: var(--paper); border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+[data-kind="sidebar"] > ul > li[aria-current="true"] > a { font-weight: 700; text-decoration: underline double; }
+/* Button-only sidebar lists share the width of their widest control. */
+[data-kind="sidebar"] > ul:not(:has(> li > :not([data-kind="action"]), label)) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  width: max-content;
+  & fieldset { grid-template-columns: minmax(0, 1fr); }
+  & button { box-sizing: border-box; min-width: 0; width: 100%; overflow-wrap: anywhere; }
+  & small { contain: inline-size; }
+}
+[data-kind="sidebar"][data-beside] > ul:not(:has(> li > :not([data-kind="action"]), label)) {
+  grid-auto-flow: row;
+  max-width: 100%;
+}
+[data-kind="conversation"] h3 { margin: 0 0 .5rem; }
+
+[data-kind="conversation"] textarea[data-composer] { field-sizing: content; min-height: 2em; max-height: 7em; overflow-y: auto; }
+[data-kind="conversation"] [data-kind="text"] { white-space: pre-wrap; }

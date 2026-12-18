@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Showcase · Libretto</title>
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="bar.css">
+<script type="module" src="showcase.ts"></script>
+</head>
+<body class="showcase">
+<header class="site-bar">
+  <a class="home" href="index.html">Libretto</a>
+  <nav>
+    <a href="showcase.html" aria-current="page">Showcase</a>
+    <a href="library.html">SDK</a>
+    <a href="spec.html">Spec</a>
+  </nav>
+  <span class="status">Working draft · version 0</span>
+</header>
+
+<div class="intro">
+  <fieldset id="app" class="app-picker">
+    <legend>App</legend>
+    <div class="tabs switch">
+      <label><input type="radio" name="app" value="counter" checked>Counter</label>
+      <label><input type="radio" name="app" value="order">Simple Shop</label>
+      <label><input type="radio" name="app" value="mail">Email Client</label>
+    </div>
+  </fieldset>
+  <hr>
+  <button type="button" class="control show-app" aria-haspopup="dialog" aria-controls="app-code">Show app's code</button>
+  <dialog id="app-code" aria-labelledby="code-heading">
+    <header>
+      <h2 id="code-heading">App code</h2>
+      <form method="dialog"><button class="control">Close</button></form>
+    </header>
+    <p>From the repository, run <code>node examples/server.js <span id="server-app">examples/counter/app.ts</span></code> once. The examples connect to port <code>8080</code>.</p>
+    <div class="tabs switch" role="tablist" aria-label="App files">
+      <button type="button" id="app-tab" role="tab" aria-selected="true" aria-controls="app-source">app.ts</button>
+      <button type="button" id="presenter-tab" role="tab" aria-selected="false" aria-controls="presenter-source" tabindex="-1">presenter.jsx</button>
+      <button type="button" id="server-tab" role="tab" aria-selected="false" aria-controls="server-source" tabindex="-1">server.js</button>
+    </div>
+    <pre class="code" id="app-source" role="tabpanel" aria-labelledby="app-tab" tabindex="0"></pre>
+    <pre class="code" id="presenter-source" role="tabpanel" aria-labelledby="presenter-tab" tabindex="0" hidden></pre>
+    <pre class="code" id="server-source" role="tabpanel" aria-labelledby="server-tab" tabindex="0" hidden></pre>
+  </dialog>
+</div>
+
+<main class="doors">
+  <div class="tabs" role="tablist" aria-label="Audience">
+    <button role="tab" id="humans-tab" aria-selected="true" aria-controls="humans">Humans</button>
+    <button role="tab" id="admins-tab" aria-selected="false" aria-controls="admins" tabindex="-1">SysAdmins</button>
+    <button role="tab" id="programs-tab" aria-selected="false" aria-controls="programs" tabindex="-1">Programs</button>
+    <button role="tab" id="models-tab" aria-selected="false" aria-controls="models" tabindex="-1">Models</button>
+  </div>
+  <section class="door web" id="humans" role="tabpanel" aria-labelledby="humans-tab">
+    <div class="tabs switch" role="tablist" aria-label="Web presenter">
+      <button role="tab" id="default-tab" aria-selected="true" aria-controls="presenter-panel">Generated web app</button>
+      <button role="tab" id="html-tab" aria-selected="false" aria-controls="presenter-panel" tabindex="-1">Server-rendered HTML</button>
+      <button role="tab" id="custom-tab" aria-selected="false" aria-controls="presenter-panel" tabindex="-1">Custom React app</button>
+    </div>
+    <div class="door-pair" id="presenter-panel" role="tabpanel" aria-labelledby="default-tab">
+      <div class="door-main">
+        <p id="presenter-description"></p>
+        <iframe id="preview" title="Default presenter"></iframe>
+      </div>
+      <div class="door-code">
+        <div id="presenter-terminal" hidden>
+          <div class="code-label">Run in your terminal</div>
+          <pre class="code" id="presenter-command" tabindex="0"></pre>
+          <p class="example-or">or</p>
+        </div>
+        <div class="code-label" id="presenter-code-label">Use the Libretto library</div>
+        <pre class="code" id="client-source" tabindex="0"></pre>
+        <p id="presenter-setup"></p>
+        <div id="presenter-files" hidden>
+          <div class="code-label">The app's presenter: <code id="presenter-jsx-name">presenter.jsx</code></div>
+          <pre class="code" id="presenter-jsx" tabindex="0"></pre>
+          <div class="code-label">Its stylesheet: <code id="presenter-css-name">presenter.css</code></div>
+          <pre class="code" id="presenter-css" tabindex="0"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="door terminal-door" id="admins" role="tabpanel" aria-labelledby="admins-tab" hidden>
+    <div class="tabs switch" role="tablist" aria-label="Terminal presenter">
+      <button role="tab" id="tui-tab" aria-selected="true" aria-controls="terminal-panel">TUI</button>
+      <button role="tab" id="cli-tab" aria-selected="false" aria-controls="terminal-panel" tabindex="-1">CLI</button>
+    </div>
+    <div class="door-pair" id="terminal-panel" role="tabpanel" aria-labelledby="tui-tab">
+      <div class="door-main">
+        <h2 id="terminal-heading">Keyboard terminal</h2>
+        <p id="terminal-hint">Click the terminal or tab into it to use the keyboard.</p>
+        <iframe id="terminal-preview" title="Keyboard terminal"></iframe>
+        <button type="button" class="control" id="restart-terminal">Restart session</button>
+      </div>
+      <div class="door-code">
+        <div class="code-label">Run in your terminal</div>
+        <pre class="code" id="terminal-command" tabindex="0"></pre>
+        <p class="example-or">or</p>
+        <div class="code-label">Use the Libretto library</div>
+        <pre class="code" id="terminal-source" tabindex="0"></pre>
+        <p>Serve a browser build with a <code>&lt;main&gt;</code> at <code>http://127.0.0.1:5173</code>.</p>
+      </div>
+    </div>
+  </section>
+  <section class="door messages-door" id="programs" role="tabpanel" aria-labelledby="programs-tab" hidden>
+    <div class="tabs switch" role="tablist" aria-label="Program clients">
+      <button role="tab" id="messages-tab" aria-selected="true" aria-controls="messages-panel">Messages</button>
+      <button role="tab" id="protocol-tab" aria-selected="false" aria-controls="calls-panel" tabindex="-1">Protocol</button>
+      <button role="tab" id="objects-tab" aria-selected="false" aria-controls="calls-panel" tabindex="-1">Objects</button>
+      <button role="tab" id="rest-tab" aria-selected="false" aria-controls="rest-panel" tabindex="-1">REST</button>
+    </div>
+    <div id="messages-panel" class="door-pair" role="tabpanel" aria-labelledby="messages-tab">
+      <div class="door-main">
+        <p><code>POST <span id="messages-endpoint"></span></code></p>
+        <div class="message-shell">
+          <div id="message-log" role="log" aria-label="Messages transcript" tabindex="0"></div>
+          <form id="message-form" class="message-line">
+            <label for="message-input">JSON request</label>
+            <textarea id="message-input" rows="2" spellcheck="false" required
+              aria-describedby="message-hint"></textarea>
+            <button>Send</button>
+          </form>
+          <p id="message-hint">Enter sends. Shift+Enter adds a line.</p>
+        </div>
+      </div>
+      <div class="door-code">
+        <div class="code-label">Run in your terminal</div>
+        <pre class="code" id="messages-command" tabindex="0"></pre>
+        <p class="example-or">or</p>
+        <div class="code-label">Use JavaScript</div>
+        <pre class="code" id="messages-source" tabindex="0"></pre>
+      </div>
+    </div>
+    <div class="door-pair" id="calls-panel" role="tabpanel" aria-labelledby="protocol-tab" hidden>
+      <div class="door-main">
+        <div class="message-shell">
+          <div id="calls-log" role="log" aria-label="Program transcript" tabindex="0"></div>
+          <form class="message-line" id="calls-form">
+            <label for="calls-input" id="calls-prompt">JavaScript</label>
+            <textarea id="calls-input" rows="2" spellcheck="false" required aria-describedby="calls-hint"></textarea>
+            <button id="calls-run" disabled>Run</button>
+          </form>
+          <p id="calls-hint">Enter runs a command. Shift+Enter adds a line.</p>
+        </div>
+        <button type="button" class="control" id="calls-restart">Restart shell</button>
+      </div>
+      <div class="door-code">
+        <div class="code-label">Run in your terminal</div>
+        <pre class="code" id="calls-command" tabindex="0"></pre>
+        <p class="example-or">or</p>
+        <div class="code-label">Use the Libretto library</div>
+        <pre class="code" id="calls-code" tabindex="0"></pre>
+      </div>
+    </div>
+    <div id="rest-panel" class="door-pair" role="tabpanel" aria-labelledby="rest-tab" hidden>
+      <div class="door-main">
+        <p><a id="rest-swagger" target="_blank" rel="noopener">Swagger UI</a> · <a id="rest-openapi" target="_blank" rel="noopener">OpenAPI JSON</a></p>
+        <form id="rest-form" class="request">
+          <label for="rest-operation">Endpoint</label>
+          <select id="rest-operation" required></select>
+          <div id="rest-parameters"></div>
+          <div id="rest-post" hidden>
+            <label for="rest-body">JSON body</label>
+            <textarea id="rest-body" rows="4" spellcheck="false"></textarea>
+            <label><input id="rest-check" type="checkbox"> Check without taking the action</label>
+          </div>
+          <button class="control" id="rest-send" disabled>Send request</button>
+        </form>
+        <p id="rest-status" role="status"></p>
+        <div id="rest-exchange" hidden>
+          <div class="code-label" id="rest-sent-label">Request</div>
+          <pre class="code rest-output" id="rest-sent" aria-labelledby="rest-sent-label" tabindex="0"></pre>
+          <div class="code-label" id="rest-received-label">Response</div>
+          <pre class="code rest-output" id="rest-received" aria-labelledby="rest-received-label" tabindex="0"></pre>
+        </div>
+      </div>
+      <div class="door-code">
+        <div class="code-label">Run in your terminal</div>
+        <pre class="code" id="rest-command" tabindex="0"></pre>
+        <p class="example-or">or</p>
+        <div class="code-label">Use JavaScript</div>
+        <pre class="code" id="rest-source" tabindex="0"></pre>
+      </div>
+    </div>
+  </section>
+  <section class="door messages-door" id="models" role="tabpanel" aria-labelledby="models-tab" hidden>
+    <div class="tabs switch" role="tablist" aria-label="Model clients">
+      <button role="tab" id="mcp-tab" aria-selected="true" aria-controls="mcp-panel">MCP</button>
+      <button role="tab" id="mcp-app-tab" aria-selected="false" aria-controls="mcp-app-panel" tabindex="-1">MCP App</button>
+      <button role="tab" id="webmcp-tab" aria-selected="false" aria-controls="webmcp-panel" tabindex="-1">WebMCP</button>
+    </div>
+    <div id="mcp-panel" class="door-pair" role="tabpanel" aria-labelledby="mcp-tab">
+      <div class="door-main">
+        <p><a id="mcp-inspector" target="_blank" rel="noopener" referrerpolicy="origin">Open MCP Inspector</a></p>
+        <p>MCP endpoint <code id="mcp-endpoint"></code></p>
+        <form id="mcp-form" class="request">
+          <label for="mcp-tool">Tool</label>
+          <select id="mcp-tool" required></select>
+          <p id="mcp-description"></p>
+          <label for="mcp-arguments">JSON arguments</label>
+          <textarea id="mcp-arguments" rows="6" spellcheck="false" required></textarea>
+          <button class="control" id="mcp-call" disabled>Call tool</button>
+        </form>
+        <p id="mcp-status" role="status"></p>
+        <details><summary>Tool schema</summary><pre class="code" id="mcp-schema" tabindex="0"></pre></details>
+        <div id="mcp-exchange" class="door-main" hidden>
+          <div class="code-label">Request</div>
+          <pre class="code rest-output" id="mcp-sent" aria-label="Request" tabindex="0"></pre>
+          <div class="code-label">Response</div>
+          <pre class="code rest-output" id="mcp-received" aria-label="Response" tabindex="0"></pre>
+        </div>
+      </div>
+      <div class="door-code">
+        <div class="code-label">Run in your terminal</div>
+        <pre class="code" id="mcp-command" tabindex="0"></pre>
+        <p class="example-or">or</p>
+        <div class="code-label">Use JavaScript</div>
+        <pre class="code" id="mcp-source" tabindex="0"></pre>
+      </div>
+    </div>
+    <div id="mcp-app-panel" class="door-pair" role="tabpanel" aria-labelledby="mcp-app-tab" hidden>
+      <div class="door-main">
+        <p>A chat host that draws MCP Apps shows the scene in the conversation when a model calls <code>show</code>. What the person does there goes through the same tools the model calls. This panel plays that host.</p>
+        <p id="mcp-app-status" role="status"></p>
+        <iframe id="mcp-app-frame" title="The scene, drawn in the conversation" sandbox="allow-scripts"></iframe>
+        <p id="mcp-app-inspector-line"><a id="mcp-app-inspector" target="_blank" rel="noopener" referrerpolicy="origin">Open MCP Inspector</a> and call <code>show</code> to see a real host draw it.</p>
+        <details><summary>Messages between the page and the host</summary><pre class="code" id="mcp-app-log" tabindex="0"></pre></details>
+      </div>
+      <div class="door-code">
+        <div class="code-label">Run in your terminal</div>
+        <pre class="code" id="mcp-app-command" tabindex="0"></pre>
+        <p>Then call <code>show</code> in Inspector's Apps tab.</p>
+        <p class="example-or">or</p>
+        <div class="code-label">Use the Libretto library</div>
+        <pre class="code" id="mcp-app-source" tabindex="0"></pre>
+        <p>Bundle it into one HTML document with <code>mcpPage(file)</code> and give that to <code>mcp({page})</code>.</p>
+      </div>
+    </div>
+    <div id="webmcp-panel" class="door-pair" role="tabpanel" aria-labelledby="webmcp-tab" hidden>
+      <div class="door-main">
+        <a id="webmcp-link" target="_blank" rel="noopener">Open WebMCP page</a>
+        <iframe id="webmcp-preview" title="Live WebMCP scene"></iframe>
+      </div>
+      <div class="door-code">
+        <div class="code-label">Use the Libretto library</div>
+        <pre class="code" id="webmcp-source" tabindex="0"></pre>
+        <p>Serve a browser build with a <code>&lt;main&gt;</code> at <code>http://127.0.0.1:5173</code>. WebMCP requires browser support.</p>
+      </div>
+    </div>
+  </section>
+  <section class="door wide" aria-labelledby="activity-title">
+    <h2 id="activity-title">What was done, through which door</h2>
+    <ol id="log" class="log"></ol>
+    <p id="activity-error" role="status" hidden></p>
+  </section>
+</main>
+</body>
+</html>

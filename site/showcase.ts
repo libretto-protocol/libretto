@@ -1,7 +1,11 @@
 import { show } from './highlight.ts';
+import { showcaseFetch, showcaseHost } from './runtime.ts';
 import { showMcp } from './showcase-mcp.ts';
 import { showMcpApp } from './showcase-mcp-app.ts';
 import { showRest } from './showcase-rest.ts';
+
+const staticMode = (): boolean => showcaseHost() !== undefined;
+const repoUrl = (path: string): string => staticMode() ? 'repo/' + path : '../' + path + '?raw';
 
 const apps = {
   counter: { folder: 'counter', source: 'app.ts', address: '/' },
@@ -70,13 +74,13 @@ const codeTabs = [appTab, document.getElementById('presenter-tab')!, serverTab];
 tabGroup(codeTabs, tab => {
   for (const each of codeTabs) document.getElementById(each.getAttribute('aria-controls')!)!.hidden = each !== tab;
 });
-void source('server-source', '../examples/server.js');
+void source('server-source', 'examples/server.js');
 
 /** A file of examples/clients, fetched once: its header (a terminal command, or how to serve it) and its code. */
 const clients = new Map<string, Promise<{ header: string; code: string }>>();
 function client(file: string): Promise<{ header: string; code: string }> {
   if (!clients.has(file)) {
-    clients.set(file, fetch('../examples/clients/' + file + '?raw').then(async response => {
+    clients.set(file, fetch(repoUrl('examples/clients/' + file)).then(async response => {
       if (!response.ok) throw new Error('Could not load examples/clients/' + file);
       const lines = (await response.text()).trimEnd().split('\n');
       const header = lines.filter((line, index) => line.startsWith('// ') && lines.slice(0, index).every(each => each.startsWith('// ')));
@@ -105,7 +109,7 @@ async function source(id: string, path: string, signal?: AbortSignal): Promise<v
   const pane = document.getElementById(id)!;
   pane.textContent = 'Loading…';
   try {
-    const response = await fetch(path + '?raw', { signal: signal ?? null });
+    const response = await fetch(repoUrl(path), { signal: signal ?? null });
     if (!response.ok) throw new Error('Could not load ' + path);
     const code = await response.text();
     if (!signal?.aborted) show(pane, code.trimEnd());
@@ -134,7 +138,7 @@ function followLog(base: string, signal: AbortSignal): void {
   async function read(): Promise<void> {
     if (signal.aborted) return;
     try {
-      const response = await fetch(base + '/activity', { signal });
+      const response = await showcaseFetch(base + '/activity', { signal });
       if (!response.ok) throw new Error('The activity log could not be read.');
       const text = await response.text();
       if (signal.aborted) return;
@@ -173,19 +177,23 @@ function showPresenter(name: AppName): void {
     byId('presenter-files').hidden = true;
     void showClient('html.js', 'client-source', 'presenter-command');
     byId('presenter-setup').textContent = 'Run the JavaScript in a browser.';
-    preview.src = base + '/html' + apps[name].address;
+    preview.src = staticMode()
+      ? 'html-preview.html?app=' + name + '#' + apps[name].address
+      : base + '/html' + apps[name].address;
     return;
   }
   void showClient(custom ? 'react.jsx' : 'web.js', 'client-source', undefined, 'presenter-setup');
   byId('presenter-files').hidden = !custom;
   if (custom) {
-    const folder = '../examples/' + apps[name].folder + '/';
+    const folder = 'examples/' + apps[name].folder + '/';
     byId('presenter-jsx-name').textContent = 'examples/' + apps[name].folder + '/presenter.jsx';
     byId('presenter-css-name').textContent = 'examples/' + apps[name].folder + '/presenter.css';
     void source('presenter-jsx', folder + 'presenter.jsx');
     void source('presenter-css', folder + 'presenter.css');
   }
-  preview.src = base + (custom ? '/custom-presenter' : '/presenter#' + apps[name].address);
+  preview.src = staticMode()
+    ? (custom ? 'react-presenter.html?app=' + name : 'presenter.html?app=' + name + '#' + apps[name].address)
+    : base + (custom ? '/custom-presenter' : '/presenter#' + apps[name].address);
 }
 
 function showTerminal(name: AppName): void {
@@ -225,7 +233,11 @@ function showProgram(name: AppName): void {
   byId('rest-panel').hidden = program !== 'rest';
   if (program === 'rest') {
     void showClient('rest.js', 'rest-source', 'rest-command');
-    closeShell = showRest('/showcase/' + name + '/rest', entryAddress(name));
+    closeShell = showRest(
+      '/showcase/' + name + '/rest',
+      entryAddress(name),
+      staticMode() ? { swagger: 'swagger.html?app=' + name, openapi: 'assets/openapi-' + name + '.json' } : undefined,
+    );
     return;
   }
   if (messages) {
@@ -252,7 +264,7 @@ function showProgram(name: AppName): void {
   const frame = document.createElement('iframe');
   frame.hidden = true;
   frame.sandbox.add('allow-scripts');
-  frame.src = '/showcase/program-repl';
+  frame.src = staticMode() ? 'program-repl.html' : '/showcase/program-repl';
   const pending = new AbortController();
   closeShell = () => {
     pending.abort();
@@ -272,7 +284,7 @@ function showProgram(name: AppName): void {
     if (data.type === 'output' && typeof data.text === 'string') append(data.text);
     if (data.type !== 'post' || typeof data.body !== 'string' || typeof data.id !== 'number') return;
     try {
-      const response = await fetch('/showcase/' + name + '/messages', {
+      const response = await showcaseFetch('/showcase/' + name + '/messages', {
         method: 'POST', headers: { 'content-type': 'application/json', 'showcase-door': door },
         body: data.body, signal: pending.signal,
       });
@@ -328,7 +340,7 @@ function showMessages(name: AppName): void {
     messageInput.focus();
 
     try {
-      const response = await fetch('/showcase/' + name + '/messages', {
+      const response = await showcaseFetch('/showcase/' + name + '/messages', {
         method: 'POST', headers: { 'content-type': 'application/json' }, body, signal,
       });
       const raw = await response.text();
@@ -349,7 +361,7 @@ function showModel(name: AppName): void {
   byId('mcp-panel').hidden = modelDoor !== 'mcp';
   byId('mcp-app-panel').hidden = modelDoor !== 'mcp-app';
   byId('webmcp-panel').hidden = modelDoor !== 'webmcp';
-  const local = location.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(location.hostname);
+  const local = !staticMode() && location.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(location.hostname);
   if (modelDoor === 'mcp-app') {
     (byId('mcp-app-inspector') as HTMLAnchorElement).href = '/showcase/' + name + '/inspector';
     byId('mcp-app-inspector-line').hidden = !local;
@@ -425,8 +437,8 @@ function selectApp(name: AppName): void {
   for (const choice of choices) choice.checked = choice.value === name;
   byId('code-heading').textContent = appLabel(name) + ' code';
   appTab.textContent = app.source;
-  void source('app-source', '../examples/' + app.folder + '/' + app.source, signal);
-  void source('presenter-source', '../examples/' + app.folder + '/presenter.jsx', signal);
+  void source('app-source', 'examples/' + app.folder + '/' + app.source, signal);
+  void source('presenter-source', 'examples/' + app.folder + '/presenter.jsx', signal);
   byId('server-app').textContent = 'examples/' + app.folder + '/' + app.source;
   showDoor(name);
   log.replaceChildren();

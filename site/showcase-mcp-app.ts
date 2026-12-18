@@ -5,6 +5,7 @@
  * the page's height. A real host also keeps the page on an origin of its own, behind a proxy, which this does not.
  */
 import { show } from './highlight.ts';
+import { showcaseFetch } from './runtime.ts';
 
 type Group = { [name: string]: unknown };
 const element = <T extends HTMLElement>(id: string) => document.getElementById('mcp-app-' + id) as T;
@@ -37,7 +38,7 @@ export function showMcpApp(endpoint: string, address: string): () => void {
         },
       },
     };
-    const response = await fetch(endpoint, {
+    const response = await showcaseFetch(endpoint, {
       method: 'POST', headers: { 'content-type': 'application/json', 'showcase-door': 'mcp-app' },
       body: JSON.stringify(message), signal,
     });

@@ -1,0 +1,1387 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Email Client",
+    "version": "0"
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "home",
+        "summary": "Reads home.",
+        "parameters": [
+          {
+            "name": "folder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "inbox",
+                "drafts",
+                "archive",
+                "sent"
+              ]
+            }
+          },
+          {
+            "name": "thread",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The scene, and its version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string"
+                    },
+                    "tree": {
+                      "type": "object",
+                      "properties": {
+                        "$": {
+                          "const": "group"
+                        },
+                        "members": {
+                          "type": "object",
+                          "properties": {
+                            "threads": {
+                              "type": "object",
+                              "properties": {
+                                "$": {
+                                  "const": "sidebar"
+                                },
+                                "beside": {
+                                  "type": "boolean"
+                                },
+                                "narrow": {
+                                  "type": "boolean"
+                                },
+                                "current": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "type": "object",
+                                  "properties": {
+                                    "$": {
+                                      "const": "list"
+                                    },
+                                    "items": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "$": {
+                                            "const": "group"
+                                          },
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "members": {
+                                            "type": "object",
+                                            "properties": {
+                                              "open": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "$": {
+                                                    "const": "link"
+                                                  },
+                                                  "to": {
+                                                    "type": "string"
+                                                  },
+                                                  "title": {
+                                                    "type": "string"
+                                                  },
+                                                  "description": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "$",
+                                                  "to"
+                                                ]
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "$",
+                                          "members"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "$",
+                                    "items"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "$"
+                              ]
+                            },
+                            "navigation": {
+                              "type": "object",
+                              "properties": {
+                                "$": {
+                                  "const": "sidebar"
+                                },
+                                "current": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "type": "object",
+                                  "properties": {
+                                    "$": {
+                                      "const": "list"
+                                    },
+                                    "items": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "$": {
+                                            "const": "group"
+                                          },
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "members": {
+                                            "type": "object",
+                                            "properties": {
+                                              "open": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "$": {
+                                                    "const": "link"
+                                                  },
+                                                  "to": {
+                                                    "type": "string"
+                                                  },
+                                                  "title": {
+                                                    "type": "string"
+                                                  },
+                                                  "description": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "$",
+                                                  "to"
+                                                ]
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "$",
+                                          "members"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "$",
+                                    "items"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "$"
+                              ]
+                            },
+                            "reading": {
+                              "type": "object",
+                              "properties": {
+                                "$": {
+                                  "const": "list"
+                                },
+                                "items": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "$": {
+                                        "const": "conversation"
+                                      },
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "title": {
+                                        "type": "string"
+                                      },
+                                      "multiline": {
+                                        "type": "boolean"
+                                      },
+                                      "messages": {
+                                        "type": "array"
+                                      },
+                                      "say": {
+                                        "type": "object",
+                                        "properties": {
+                                          "$": {
+                                            "const": "action"
+                                          },
+                                          "title": {
+                                            "type": "string"
+                                          },
+                                          "input": {
+                                            "type": "object",
+                                            "description": "The schema of its arguments."
+                                          },
+                                          "off": {
+                                            "type": "string",
+                                            "description": "Why it cannot be done now, where it cannot."
+                                          }
+                                        },
+                                        "required": [
+                                          "$"
+                                        ]
+                                      },
+                                      "archive": {
+                                        "type": "object",
+                                        "properties": {
+                                          "$": {
+                                            "const": "action"
+                                          },
+                                          "title": {
+                                            "type": "string"
+                                          },
+                                          "off": {
+                                            "type": "string",
+                                            "description": "Why it cannot be done now, where it cannot."
+                                          }
+                                        },
+                                        "required": [
+                                          "$"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "$"
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "$",
+                                "items"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "threads",
+                            "navigation",
+                            "reading"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "$",
+                        "members"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "tree"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This seat may not read the scene.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such scene now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reading/{id}/$say": {
+      "post": {
+        "operationId": "home.reading[].$say",
+        "summary": "Reply",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The row's id.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "The version acted on: a scene that has changed since is refused.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Libretto-Request",
+            "in": "header",
+            "required": false,
+            "description": "`check` says whether the action would be taken, and does nothing.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "act",
+                "check"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "title": "Body",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "text": "string"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Taken, or for a check, it would be.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "taken": {
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "value": {}
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This seat may not use the scene.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such scene or action now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The action is off now, and says why.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The scene has changed since the version acted on.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The arguments do not fit.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reading/{id}/archive": {
+      "post": {
+        "operationId": "home.reading[].archive",
+        "summary": "Archive thread",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The row's id.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "The version acted on: a scene that has changed since is refused.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Libretto-Request",
+            "in": "header",
+            "required": false,
+            "description": "`check` says whether the action would be taken, and does nothing.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "act",
+                "check"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Taken, or for a check, it would be.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "taken": {
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "value": {}
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This seat may not use the scene.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such scene or action now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The action is off now, and says why.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The scene has changed since the version acted on.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The arguments do not fit.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/compose": {
+      "get": {
+        "operationId": "compose",
+        "summary": "Reads compose.",
+        "responses": {
+          "200": {
+            "description": "The scene, and its version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string"
+                    },
+                    "tree": {
+                      "type": "object",
+                      "properties": {
+                        "$": {
+                          "const": "group"
+                        },
+                        "members": {
+                          "type": "object",
+                          "properties": {
+                            "threads": {
+                              "type": "object",
+                              "properties": {
+                                "$": {
+                                  "const": "sidebar"
+                                },
+                                "beside": {
+                                  "type": "boolean"
+                                },
+                                "narrow": {
+                                  "type": "boolean"
+                                },
+                                "value": {
+                                  "type": "object",
+                                  "properties": {
+                                    "$": {
+                                      "const": "list"
+                                    },
+                                    "items": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "$": {
+                                            "const": "group"
+                                          },
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "members": {
+                                            "type": "object",
+                                            "properties": {
+                                              "open": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "$": {
+                                                    "const": "link"
+                                                  },
+                                                  "to": {
+                                                    "type": "string"
+                                                  },
+                                                  "title": {
+                                                    "type": "string"
+                                                  },
+                                                  "description": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "$",
+                                                  "to"
+                                                ]
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "$",
+                                          "members"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "$",
+                                    "items"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "$"
+                              ]
+                            },
+                            "navigation": {
+                              "type": "object",
+                              "properties": {
+                                "$": {
+                                  "const": "sidebar"
+                                },
+                                "current": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "type": "object",
+                                  "properties": {
+                                    "$": {
+                                      "const": "list"
+                                    },
+                                    "items": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "$": {
+                                            "const": "group"
+                                          },
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "members": {
+                                            "type": "object",
+                                            "properties": {
+                                              "open": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "$": {
+                                                    "const": "link"
+                                                  },
+                                                  "to": {
+                                                    "type": "string"
+                                                  },
+                                                  "title": {
+                                                    "type": "string"
+                                                  },
+                                                  "description": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "$",
+                                                  "to"
+                                                ]
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "$",
+                                          "members"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "$",
+                                    "items"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "$"
+                              ]
+                            },
+                            "reading": {
+                              "type": "object",
+                              "properties": {
+                                "$": {
+                                  "const": "list"
+                                },
+                                "items": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "$": {
+                                        "const": "conversation"
+                                      },
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "title": {
+                                        "type": "string"
+                                      },
+                                      "multiline": {
+                                        "type": "boolean"
+                                      },
+                                      "messages": {
+                                        "type": "array"
+                                      },
+                                      "say": {
+                                        "type": "object",
+                                        "properties": {
+                                          "$": {
+                                            "const": "action"
+                                          },
+                                          "title": {
+                                            "type": "string"
+                                          },
+                                          "input": {
+                                            "type": "object",
+                                            "description": "The schema of its arguments."
+                                          },
+                                          "off": {
+                                            "type": "string",
+                                            "description": "Why it cannot be done now, where it cannot."
+                                          }
+                                        },
+                                        "required": [
+                                          "$"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "$"
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "$",
+                                "items"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "threads",
+                            "navigation",
+                            "reading"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "$",
+                        "members"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "tree"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This seat may not read the scene.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such scene now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/compose/reading/{id}/$say": {
+      "post": {
+        "operationId": "compose.reading[].$say",
+        "summary": "Send or save",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The row's id.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "The version acted on: a scene that has changed since is refused.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Libretto-Request",
+            "in": "header",
+            "required": false,
+            "description": "`check` says whether the action would be taken, and does nothing.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "act",
+                "check"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "to": {
+                    "type": "string",
+                    "title": "To",
+                    "default": ""
+                  },
+                  "subject": {
+                    "type": "string",
+                    "title": "Subject",
+                    "default": ""
+                  },
+                  "text": {
+                    "type": "string",
+                    "title": "Body",
+                    "default": ""
+                  },
+                  "delivery": {
+                    "type": "string",
+                    "title": "Delivery",
+                    "enum": [
+                      "Send",
+                      "Save draft"
+                    ],
+                    "default": "Send"
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "to": "",
+                "subject": "",
+                "text": "",
+                "delivery": "Send"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Taken, or for a check, it would be.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "taken": {
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "value": {}
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This seat may not use the scene.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such scene or action now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The action is off now, and says why.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The scene has changed since the version acted on.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The arguments do not fit.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

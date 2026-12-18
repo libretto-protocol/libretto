@@ -1,4 +1,5 @@
 import { show } from './highlight.ts';
+import { showcaseFetch } from './runtime.ts';
 
 type Tool = { name: string; description: string; inputSchema: object };
 type Reply = { result?: { tools?: Tool[] }; error?: { message: string } };
@@ -36,7 +37,7 @@ export function showMcp(endpoint: string, address: string): () => void {
       show(element('sent'), pretty(message));
       element('received').textContent = 'Waiting for the response…';
     }
-    const response = await fetch(endpoint, {
+    const response = await showcaseFetch(endpoint, {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify(message), signal,
     });

@@ -1,0 +1,1389 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Counter",
+    "version": "0"
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "home",
+        "summary": "Reads home.",
+        "responses": {
+          "200": {
+            "description": "The scene, and its version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string"
+                    },
+                    "tree": {
+                      "type": "object",
+                      "properties": {
+                        "$": {
+                          "const": "group"
+                        },
+                        "members": {
+                          "type": "object",
+                          "properties": {
+                            "greeting": {
+                              "type": "object",
+                              "properties": {
+                                "$": {
+                                  "const": "value"
+                                },
+                                "value": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "$",
+                                "value"
+                              ]
+                            },
+                            "counterOneScene": {
+                              "type": "object",
+                              "properties": {
+                                "$": {
+                                  "const": "link"
+                                },
+                                "to": {
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "description": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "$",
+                                "to"
+                              ]
+                            },
+                            "counterTwoScene": {
+                              "type": "object",
+                              "properties": {
+                                "$": {
+                                  "const": "link"
+                                },
+                                "to": {
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "description": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "$",
+                                "to"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "greeting",
+                            "counterOneScene",
+                            "counterTwoScene"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "$",
+                        "members"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "tree"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This seat may not read the scene.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such scene now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/counterOne": {
+      "get": {
+        "operationId": "counterOne",
+        "summary": "Reads counterOne.",
+        "responses": {
+          "200": {
+            "description": "The scene, and its version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string"
+                    },
+                    "tree": {
+                      "type": "object",
+                      "properties": {
+                        "$": {
+                          "const": "group"
+                        },
+                        "members": {
+                          "type": "object",
+                          "properties": {
+                            "counter": {
+                              "type": "object",
+                              "properties": {
+                                "$": {
+                                  "const": "value"
+                                },
+                                "value": {
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "$",
+                                "value"
+                              ]
+                            },
+                            "increment": {
+                              "type": "object",
+                              "properties": {
+                                "$": {
+                                  "const": "action"
+                                },
+                                "input": {
+                                  "type": "object",
+                                  "description": "The schema of its arguments."
+                                },
+                                "off": {
+                                  "type": "string",
+                                  "description": "Why it cannot be done now, where it cannot."
+                                }
+                              },
+                              "required": [
+                                "$"
+                              ]
+                            },
+                            "reset": {
+                              "type": "object",
+                              "properties": {
+                                "$": {
+                                  "const": "action"
+                                },
+                                "off": {
+                                  "type": "string",
+                                  "description": "Why it cannot be done now, where it cannot."
+                                }
+                              },
+                              "required": [
+                                "$"
+                              ]
+                            },
+                            "homeScene": {
+                              "type": "object",
+                              "properties": {
+                                "$": {
+                                  "const": "link"
+                                },
+                                "to": {
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "description": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "$",
+                                "to"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "counter",
+                            "increment",
+                            "reset",
+                            "homeScene"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "$",
+                        "members"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "tree"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This seat may not read the scene.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such scene now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/counterOne/increment": {
+      "post": {
+        "operationId": "counterOne.increment",
+        "summary": "increment",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "The version acted on: a scene that has changed since is refused.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Libretto-Request",
+            "in": "header",
+            "required": false,
+            "description": "`check` says whether the action would be taken, and does nothing.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "act",
+                "check"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "step": {
+                    "type": "number",
+                    "default": 1
+                  }
+                }
+              },
+              "example": {
+                "step": 1
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Taken, or for a check, it would be.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "taken": {
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "value": {}
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This seat may not use the scene.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such scene or action now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The action is off now, and says why.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The scene has changed since the version acted on.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The arguments do not fit.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/counterOne/reset": {
+      "post": {
+        "operationId": "counterOne.reset",
+        "summary": "reset",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "The version acted on: a scene that has changed since is refused.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Libretto-Request",
+            "in": "header",
+            "required": false,
+            "description": "`check` says whether the action would be taken, and does nothing.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "act",
+                "check"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Taken, or for a check, it would be.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "taken": {
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "value": {}
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This seat may not use the scene.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such scene or action now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The action is off now, and says why.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The scene has changed since the version acted on.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The arguments do not fit.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/counterTwo": {
+      "get": {
+        "operationId": "counterTwo",
+        "summary": "Reads counterTwo.",
+        "responses": {
+          "200": {
+            "description": "The scene, and its version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string"
+                    },
+                    "tree": {
+                      "type": "object",
+                      "properties": {
+                        "$": {
+                          "const": "group"
+                        },
+                        "members": {
+                          "type": "object",
+                          "properties": {
+                            "counter": {
+                              "type": "object",
+                              "properties": {
+                                "$": {
+                                  "const": "value"
+                                },
+                                "value": {
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "$",
+                                "value"
+                              ]
+                            },
+                            "decrement": {
+                              "type": "object",
+                              "properties": {
+                                "$": {
+                                  "const": "action"
+                                },
+                                "input": {
+                                  "type": "object",
+                                  "description": "The schema of its arguments."
+                                },
+                                "off": {
+                                  "type": "string",
+                                  "description": "Why it cannot be done now, where it cannot."
+                                }
+                              },
+                              "required": [
+                                "$"
+                              ]
+                            },
+                            "reset": {
+                              "type": "object",
+                              "properties": {
+                                "$": {
+                                  "const": "action"
+                                },
+                                "off": {
+                                  "type": "string",
+                                  "description": "Why it cannot be done now, where it cannot."
+                                }
+                              },
+                              "required": [
+                                "$"
+                              ]
+                            },
+                            "homeScene": {
+                              "type": "object",
+                              "properties": {
+                                "$": {
+                                  "const": "link"
+                                },
+                                "to": {
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "description": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "$",
+                                "to"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "counter",
+                            "decrement",
+                            "reset",
+                            "homeScene"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "$",
+                        "members"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "tree"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This seat may not read the scene.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such scene now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/counterTwo/decrement": {
+      "post": {
+        "operationId": "counterTwo.decrement",
+        "summary": "decrement",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "The version acted on: a scene that has changed since is refused.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Libretto-Request",
+            "in": "header",
+            "required": false,
+            "description": "`check` says whether the action would be taken, and does nothing.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "act",
+                "check"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "step": {
+                    "type": "number",
+                    "default": 1
+                  }
+                }
+              },
+              "example": {
+                "step": 1
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Taken, or for a check, it would be.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "taken": {
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "value": {}
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This seat may not use the scene.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such scene or action now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The action is off now, and says why.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The scene has changed since the version acted on.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The arguments do not fit.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/counterTwo/reset": {
+      "post": {
+        "operationId": "counterTwo.reset",
+        "summary": "reset",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "The version acted on: a scene that has changed since is refused.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Libretto-Request",
+            "in": "header",
+            "required": false,
+            "description": "`check` says whether the action would be taken, and does nothing.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "act",
+                "check"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Taken, or for a check, it would be.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "taken": {
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "value": {}
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This seat may not use the scene.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such scene or action now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The action is off now, and says why.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The scene has changed since the version acted on.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The arguments do not fit.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sentence": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sentence"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

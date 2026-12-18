@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Libretto WebMCP</title>
+<link rel="stylesheet" href="/site/site.css">
+<link rel="stylesheet" href="/web/libretto.css">
+<script type="module" src="/site/webmcp-preview.ts"></script>
+</head>
+<body class="preview">
+<p id="webmcp-status" role="status"></p>
+<main aria-label="Scene"></main>
+<details id="webmcp-tools" hidden>
+  <summary>Browser tools</summary>
+  <form class="request">
+    <label>Tool <select required></select></label>
+    <label>JSON arguments <textarea rows="4" spellcheck="false">{}</textarea></label>
+    <button disabled>Call browser tool</button>
+  </form>
+  <pre class="code" aria-live="polite" tabindex="0"></pre>
+</details>
+</body>
+</html>
