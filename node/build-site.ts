@@ -50,9 +50,9 @@ async function main(): Promise<void> {
   await mkdir(ASSETS, { recursive: true });
   await writeFile(join(DOCS, '.nojekyll'), '');
 
-  // Copy stylesheets used directly by pages and preview frames.
-  for (const css of ['bar.css', 'explainer.css', 'site.css', 'spec.css']) {
-    await copyFileTo(join(SITE, css), join(DOCS, css));
+  // Copy stylesheets and site icon used directly by pages and preview frames.
+  for (const asset of ['bar.css', 'explainer.css', 'site.css', 'spec.css', 'icon.svg']) {
+    await copyFileTo(join(SITE, asset), join(DOCS, asset));
   }
   await copyFileTo(join(ROOT, 'web', 'libretto.css'), join(ASSETS, 'libretto.css'));
   await copyFileTo(join(ROOT, 'web', 'terminal.css'), join(ASSETS, 'terminal.css'));
@@ -406,6 +406,7 @@ await import('./assets/custom-' + name + '.js');
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>API · Libretto</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="${SWAGGER}/swagger-ui.css">
 </head>
 <body style="margin: 0">
