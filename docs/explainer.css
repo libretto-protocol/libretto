@@ -34,7 +34,7 @@ code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 /* The prose and the code side by side and centred, the prose the wider, three to two: the space left of the prose equals the space right of the code, and there is none where the screen has none to spare. */
 .row { display: grid; grid-template-columns: min(60%, 768px) min(40%, 512px); justify-content: center; }
 .prose { padding: 40px 44px; min-width: 0; }
-.side { background: var(--code-bg); color: var(--code-ink); padding: 40px 32px; min-width: 0; }
+.side { padding: 40px 32px; min-width: 0; }
 .side .stick { position: sticky; top: 64px; display: grid; gap: 18px; }
 .prose h1 { font: 700 46px/1.15 system-ui, sans-serif; letter-spacing: -.02em; margin: 0 0 16px; }
 .prose h2 { font: 700 27px/1.25 system-ui, sans-serif; margin: 0 0 14px; letter-spacing: -.01em; }
@@ -52,10 +52,10 @@ table.compare th { color: var(--soft); font-weight: 600; }
 .refs { font-size: 16px; }
 .refs li { margin-bottom: 8px; }
 
-.block { border: 1px solid var(--code-rule); border-radius: 8px; overflow: hidden; }
+.block { background: var(--code-bg); color: var(--code-ink); border: 1px solid var(--code-rule); border-radius: 8px; overflow: hidden; }
 .block .label { display: flex; justify-content: space-between; padding: 6px 12px; font: 12px system-ui, sans-serif; color: var(--code-soft); border-bottom: 1px solid var(--code-rule); }
 .block pre { margin: 0; padding: 14px 14px; font-size: 13px; line-height: 1.55; overflow-x: auto; white-space: pre; }
-.side p { font: 16px/1.5 system-ui, sans-serif; color: var(--code-soft); margin: 0; }
+.side p { font: 16px/1.5 system-ui, sans-serif; color: var(--soft); margin: 0; }
 .k { color: var(--code-key); }
 .s { color: var(--code-string); }
 .m { color: var(--code-mark); }
