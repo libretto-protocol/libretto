@@ -33,7 +33,17 @@ let mode: 'tui' | 'cli' = 'tui';
 const terminal = document.querySelector<HTMLIFrameElement>('#terminal-preview')!;
 preview.onload = () => {
   size?.disconnect();
-  const body = preview.contentDocument?.body;
+  const doc = preview.contentDocument;
+  if (doc?.documentElement) {
+    doc.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    if (!doc.getElementById('libretto-theme-override')) {
+      const style = doc.createElement('style');
+      style.id = 'libretto-theme-override';
+      style.textContent = ':root { color-scheme: light; } :root[data-theme="dark"] { color-scheme: dark; } :root [data-kind="scene"] { color-scheme: inherit; }';
+      doc.head?.append(style);
+    }
+  }
+  const body = doc?.body;
   if (!body) return;
   size = new ResizeObserver(() => { preview.style.height = (body.offsetHeight + 2) + 'px'; });
   size.observe(body);

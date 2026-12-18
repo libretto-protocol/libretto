@@ -50,7 +50,11 @@ export function showMcpApp(endpoint: string, address: string): () => void {
     note('host →', message);
     frame.contentWindow?.postMessage({ jsonrpc: '2.0', ...message }, '*');
   };
-  const theme = (): 'light' | 'dark' => matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  const theme = (): 'light' | 'dark' => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  const themeObserver = new MutationObserver(() => {
+    toPage({ method: 'ui/notifications/host-context-changed', params: { theme: theme() } });
+  });
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   let result: Group = {};
   const listen = async (event: MessageEvent): Promise<void> => {
@@ -118,6 +122,7 @@ export function showMcpApp(endpoint: string, address: string): () => void {
 
   return () => {
     controller.abort();
+    themeObserver.disconnect();
     window.removeEventListener('message', listener);
     frame.removeAttribute('srcdoc');
   };

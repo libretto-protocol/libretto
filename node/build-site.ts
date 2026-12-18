@@ -50,8 +50,8 @@ async function main(): Promise<void> {
   await mkdir(ASSETS, { recursive: true });
   await writeFile(join(DOCS, '.nojekyll'), '');
 
-  // Copy stylesheets and site icons used directly by pages and preview frames.
-  for (const asset of ['bar.css', 'explainer.css', 'site.css', 'spec.css', 'icon.svg', 'icon.png']) {
+  // Copy stylesheets, theme script, and site icons used directly by pages and preview frames.
+  for (const asset of ['bar.css', 'explainer.css', 'site.css', 'spec.css', 'theme.js', 'icon.svg', 'icon.png']) {
     await copyFileTo(join(SITE, asset), join(DOCS, asset));
   }
   await copyFileTo(join(ROOT, 'web', 'libretto.css'), join(ASSETS, 'libretto.css'));
@@ -307,6 +307,7 @@ createRoot(document.querySelector('main')).render(<Presenter app={app.toObjects(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Libretto presenter</title>
+<script src="theme.js"></script>
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="assets/libretto.css">
 </head>
@@ -325,9 +326,11 @@ createRoot(document.querySelector('main')).render(<Presenter app={app.toObjects(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Libretto HTML presenter</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="assets/libretto.css">
 </head>
-<body>
+<body class="preview">
 <main data-kind="scene"></main>
 <p role="status" id="error" hidden></p>
 <script type="module" src="assets/html-preview.js"></script>
@@ -341,6 +344,7 @@ createRoot(document.querySelector('main')).render(<Presenter app={app.toObjects(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Libretto React presenter</title>
+<script src="theme.js"></script>
 <link rel="stylesheet" href="site.css">
 </head>
 <body class="preview">
@@ -380,6 +384,7 @@ await import('./assets/custom-' + name + '.js');
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Libretto WebMCP</title>
+<script src="theme.js"></script>
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="assets/libretto.css">
 <script type="module" src="assets/webmcp-preview.js"></script>

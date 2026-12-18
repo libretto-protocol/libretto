@@ -1,6 +1,6 @@
 /* The showcase and its scene share the original face palette. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: light-dark(#f7f7f5, #141413);
   --surface: light-dark(#fff, #1e1e1c);
   --fg: light-dark(#1d1d1b, #ececea);
@@ -9,6 +9,12 @@
   --accent: light-dark(#2f5fd0, #7ea2f2);
   --good: light-dark(#2e7d32, #81c784);
   --danger: light-dark(#b3261e, #f2877e);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+:root [data-kind="scene"] {
+  color-scheme: inherit;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
