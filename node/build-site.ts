@@ -50,8 +50,8 @@ async function main(): Promise<void> {
   await mkdir(ASSETS, { recursive: true });
   await writeFile(join(DOCS, '.nojekyll'), '');
 
-  // Copy stylesheets and site icon used directly by pages and preview frames.
-  for (const asset of ['bar.css', 'explainer.css', 'site.css', 'spec.css', 'icon.svg']) {
+  // Copy stylesheets and site icons used directly by pages and preview frames.
+  for (const asset of ['bar.css', 'explainer.css', 'site.css', 'spec.css', 'icon.svg', 'icon.png']) {
     await copyFileTo(join(SITE, asset), join(DOCS, asset));
   }
   await copyFileTo(join(ROOT, 'web', 'libretto.css'), join(ASSETS, 'libretto.css'));
